@@ -150,7 +150,7 @@ export interface InitOutput {
     readonly wasmilpsession_new: () => number;
     readonly wasmilpsession_run: (a: number, b: any, c: any, d: any) => [number, number, number];
     readonly write_project_document: (a: any) => [number, number, number, number];
-    readonly wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_edde2c0c68f864ac___convert__closures_____invoke___wasm_bindgen_edde2c0c68f864ac___JsValue______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;
