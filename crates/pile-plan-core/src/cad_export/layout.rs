@@ -31,6 +31,10 @@ impl Rect {
         }
     }
 
+    pub fn union(self, other: Self) -> Self {
+        Self::from_points([self.min, self.max, other.min, other.max])
+    }
+
     fn overlaps(self, other: Self) -> bool {
         (0..2).all(|axis| self.min[axis] < other.max[axis] && other.min[axis] < self.max[axis])
     }
@@ -116,6 +120,14 @@ impl LabelLayout {
             text: vec![],
             leaders: vec![],
         }
+    }
+
+    pub fn bounds(&self) -> Rect {
+        self.obstacles
+            .iter()
+            .chain(&self.text)
+            .copied()
+            .fold(self.drawing, Rect::union)
     }
 
     pub fn right_edge(&self) -> f64 {

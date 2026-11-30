@@ -74,6 +74,50 @@ fn tip_level_label_moves_away_from_piles_and_stays_out_of_holes() {
 }
 
 #[test]
+fn dwg_and_dxf_open_with_the_plan_and_legend_in_view() {
+    let mut drawing = drawing_with_region_hole();
+    for pile in &mut drawing.piles {
+        pile.position[0] += 40000.;
+    }
+    for (format, reader) in [
+        (CadFormat::Dwg, &Dwg as &dyn Format),
+        (CadFormat::Dxf, &Dxf as &dyn Format),
+    ] {
+        let encoded = export_drawing(&drawing, format).unwrap();
+        let (document, _) = reader.read(&encoded).unwrap();
+        let viewport = document.vports.get("*Active").unwrap();
+        let half_height = viewport.view_height / 2.;
+        let half_width = half_height * viewport.aspect_ratio;
+        let in_view = |x: f64, y: f64| {
+            (viewport.view_center.x - x).abs() < half_width
+                && (viewport.view_center.y - y).abs() < half_height
+        };
+        for pile in &drawing.piles {
+            assert!(
+                in_view(pile.position[0], pile.position[1]),
+                "{}: pile outside the initial view",
+                reader.name()
+            );
+        }
+        for cpt in &drawing.cpts {
+            assert!(in_view(cpt.position[0], cpt.position[1]));
+        }
+        let frame = document
+            .model_space_entities()
+            .filter_map(|entity| match entity {
+                EntityType::LwPolyline(line) if line.common.layer == "Legend" => Some(line),
+                _ => None,
+            })
+            .last()
+            .unwrap();
+        assert!(frame
+            .vertices
+            .iter()
+            .all(|v| in_view(v.location.x, v.location.y)));
+    }
+}
+
+#[test]
 fn pdf_plots_the_same_plan_as_a_landscape_vector_drawing() {
     let drawing = drawing_with_region_hole();
     let pdf = export_drawing(&drawing, CadFormat::Pdf).unwrap();

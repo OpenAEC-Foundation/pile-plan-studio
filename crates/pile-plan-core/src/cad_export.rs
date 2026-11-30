@@ -421,7 +421,7 @@ pub fn build_document(drawing: &CadDrawing) -> Result<Document, Error> {
             }
         }
     }
-    legend::draw(
+    let legend_bounds = legend::draw(
         &mut doc,
         drawing,
         &symbols,
@@ -429,6 +429,16 @@ pub fn build_document(drawing: &CadDrawing) -> Result<Document, Error> {
         bounds.max[1] + 8. * unit,
         unit,
     )?;
+    let view = labels.bounds().union(legend_bounds);
+    if let Some(viewport) = doc.vports.get_mut("*Active") {
+        viewport.view_center = Vector2::new(
+            (view.min[0] + view.max[0]) / 2.,
+            (view.min[1] + view.max[1]) / 2.,
+        );
+        // Fit a square view so readers with different window sizes can open
+        // the drawing without using Zoom Extents first.
+        viewport.view_height = 1.15 * (view.max[0] - view.min[0]).max(view.max[1] - view.min[1]);
+    }
     Ok(doc)
 }
 

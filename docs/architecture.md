@@ -1763,14 +1763,18 @@ for IFCCAD, DWG and DXF in the Download CAD format selector. The IFCCAD download
 uses profile 0.12.0, matching Open CAD Studio 2026.47 via OpenCADDocument
 663bc3a and IFCCAD 96895ae. Download PDF plots that
 same drawing as vectors on one landscape A0 sheet with its legend and an
-embedded font. It fits the drawing to the page. Use the CAD files in Open CAD
+embedded font, using the core's own PDF plotter and `pdf-writer`. It fits
+the drawing to the page and does not depend on the OCS web app. Use the CAD files in Open CAD
 Studio for a custom paper size or plot scale. The export supports model
 space and leaves construction sheets, dimensions and pile cap proposals
 outside its scope.
 
-The development viewer also opens the generated DWG in a new browser tab
-through the Open CAD Studio web app's same-origin host bridge. Set up that
-preview by extracting the official [2026.47 web release](https://github.com/HakanSeven12/OpenCADStudio/releases/tag/v2026.47)
-into the frontend's public directory so that `app/release.json` is available
-there. The separately installed web release is ignored by Git. The handoff
-passes the drawing directly between browser windows.
+CAD drawings include a fitted model-space view of the plan, annotations,
+and legend. The optional development viewer can open the DWG in a new tab
+through Open CAD Studio's same-origin bridge. For local testing, extract an
+official OCS web release (tested with
+[2026.48](https://github.com/HakanSeven12/OpenCADStudio/releases/tag/v2026.48))
+into the frontend's ignored `public/app/` directory. Keep this optional
+test bundle outside production builds. The hosted OCS deep link needs a
+fetchable HTTP(S) drawing URL. The generated in-memory drawing can be
+downloaded and opened manually in the official OCS application.

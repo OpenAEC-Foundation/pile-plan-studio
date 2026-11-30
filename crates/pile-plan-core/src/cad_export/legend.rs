@@ -1,4 +1,4 @@
-use super::layout::text_width;
+use super::layout::{text_width, Rect};
 use super::{
     add_insert_at_scale, add_line, add_polyline, add_text, hatch_path, CadDrawing,
     CadRegionDisplay, CadShape, PileSymbol, LEGEND,
@@ -14,7 +14,7 @@ pub(super) fn draw(
     left: f64,
     top: f64,
     unit: f64,
-) -> Result<(), Error> {
+) -> Result<Rect, Error> {
     let height = 3.2 * unit;
     let margin = 8. * unit;
     let mark_x = left + 23. * unit;
@@ -168,7 +168,10 @@ pub(super) fn draw(
         LEGEND,
         None,
     )?;
-    Ok(())
+    Ok(Rect {
+        min: [left, y],
+        max: [right, top],
+    })
 }
 
 fn wrap_title(value: &str) -> Vec<String> {
