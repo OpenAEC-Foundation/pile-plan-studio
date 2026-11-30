@@ -13,7 +13,7 @@ default = ["native-highs"]
 native-highs = ["dep:highs", "dep:highs-sys"]
 
 [dependencies]
-opencaddocument = { git = "https://github.com/HakanSeven12/opencaddocument.git", rev = "663bc3a1a2075f939eadafd7fb16683de39a473f", features = ["ifcx"] }
+opencaddocument = { git = "https://github.com/HakanSeven12/opencaddocument.git", rev = "8f6f3c746c73477e59e4b27aadf9999e374c6418", features = ["ifcx"] }
 calamine = "0.36"
 csv = "1"
 flate2 = "1"

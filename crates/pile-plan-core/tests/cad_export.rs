@@ -130,7 +130,7 @@ fn pdf_plots_the_same_plan_as_a_landscape_vector_drawing() {
 }
 
 #[test]
-fn ifccad_export_matches_the_profile_in_open_cad_studio_2026_47() {
+fn ifccad_export_matches_the_profile_in_open_cad_studio_2026_48() {
     let drawing = drawing_with_region_hole();
     let encoded = export_drawing(&drawing, CadFormat::Ifccad).unwrap();
     let json: serde_json::Value = serde_json::from_slice(&encoded).unwrap();
@@ -138,7 +138,7 @@ fn ifccad_export_matches_the_profile_in_open_cad_studio_2026_47() {
         .as_array()
         .unwrap()
         .iter()
-        .any(|entry| { entry["uri"] == "urn:example:ifccad:0.12.0" }));
+        .any(|entry| { entry["uri"] == "urn:example:ifccad:0.13.0" }));
 }
 
 #[test]

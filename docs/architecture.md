@@ -1760,8 +1760,8 @@ viewer's display toggles.
 
 The browser and desktop generate the same OpenCADDocument and use its adapters
 for IFCCAD, DWG and DXF in the Download CAD format selector. The IFCCAD download
-uses profile 0.12.0, matching Open CAD Studio 2026.47 via OpenCADDocument
-663bc3a and IFCCAD 96895ae. Download PDF plots that
+uses profile 0.13.0, matching Open CAD Studio 2026.48 via OpenCADDocument
+8f6f3c7 and IFCCAD 207a5ad. Download PDF plots that
 same drawing as vectors on one landscape A0 sheet with its legend and an
 embedded font, using the core's own PDF plotter and `pdf-writer`. It fits
 the drawing to the page and does not depend on the OCS web app. Use the CAD files in Open CAD
