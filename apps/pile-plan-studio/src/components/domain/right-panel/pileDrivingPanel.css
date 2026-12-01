@@ -133,6 +133,14 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
   gap: 4px 8px;
 }
+.pile-driving-date-filter { flex-basis: 100%; min-width: 0; }
+.pile-driving-date-filter .oa-label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.pile-driving-date-filter select { min-width: 0; text-overflow: ellipsis; }
 .pile-driving-results-toolbar {
   display: flex;
   flex-basis: 100%;

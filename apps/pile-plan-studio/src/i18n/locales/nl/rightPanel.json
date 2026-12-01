@@ -425,6 +425,8 @@
       "day": "Dag",
       "location": "Locatie",
       "warnings": "Waarschuwingen",
+      "dateFilter": "Heidatum",
+      "allDates": "Alle datums",
       "unknownDate": "Datum ontbreekt of is onleesbaar",
       "noWarnings": "Geen waarschuwingen",
       "warningFilter": "Waarschuwingen filteren",

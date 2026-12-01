@@ -91,6 +91,9 @@ test("read-only projects can inspect driving records with file editing disabled"
     onNeighborhoodChange={vi.fn()} onSelect={vi.fn()} onClose={vi.fn()} />);
   expect(container.querySelector<HTMLButtonElement>(".source-file-picker button")?.disabled).toBe(true);
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Remove selected driving record from project" }).disabled).toBe(true);
+  const date = screen.getByRole<HTMLSelectElement>("combobox", { name: "Driving date" });
+  expect(Array.from(date.options).map(option => option.value)).toEqual(["all", "unknown"]);
+  fireEvent.change(date, { target: { value: "unknown" } });
   fireEvent.click(screen.getByRole("button", { name: "Location 45" }));
   expect(screen.getByRole("heading", { name: "Pile 45" })).toBeTruthy();
   const controls = within(screen.getByRole("group", { name: "Driving status" }));
@@ -263,6 +266,96 @@ test("filters registrations with warnings while keeping the viewer selection in 
   expect(table().getByRole("button", { name: "Location 45" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Check all" }));
   expect(table().getByRole("button", { name: "Location 46" })).toBeTruthy();
+});
+
+test("filters cumulative driving records by date and warnings while following the matching locations", () => {
+  const record = (id: number, date: string, warning: boolean, pile_number = String(id)): PileDrivingRecord => ({
+    pile_number, rows: [[pile_number, date]], matching: { status: "matched", load_point_id: id },
+    checks: [{ kind: "size", status: warning ? "warning" : "ok" }],
+  });
+  const first: PileDrivingFileResult = { status: "ready", preview: {
+    columns: ["paalnummer", "datum"], records: [
+      record(45, "9-11-2026", true, "A45"), record(45, "12-11-2026", false, "B45"),
+      record(46, "2026-11-12T08:30:00", true), record(47, "31-11-2026", true),
+    ],
+  } };
+  const second: PileDrivingFileResult = { status: "ready", preview: {
+    columns: ["paalnummer", "datum"], records: [record(48, "9-11-2026", false)],
+  } };
+  const base = drivingWith(first);
+  const files = [...base.files, { id: "second", name: "earlier.csv", result: second, matchBy: "location-id" as const }];
+  const neighborhood = vi.fn();
+  function Harness() {
+    const [selected, setSelected] = useState<number[]>([45]);
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    return <PileDrivingPanel {...statusControls} driving={{ ...base, files, selectedId, selectFile: setSelectedId }}
+      selectionDisabled={false} selectedLoadPointIds={selected} neighborhoodRecord={null}
+      onNeighborhoodChange={neighborhood} onSelect={setSelected} onClose={vi.fn()} />;
+  }
+  render(<Harness />);
+
+  const date = screen.getByRole<HTMLSelectElement>("combobox", { name: "Driving date" });
+  expect(Array.from(date.options).map(option => option.value)).toEqual(["all", "2026-11-12", "2026-11-09", "unknown"]);
+  const table = () => within(screen.getByRole("table", { name: "Pile records" }));
+  const chooseDate = (value: string) => fireEvent.change(date, { target: { value } });
+  expect(table().getAllByRole("button")).toHaveLength(5);
+  expect(screen.getByRole("heading", { name: "Pile A45" })).toBeTruthy();
+
+  chooseDate("2026-11-12");
+  expect(table().getAllByRole("button")).toHaveLength(2);
+  expect(table().getAllByRole("cell", { name: "2" })).toHaveLength(2);
+  expect(screen.getByRole("heading", { name: "Pile B45" })).toBeTruthy();
+  expect(screen.getByText("2 of 2 records linked")).toBeTruthy();
+  expect(screen.getByText("2 of 5 records visible")).toBeTruthy();
+  expect(neighborhood).toHaveBeenLastCalledWith(null);
+  fireEvent.click(screen.getByRole("button", { name: "Follow filter" }));
+  expect(screen.getByText("2 locations selected")).toBeTruthy();
+  fireEvent.click(screen.getByText("Filter warnings", { selector: "summary" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Without warnings" }));
+  expect(table().getByRole("button", { name: "Location 46", pressed: true })).toBeTruthy();
+  expect(table().queryByRole("button", { name: "Location 45" })).toBeNull();
+  expect(screen.getByText("1 of 5 records visible")).toBeTruthy();
+
+  chooseDate("2026-11-09");
+  expect(table().getByRole("button", { name: "Location 45", pressed: true })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Pile A45" })).toBeTruthy();
+  chooseDate("unknown");
+  expect(table().getByRole("button", { name: "Location 47", pressed: true })).toBeTruthy();
+
+  fireEvent.change(screen.getByRole("combobox", { name: "Driving record file" }), { target: { value: "second" } });
+  expect(date.value).toBe("unknown");
+  expect(screen.getByText("No records match this filter.")).toBeTruthy();
+  expect(screen.queryByRole("group", { name: "Driving status" })).toBeNull();
+  chooseDate("all");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Without warnings" }));
+  expect(table().getByRole("button", { name: "Location 48", pressed: true })).toBeTruthy();
+  fireEvent.change(screen.getByRole("combobox", { name: "Driving record file" }), { target: { value: "all" } });
+  expect(table().getAllByRole("button")).toHaveLength(5);
+});
+
+test("keeps the date filter during preview refresh and clears it when the last matching date is removed", () => {
+  const result: PileDrivingFileResult = { status: "ready", preview: {
+    columns: ["paalnummer", "datum"], records: [{
+      pile_number: "45", rows: [["45", "2026-11-12"]], matching: { status: "matched", load_point_id: 45 }, checks: [],
+    }],
+  } };
+  const driving = drivingWith(result);
+  const props = { ...statusControls, readOnly: true, selectionDisabled: false, selectedLoadPointIds: NO_SELECTION,
+    neighborhoodRecord: null, onNeighborhoodChange: vi.fn(), onSelect: vi.fn(), onClose: vi.fn() };
+  const { rerender } = render(<PileDrivingPanel {...props} driving={driving} />);
+  const date = () => screen.getByRole<HTMLSelectElement>("combobox", { name: "Driving date" });
+  expect(date().disabled).toBe(false);
+  fireEvent.change(date(), { target: { value: "2026-11-12" } });
+  rerender(<PileDrivingPanel {...props} driving={{ ...driving, pending: true,
+    files: driving.files.map(file => ({ ...file, result: undefined })) }} />);
+  rerender(<PileDrivingPanel {...props} driving={driving} />);
+  expect(date().value).toBe("2026-11-12");
+  const replaced = drivingWith({ status: "ready", preview: {
+    ...result.preview, records: [{ ...result.preview.records[0], rows: [["45", "2026-11-13"]] }],
+  } });
+  rerender(<PileDrivingPanel {...props} driving={replaced} />);
+  expect(date().value).toBe("all");
+  expect(screen.getByRole("button", { name: "Location 45" })).toBeTruthy();
 });
 
 test("edits and resets the selected location status while showing its automatic assessment", () => {

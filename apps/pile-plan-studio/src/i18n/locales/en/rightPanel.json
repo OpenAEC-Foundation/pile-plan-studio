@@ -425,6 +425,8 @@
       "day": "Day",
       "location": "Location",
       "warnings": "Warnings",
+      "dateFilter": "Driving date",
+      "allDates": "All dates",
       "unknownDate": "The date is missing or unreadable",
       "noWarnings": "No warnings",
       "warningFilter": "Filter warnings",

@@ -103,6 +103,7 @@ export default function PileDrivingPanel({ planName, pileNumbers, driving, readO
   neighborhoodRecord, onNeighborhoodChange, onSelect, onClose }: Props) {
   const { t, i18n } = useTranslation("rightPanel", { keyPrefix: "pileDriving" });
   const [picked, setPicked] = useState<PickedRecord | null>(null);
+  const [dateFilter, setDateFilter] = useState("all");
   const [warningFilter, setWarningFilter] = useState<ReadonlySet<WarningFilter>>(ALL_WARNING_OPTIONS);
   const [filterSelection, setFilterSelection] = useState<readonly number[] | null>(null);
   const overviewRef = useRef<HTMLDivElement>(null);
@@ -139,8 +140,17 @@ export default function PileDrivingPanel({ planName, pileNumbers, driving, readO
   const allFiles = selectedId === null;
   const visibleFiles = allFiles ? files : files.filter(file => file.id === selectedId);
   const allRecords = useMemo(() => pileDrivingRows(files, locationStatuses), [files, locationStatuses]);
-  const records = useMemo(() => selectedId === null ? allRecords
+  const fileRecords = useMemo(() => selectedId === null ? allRecords
     : allRecords.filter(row => row.file.id === selectedId), [allRecords, selectedId]);
+  const dates = useMemo(() => [...new Set(allRecords.flatMap(row => row.date ? [row.date] : []))].sort().reverse(), [allRecords]);
+  const hasUnknownDates = allRecords.some(row => row.date === null);
+  // Keep the chosen date while a new preview is being calculated, but reset it
+  // if the completed preview no longer contains that date in any open file.
+  if (!driving.pending && dateFilter !== "all" && !(dateFilter === "unknown" ? hasUnknownDates : dates.includes(dateFilter))) {
+    setDateFilter("all");
+  }
+  const records = useMemo(() => dateFilter === "all" ? fileRecords : fileRecords.filter(row =>
+    dateFilter === "unknown" ? row.date === null : row.date === dateFilter), [fileRecords, dateFilter]);
   const warningRecords = records.filter(row => row.warnings.length > 0);
   const visibleRecords = useMemo(() => records.filter(row => row.warnings.length > 0
     ? row.warnings.some(kind => warningFilter.has(kind))
@@ -194,11 +204,16 @@ export default function PileDrivingPanel({ planName, pileNumbers, driving, readO
     }
     if (neighborhoodRecord) onNeighborhoodChange(null);
   };
-  const filtered = warningFilter.size < ALL_WARNING_OPTIONS.size;
+  const filtered = dateFilter !== "all" || warningFilter.size < ALL_WARNING_OPTIONS.size;
   const matchingFields = new Set(visibleRecords.map(row => row.file.matchBy));
   const matchingColumn = matchingFields.size > 1 ? "overview.link"
     : matchingFields.has("revit-mark") ? "mark" : "overview.location";
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "UTC" });
+  const dateOptions = [
+    { value: "all", label: t("overview.allDates") },
+    ...dates.map(date => ({ value: date, label: dateFormat.format(new Date(`${date}T00:00:00Z`)) })),
+    ...(hasUnknownDates ? [{ value: "unknown", label: t("overview.unknownDate") }] : []),
+  ];
   const pickedRow = records.find(row => row.file.id === picked?.fileId && row.rowIndex === picked.index);
   const activeRow = viewerSelection === "multiple" ? undefined : pickedRow ?? records.find(({ record }) =>
     record.matching.status === "matched" && record.matching.load_point_id === viewerSelection);
@@ -336,7 +351,7 @@ export default function PileDrivingPanel({ planName, pileNumbers, driving, readO
           {driving.comparison && <PileDrivingEnergyBySize
             groups={driving.comparison.groups} limit={driving.comparison.limit}
             fileCount={driving.files.length} skipped={driving.comparison.skipped} />}
-          {records.length > 0 && <section className="pile-driving-results">
+          {fileRecords.length > 0 && <section className="pile-driving-results">
             <header className="pile-driving-results-header">
               <Heading>{t("records")}</Heading>
               <details className="pile-driving-disclosure pile-driving-warning-filter">
@@ -365,13 +380,22 @@ export default function PileDrivingPanel({ planName, pileNumbers, driving, readO
                   </div>
                 </div>
               </details>
+              <div className="pile-driving-date-filter">
+                <Select compact label={t("overview.dateFilter")} value={dateFilter} options={dateOptions}
+                  onChange={event => {
+                    setDateFilter(event.target.value);
+                    setPicked(null);
+                    selectionAnchor.current = null;
+                    onNeighborhoodChange(null);
+                  }} />
+              </div>
               <div className="pile-driving-results-toolbar">
                 <p role="status" className="pile-driving-result-counts oa-secondary">
                   <span>{t("summary", { linked, total: records.length })}</span>
                   <span className={warningRecords.length ? "pile-driving-warning-count" : undefined}>
                     {t("checks.summary", { count: warningRecords.length })}
                   </span>
-                  {filtered && <span>{t("overview.filteredCount", { shown: visibleRecords.length, total: records.length })}</span>}
+                  {filtered && <span>{t("overview.filteredCount", { shown: visibleRecords.length, total: fileRecords.length })}</span>}
                 </p>
                 <Button compact kind={followsFilter ? "primary" : "secondary"} aria-pressed={followsFilter}
                   disabled={selectionDisabled || (!followsFilter && visibleLocationIds.length === 0)}

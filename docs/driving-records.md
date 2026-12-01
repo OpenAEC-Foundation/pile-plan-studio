@@ -25,13 +25,20 @@ picker. Undo restores the file.
 
 **All driving records** shows day numbers, matches, and warnings across files.
 Day numbers are assigned to distinct recorded dates in chronological order.
+Use **Driving date** to show just one day of a cumulative driving log. The
+date picker lists dates across the open files, newest first; **All dates**
+includes records even if their date is missing or unreadable. The date filter
+combines with the selected file and warning filters. The link and warning counts
+refer to the selected date, and day numbers retain their original meaning.
+Filtering does not change the stored logs or the checks and status colors,
+which are assessed across all open files.
 Warnings appear first, including nonblank remarks. Clear the warning filter to
 include records without a match or with multiple matches. Open a row to see its
 source file, measurements, and checks and to locate the matched pile on the
 drawing.
 
 Click a location in the viewer to inspect its first registration in the chosen
-file scope, even when the warning filter hides that row. This selects a single
+file and date scope, even when the warning filter hides that row. This selects a single
 location, including when it belongs to a group. Ctrl/Cmd-click toggles individual
 locations. Shift-click selects a row range in the table and Shift-drag selects a
 rectangle on the drawing. **Follow filter** selects the locations linked to the

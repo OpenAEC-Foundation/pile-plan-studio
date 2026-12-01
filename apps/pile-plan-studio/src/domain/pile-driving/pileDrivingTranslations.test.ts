@@ -19,6 +19,10 @@ test("driving record labels and import diagnostics are available in English and 
   assert.equal(en.importSettings, "Import settings");
   assert.equal(nl.checks.settings, "Controle-instellingen");
   assert.equal(en.checks.settings, "Check settings");
+  assert.equal(nl.overview.dateFilter, "Heidatum");
+  assert.equal(en.overview.dateFilter, "Driving date");
+  assert.equal(nl.overview.allDates, "Alle datums");
+  assert.equal(en.overview.allDates, "All dates");
   for (const language of ["nl", "en"]) {
     const common = load(language, "common");
     const panel = load(language, "rightPanel");

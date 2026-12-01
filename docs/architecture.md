@@ -275,6 +275,10 @@ setting can switch CSV back to exact matching. A numeric match requires a single
 candidate. The source preview shows the link or match status for each row, and
 the registrations table displays a changed number as `1 → Pile 001`. The all-files
 view retains each registration's source file and measurement details.
+The panel's transient date filter uses the normalized registration dates and
+combines with the file and warning filters for the overview, detail lookup and
+filter-following selection. It does not change the Rust batch preview, all-file
+assessments, or saved sources.
 The same Rust preview assesses the raw measurements against the committed
 reference plan and session check settings. Check results are derived and
 remain outside the project document, recovery data and undo history.
