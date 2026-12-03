@@ -1,5 +1,22 @@
 # Open Pile Plan Studio Release Notes
 
+## 2026.49.0
+
+### Added
+
+- Export the selected pile plan as a CAD drawing or PDF. Choose quadrants and
+  include the pile symbols, tip-level regions and legend.
+- Apply a coordinate transformation when importing CPT locations so they can be
+  aligned with the project drawing.
+- Filter cumulative pile-driving records by driving date. The date filter
+  combines with the file and warning filters and preserves the original day
+  numbering.
+
+### Improved
+
+- Fit CAD exports to the complete pile plan and align the IFCCAD export with
+  Open CAD Studio 2026.48.
+
 ## 2026.48.0
 
 ### Stable desktop release
