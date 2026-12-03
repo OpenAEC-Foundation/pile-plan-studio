@@ -856,13 +856,13 @@ function __wbg_get_imports() {
                 const a = state0.a;
                 state0.a = 0;
                 try {
-                    return wasm_bindgen_edde2c0c68f864ac___convert__closures_____invoke___wasm_bindgen_edde2c0c68f864ac___JsValue______true_(a, state0.b, arg0);
+                    return wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_(a, state0.b, arg0);
                 } finally {
                     state0.a = a;
                 }
             };
             cb0._wbg_cb_unref = () => state0.a = 0;
-            // Cast intrinsic for `Closure(Closure { owned: false, function: Function { arguments: [Externref], shim_idx: 301, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: false, function: Function { arguments: [Externref], shim_idx: 307, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = cb0;
             return ret;
         },
@@ -902,8 +902,8 @@ function __wbg_get_imports() {
     };
 }
 
-function wasm_bindgen_edde2c0c68f864ac___convert__closures_____invoke___wasm_bindgen_edde2c0c68f864ac___JsValue______true_(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_edde2c0c68f864ac___convert__closures_____invoke___wasm_bindgen_edde2c0c68f864ac___JsValue______true_(arg0, arg1, arg2);
+function wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_(arg0, arg1, arg2);
 }
 
 const WasmIlpSessionFinalization = (typeof FinalizationRegistry === 'undefined')
