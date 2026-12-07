@@ -1,4 +1,5 @@
 {
+  "cptSourceId": "Source ID",
   "startScreen.title": "Start screen",
   "startScreen.actions": "Project actions",
   "startScreen.recentProjects": "Recent projects",
@@ -554,7 +555,7 @@
         "header": "Column heading"
       },
       "actions": {
-        "cpt-id": "Enter a whole CPT ID on every data row.",
+        "cpt-id": "Enter the CPT source ID on every data row.",
         "tip-level": "Use a number in m, a decimal point and at most three decimal places.",
         "pile-size": "Use a positive whole number in mm, such as 320, without a unit in the cell.",
         "resistance": "Use a number in kN with a decimal point and no unit in the cell.",

@@ -3,7 +3,30 @@
 .cpt-blueprint.oa-panel { min-width: 0; }
 .cpt-blueprint > .oa-panel-header { flex: none; height: auto; min-height: var(--oa-shell-panel-header); padding-block: 4px; }
 .cpt-blueprint > .oa-panel-header > .oa-mono-label { overflow-wrap: anywhere; }
-.cpt-blueprint .cpt-panel-subtitle { margin: 8px 12px 0; font-size: var(--oa-size-label); }
+.cpt-panel-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 8px 12px 0;
+  font-size: var(--oa-size-label);
+}
+.cpt-panel-subtitle { margin: 0; }
+.cpt-panel-source-id {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+  max-width: 100%;
+  margin: 0;
+  margin-inline-start: auto;
+  text-align: right;
+}
+.cpt-panel-source-id dt { color: var(--oa-text-secondary); }
+.cpt-panel-source-id dd {
+  margin: 0;
+  font-weight: var(--oa-weight-semibold);
+  overflow-wrap: anywhere;
+}
 .cpt-blueprint .cpt-edit-actions { padding: 8px 12px; gap: 8px; border-bottom-color: var(--oa-border-subtle); }
 .cpt-blueprint :is(.cpt-edit-methods, .cpt-edit-commit-actions) { gap: 8px; min-width: 0; }
 .cpt-blueprint .cpt-edit-actions .oa-button { height: auto; min-height: calc(var(--oa-row) - 4px); max-width: 100%; padding-block: 5px; white-space: normal; text-align: left; }

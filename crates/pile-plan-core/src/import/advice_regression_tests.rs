@@ -327,8 +327,8 @@ fn appending_s1419_keeps_the_two_stored_value_conflicts_blocking() {
     assert!(!p.counts_available);
     assert_eq!(p.conflicts.len(), 2);
     for (cpt, size, level, old, new, row) in [
-        (9, 320, -17500, 401., 466., 472),
-        (107, 350, -18500, 418., 557., 1209),
+        (1, 320, -17500, 401., 466., 472),
+        (2, 350, -18500, 418., 557., 1209),
     ] {
         let conflict = p.conflicts.iter().find(|c| c.cpt_id == cpt).unwrap();
         assert_eq!(

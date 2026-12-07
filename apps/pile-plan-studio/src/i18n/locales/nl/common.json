@@ -1,4 +1,5 @@
 {
+  "cptSourceId": "Bron-ID",
   "startScreen.title": "Startscherm",
   "startScreen.actions": "Projectacties",
   "startScreen.recentProjects": "Recente projecten",
@@ -554,7 +555,7 @@
         "header": "Kolomkop"
       },
       "actions": {
-        "cpt-id": "Vul op iedere gegevensrij een geheel sondering-ID in.",
+        "cpt-id": "Vul op iedere gegevensrij de bron-ID van de sondering in.",
         "tip-level": "Gebruik een getal in m, met een punt als decimaalteken en maximaal drie decimalen.",
         "pile-size": "Gebruik een positief geheel getal in mm, bijvoorbeeld 320, zonder eenheid in de cel.",
         "resistance": "Gebruik een getal in kN met een punt als decimaalteken, zonder eenheid in de cel.",

@@ -400,6 +400,11 @@ attached to the AI chat. The AI client must read that file, convert it to the
 specified CSV, and send the text to the MCP tools. The existing import screen
 continues to accept CSV, XLSX, and RFEM exports directly.
 
+Use the same textual CPT source ID in both source tables. `pile_list_cpts`
+returns the local project number as `id` and the imported source ID as
+`source_id` where available. Tools that operate on project CPTs take the local
+number from the current revision.
+
 Enable MCP editing and use this sequence:
 
 1. Read `pile_project_overview` and pass its instance ID and revision to

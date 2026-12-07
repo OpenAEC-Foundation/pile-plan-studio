@@ -45,51 +45,61 @@ impl PositionedObject for ProjectCpt {
 }
 
 fn match_load_points(old: &[ProjectLoadPoint], new: &[ProjectLoadPoint]) -> HashMap<u32, u32> {
-    match_positioned_objects(old, new, true)
+    match_positioned_objects(old.iter(), new, |point| point.id, within_tolerance, |_, _| true)
 }
 
 pub(super) fn match_cpts(old: &[ProjectCpt], new: &[ProjectCpt]) -> HashMap<u32, u32> {
-    match_positioned_objects(old, new, false)
+    let order = old.iter().filter(|cpt| cpt.source_id.is_some())
+        .chain(old.iter().filter(|cpt| cpt.source_id.is_none()));
+    match_positioned_objects(
+        order,
+        new,
+        |cpt| cpt.source_id.clone().unwrap_or_else(|| cpt.id.to_string()),
+        |_, _| true,
+        |a, b| a.source_id.is_none() || b.source_id.is_none(),
+    )
 }
 
-fn match_positioned_objects<T: PositionedObject>(
-    old: &[T],
+fn match_positioned_objects<'a, T: PositionedObject + 'a, K: Eq + std::hash::Hash>(
+    old: impl Iterator<Item = &'a T>,
     new: &[T],
-    same_id_requires_same_position: bool,
+    identity_key: impl Fn(&T) -> K,
+    allows_identity_match: impl Fn(&T, &T) -> bool,
+    allows_position_match: impl Fn(&T, &T) -> bool,
 ) -> HashMap<u32, u32> {
-    let new_by_id: HashMap<u32, usize> = new
-        .iter()
-        .enumerate()
-        .map(|(index, item)| (item.id(), index))
+    let by_identity: HashMap<_, _> = new.iter().enumerate()
+        .map(|(index, item)| (identity_key(item), index))
         .collect();
     let mut mapping = HashMap::new();
     let mut used_new = HashSet::new();
     let mut unmatched_old = Vec::new();
 
-    for (old_index, old_item) in old.iter().enumerate() {
-        let same_id_match = new_by_id.get(&old_item.id()).copied().filter(|new_index| {
-            !same_id_requires_same_position || within_tolerance(old_item, &new[*new_index])
-        });
+    for old_item in old {
+        let same_id_match = by_identity.get(&identity_key(old_item)).copied()
+            .filter(|index| !used_new.contains(index) && allows_identity_match(old_item, &new[*index]));
         if let Some(new_index) = same_id_match {
             mapping.insert(old_item.id(), new[new_index].id());
             used_new.insert(new_index);
         } else {
-            unmatched_old.push(old_index);
+            unmatched_old.push(old_item);
         }
     }
 
     let candidates_by_old: HashMap<usize, Vec<usize>> = unmatched_old
         .iter()
-        .map(|old_index| {
+        .enumerate()
+        .map(|(old_index, old_item)| {
             let candidates = new
                 .iter()
                 .enumerate()
                 .filter(|(new_index, new_item)| {
-                    !used_new.contains(new_index) && within_tolerance(&old[*old_index], *new_item)
+                    !used_new.contains(new_index)
+                        && allows_position_match(*old_item, *new_item)
+                        && within_tolerance(*old_item, *new_item)
                 })
                 .map(|(new_index, _)| new_index)
                 .collect();
-            (*old_index, candidates)
+            (old_index, candidates)
         })
         .collect();
     let mut old_candidate_count_by_new: HashMap<usize, usize> = HashMap::new();
@@ -105,7 +115,7 @@ fn match_positioned_objects<T: PositionedObject>(
         }
         let new_index = candidates[0];
         if old_candidate_count_by_new.get(&new_index) == Some(&1) {
-            mapping.insert(old[old_index].id(), new[new_index].id());
+            mapping.insert(unmatched_old[old_index].id(), new[new_index].id());
         }
     }
 
@@ -149,8 +159,6 @@ pub fn refresh_project_with_location_decisions(
 
     let load_source = optional_source_for_role(sources, ImportRole::LoadPoints)?;
     let cpt_source = optional_source_for_role(sources, ImportRole::Cpts)?;
-    let mut advice = super::advice::analyze_advice_sources(sources)?;
-    let refresh_advice = !advice.logs.is_empty();
     let mut replacement_logs = Vec::new();
 
     let mut new_load_points = if let Some(source) = load_source {
@@ -247,6 +255,8 @@ pub fn refresh_project_with_location_decisions(
         identity_mapping(current.inputs.cpts.iter().map(|item| item.id))
     };
 
+    let mut advice = super::advice::analyze_advice_sources_for_cpts(sources, &new_cpts)?;
+    let refresh_advice = !advice.logs.is_empty();
     if refresh_advice {
         advice =
             super::advice_refresh::combine_advice_refresh(current, sources, advice, &cpt_mapping)?;
@@ -255,7 +265,7 @@ pub fn refresh_project_with_location_decisions(
         let reconciliation = reconcile_imported_inputs(&new_load_points, &new_cpts, advice.values)?;
         advice.logs[0]
             .warnings
-            .extend(super::reconciliation_warnings(&reconciliation));
+            .extend(super::reconciliation_warnings(&reconciliation, &advice.cpt_source_ids));
         replacement_logs.extend(advice.logs);
         reconciliation.bearing_capacities
     } else if cpt_source.is_some() {
@@ -736,7 +746,7 @@ mod tests {
             .expect("active plan")
             .selected_piles
             .insert(1, selected_pile());
-        current.user_state.manual_cpt_selections.insert(1, vec![61]);
+        current.user_state.manual_cpt_selections.insert(1, vec![1]);
         current
             .settings
             .cpt_selection_by_load_point
@@ -769,7 +779,7 @@ mod tests {
         );
         assert_eq!(
             refreshed.user_state.manual_cpt_selections.get(&9),
-            Some(&vec![61])
+            Some(&vec![1])
         );
         assert_eq!(
             refreshed.settings.cpt_selection_by_load_point.get(&9),
@@ -899,26 +909,27 @@ mod tests {
     #[test]
     fn refreshing_cpts_remaps_manual_selections_and_retained_capacities() {
         let mut current = project();
-        current.user_state.manual_cpt_selections.insert(1, vec![61]);
+        current.user_state.manual_cpt_selections.insert(1, vec![1]);
 
         let refreshed = refresh_project_from_profiled_sources(
             &current,
-            &[csv_source(ImportRole::Cpts, "cpts.csv", "71,0.5,0\n")],
+            &[csv_source(ImportRole::Cpts, "cpts.csv", "71,5000,0\n61,0.5,0\n")],
         )
         .unwrap();
 
-        assert_eq!(refreshed.inputs.cpts[0].id, 71);
-        assert_eq!(refreshed.inputs.bearing_capacities[0].cpt_id, 71);
+        assert_eq!(refreshed.inputs.cpts[1].source_id.as_deref(), Some("61"));
+        assert_eq!(refreshed.inputs.cpts[1].id, 2);
+        assert_eq!(refreshed.inputs.bearing_capacities[0].cpt_id, 2);
         assert_eq!(
             refreshed.user_state.manual_cpt_selections.get(&1),
-            Some(&vec![71])
+            Some(&vec![2])
         );
     }
 
     #[test]
     fn refreshing_cpt_positions_with_stable_ids_keeps_foundation_advice() {
         let mut current = project();
-        current.user_state.manual_cpt_selections.insert(1, vec![61]);
+        current.user_state.manual_cpt_selections.insert(1, vec![1]);
         let original_capacities = current.inputs.bearing_capacities.clone();
 
         let refreshed = refresh_project_from_profiled_sources(
@@ -932,18 +943,18 @@ mod tests {
         assert_eq!(refreshed.inputs.bearing_capacities, original_capacities);
         assert_eq!(
             refreshed.user_state.manual_cpt_selections.get(&1),
-            Some(&vec![61])
+            Some(&vec![1])
         );
     }
 
     #[test]
     fn refreshing_cpts_removes_manual_override_when_no_selected_cpt_maps() {
         let mut current = project();
-        current.user_state.manual_cpt_selections.insert(1, vec![61]);
+        current.user_state.manual_cpt_selections.insert(1, vec![1]);
 
         let refreshed = refresh_project_from_profiled_sources(
             &current,
-            &[csv_source(ImportRole::Cpts, "cpts.csv", "71,5000,5000\n")],
+            &[csv_source(ImportRole::Cpts, "cpts.csv", "71,0,0\n")],
         )
         .unwrap();
 
@@ -1073,7 +1084,7 @@ mod tests {
         other.selected_piles.clear();
         other.selected_piles.insert(2, selected_pile());
         current.user_state.pile_plans.push(other);
-        current.user_state.manual_cpt_selections.insert(1, vec![61]);
+        current.user_state.manual_cpt_selections.insert(1, vec![1]);
         let decisions = crate::LocationDecisions {
             links: vec![
                 crate::LocationLink {
@@ -1109,7 +1120,7 @@ mod tests {
         assert_eq!(updated.user_state.pile_plans[0].locked_load_point_ids, [2]);
         assert_eq!(
             updated.user_state.manual_cpt_selections.get(&2),
-            Some(&vec![61])
+            Some(&vec![1])
         );
         assert_eq!(updated.inputs.load_points[0].design_load_kn, 900.0);
     }
@@ -1298,6 +1309,7 @@ mod tests {
             name: format!("CPT {id}"),
             x_mm,
             y_mm,
+            source_id: None,
         }
     }
 }

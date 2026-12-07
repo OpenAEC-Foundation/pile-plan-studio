@@ -289,6 +289,10 @@
             "number": {
               "dataType": "Integer"
             },
+            "sourceId": {
+              "dataType": "String",
+              "optional": true
+            },
             "x": {
               "dataType": "Real",
               "quantityKind": "Length"

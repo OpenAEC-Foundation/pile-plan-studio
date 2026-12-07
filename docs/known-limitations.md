@@ -138,9 +138,9 @@ Consider these limitations when evaluating results from Open Pile Plan Studio.
   and manual CPT selections are retained. Load-point replacements can be reviewed
   visually using reciprocal unique coordinate matches and explicit old/new links;
   node numbers alone do not establish identity. The legacy unreviewed API path
-  retains its validated ID/position and unique coordinate fallback. CPTs keep their
-  identity by ID even when their position changes; renamed CPTs use the unique
-  coordinate fallback.
+  retains its validated ID/position and unique coordinate fallback. CPTs retain
+  their identity by source ID even when their number or position changes.
+  The unique coordinate fallback is available for legacy CPTs without a source ID.
 - When CPT IDs are removed and cannot be matched by position, their existing
   foundation advice is removed as well. Refresh the corresponding foundation
   advice when adding new CPTs or changing the capacity data.

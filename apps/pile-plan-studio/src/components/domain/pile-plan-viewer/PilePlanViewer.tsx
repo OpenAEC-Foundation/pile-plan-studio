@@ -385,6 +385,7 @@ export default function PilePlanViewer({
     }
 
     const pileNumber = loadPoint ? activePilePlan?.revitMarksByLoadPoint?.get(loadPoint.id)?.trim() : undefined;
+    const identifier = loadPoint ? pileNumber : cpt?.source_id;
     const selectedOption = loadPoint ? getSelectedPileOption(state, loadPoint.id, pileOptionsByLoadPointId) : null;
     return (
       <section className="viewer-hover-inspector" aria-live="polite">
@@ -394,10 +395,10 @@ export default function PilePlanViewer({
             <span>{t(active.type === "load-point" ? "viewer.hover.loadPoint" : "viewer.hover.cpt")}</span>
             <strong>{stripMarkerNamePrefix(loadPoint?.name ?? getCptDisplayName(cpt!))}</strong>
           </span>
-          {pileNumber ? (
-            <span className="viewer-hover-title-copy viewer-hover-pile-number">
-              <span>{t("viewer.hover.pileNumber")}</span>
-              <strong>{pileNumber}</strong>
+          {identifier ? (
+            <span className="viewer-hover-title-copy viewer-hover-title-detail">
+              <span>{t(loadPoint ? "viewer.hover.pileNumber" : "cptSourceId")}</span>
+              <strong>{identifier}</strong>
             </span>
           ) : null}
         </div>

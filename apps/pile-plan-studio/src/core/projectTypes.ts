@@ -16,6 +16,7 @@ export type Cpt = {
   name: string;
   x_mm: number;
   y_mm: number;
+  source_id?: string | null;
 };
 
 export type BearingCapacity = {

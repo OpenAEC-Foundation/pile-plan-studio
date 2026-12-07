@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{collections::HashSet, fmt};
 
 pub(crate) mod ifcx;
 
@@ -427,6 +427,15 @@ fn validate_ifcpp_project_with_keys(
         return Err(IfcppError::Json(<JsonError as serde::de::Error>::custom(
             "Invalid pile head level",
         )));
+    }
+
+    let mut cpt_source_ids = HashSet::new();
+    for source_id in project.inputs.cpts.iter().filter_map(|cpt| cpt.source_id.as_deref()) {
+        if source_id.is_empty() || source_id.trim() != source_id || !cpt_source_ids.insert(source_id) {
+            return Err(IfcppError::Json(<JsonError as serde::de::Error>::custom(
+                format!("Invalid or duplicate CPT source ID: {source_id:?}"),
+            )));
+        }
     }
 
     if project.inputs.pile_driving.as_ref()

@@ -87,6 +87,7 @@ export async function readProjectSourceTool(
   if (name === "pile_list_cpts") {
     return { ...marker, data: page(state.cpts.map((cpt) => ({
       id: cpt.id, name: cpt.name, x_mm: cpt.x_mm, y_mm: cpt.y_mm,
+      ...(cpt.source_id ? { source_id: cpt.source_id } : {}),
       advice_row_count: state.bearingCapacities.filter((row) => row.cpt_id === cpt.id).length,
     })).sort((a, b) => a.id - b.id), args) };
   }

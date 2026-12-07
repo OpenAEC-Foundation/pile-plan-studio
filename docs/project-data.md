@@ -37,6 +37,17 @@ plans, and manual CPT choices.
 
 ### CPT coordinate systems
 
+The CPT ID column in the location file and the CPT ID in the foundation advice
+refer to the same source identity. IDs are text, so leading zeros and letter
+case matter. When the source has a separate `CPT Source ID` column, use it for
+both tables. Check the detected column in the import preview.
+
+Pile Plan numbers the CPTs from 1 in the order of the location file. This
+number appears on the plan and in the default CPT name. The source ID appears
+in the selected CPT details and on hover. Source refresh can change the local
+numbers. It uses the source ID to retain the corresponding manual selections
+and foundation advice.
+
 When the CPTs and load points share the same system, select **Drawing
 coordinates**. For a different planar coordinate system (such as RD), select
 **Transform source coordinates**. First check the X/Y source column units, then

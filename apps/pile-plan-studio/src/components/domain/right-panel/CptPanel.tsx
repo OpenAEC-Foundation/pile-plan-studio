@@ -47,7 +47,15 @@ export default function CptPanel({ state, onStateChange: publishState, selectedL
   if (selectedCpt) {
     return (
       <CptFrame title={localizeCptName(selectedCpt.cpt.name, t)}>
-        <p className="cpt-panel-subtitle oa-secondary">{t("cpts.selected")}</p>
+        <div className="cpt-panel-summary">
+          <p className="cpt-panel-subtitle oa-secondary">{t("cpts.selected")}</p>
+          {selectedCpt.cpt.source_id && (
+            <dl className="cpt-panel-source-id">
+              <dt>{common("cptSourceId")}</dt>
+              <dd>{selectedCpt.cpt.source_id}</dd>
+            </dl>
+          )}
+        </div>
         {actions}
         <CoordinateReadout points={[selectedCpt.cpt]} locale={i18n.language} />
         {selectedCpt.rows.some(row=>row.highlighted)&&<p className="cpt-advice-selection-key">▶ {t("cpts.selectedPileAdvice")}</p>}

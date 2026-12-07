@@ -17,6 +17,7 @@ mod advice_merge;
 mod advice_refresh;
 pub(crate) use advice_refresh::{read_keys as advice_capacity_keys, CapacityKey as AdviceCapacityKey};
 mod capacity_columns;
+mod cpt_identity;
 mod numeric;
 #[cfg(test)]
 mod test_support;
@@ -64,7 +65,7 @@ pub fn standard_csv_requirements() -> serde_json::Value {
         "encoding": "UTF-8",
         "delimiter": ",",
         "decimal_separator": ".",
-        "header": "optional first row; detected when first cell is not numeric; column names are ignored",
+        "header": "optional first row; use the standard headings for automatic detection",
         "column_mapping": "positional by default; optional table settings select headers, first data row, delimiter and arbitrary columns with field/unit mappings; extra unused columns are ignored",
         "tension_options":{"import_tension":"optional false; load-points only","tension_column":"1-based >=5; default 5 when importing tension; also enables combined advice when supplied for bearing-capacities","resistance_direction":"compression (default) or tension per advice table/sheet","clear_tension":"optional false; explicitly clear retained tension on pressure-only refresh","resistance_values":"design values including required factors; no extra factors applied","empty_tension_cell":"missing; distinct from explicit 0 and not imported"},
         "roles": [
@@ -75,20 +76,20 @@ pub fn standard_csv_requirements() -> serde_json::Value {
                 {"position":4,"name":"FED","type":"number","unit":"kN"}],
              "example":"ID,X,Y,FED\n1,0,0,1200"},
             {"role":"cpts","columns":[
-                {"position":1,"name":"ID","type":"unsigned integer"},
+                {"position":1,"name":"ID","type":"nonempty text"},
                 {"position":2,"name":"X","type":"number","unit":"mm"},
                 {"position":3,"name":"Y","type":"number","unit":"mm"}],
-             "example":"ID,X,Y\n11,1000,0"},
+             "example":"ID,X,Y\nBRO-001,1000,0"},
             {"role":"bearing-capacities","columns":[
-                {"position":1,"name":"CPT ID","type":"unsigned integer"},
+                {"position":1,"name":"CPT ID","type":"nonempty text"},
                 {"position":2,"name":"Tip","type":"number","unit":"m","precision":"whole millimetres"},
                 {"position":3,"name":"Size","type":"unsigned integer > 0","unit":"mm"},
                 {"position":4,"name":"FRD","type":"number","unit":"kN"}],
-             "example":"CPT ID,Tip,Size,FRD\n11,-18.5,320,1750"}
+             "example":"CPT ID,Tip,Size,FRD\nBRO-001,-18.5,320,1750"}
         ],
         "new_project_required_roles": ["load-points","cpts","bearing-capacities"],
         "refresh_required_roles": "one or more of the three roles",
-        "notes": ["IDs must be unique within load points and CPTs", "An empty FRD cell skips that advice row with a warning", "The importer validates engineering relationships after parsing", "Bearing capacities use (CPT ID, Size, Tip in whole mm, Direction) as a key; identical values deduplicate and different values block the entire import before unknown CPTs are filtered"]
+        "notes": ["IDs must be unique within load points and CPTs", "Match the same textual CPT source ID in both tables, including leading zeros and case. A separate CPT Source ID heading takes precedence. Local CPT numbers start at 1 in CPT file order and can change on refresh.", "An empty FRD cell skips that advice row with a warning", "The importer validates engineering relationships after parsing", "Bearing capacities use (CPT ID, Size, Tip in whole mm, Direction) as a key; identical values deduplicate and different values block the entire import before unknown CPTs are filtered"]
     })
 }
 
@@ -436,7 +437,7 @@ fn load_point_columns() -> &'static [(&'static str, &'static str)] {
 }
 
 fn cpt_columns() -> &'static [(&'static str, &'static str)] {
-    &[("id", "id"), ("x", "x_mm"), ("y", "y_mm")]
+    &[("id", "source_id"), ("x", "x_mm"), ("y", "y_mm")]
 }
 
 fn capacity_columns() -> &'static [(&'static str, &'static str)] {
@@ -448,14 +449,17 @@ fn capacity_columns() -> &'static [(&'static str, &'static str)] {
     ]
 }
 
-fn reconciliation_warnings(reconciliation: &ImportReconciliation) -> Vec<String> {
+fn reconciliation_warnings(
+    reconciliation: &ImportReconciliation,
+    source_ids: &HashMap<u32, String>,
+) -> Vec<String> {
     let mut warnings = Vec::new();
     if reconciliation.ignored_orphan_rows > 0 {
         warnings.push(format!(
             "Ignored {} bearing-capacity row(s) for {} CPT(s) without coordinates: {}",
             reconciliation.ignored_orphan_rows,
             reconciliation.ignored_orphan_cpt_ids.len(),
-            join_ids(&reconciliation.ignored_orphan_cpt_ids)
+            join_cpt_ids(&reconciliation.ignored_orphan_cpt_ids, source_ids)
         ));
     }
     if reconciliation.deduplicated_rows > 0 {
@@ -467,7 +471,7 @@ fn reconciliation_warnings(reconciliation: &ImportReconciliation) -> Vec<String>
     if !reconciliation.cpt_ids_without_capacities.is_empty() {
         warnings.push(format!(
             "CPTs without bearing capacities: {}. Pile options using these CPTs will be Missing.",
-            join_ids(&reconciliation.cpt_ids_without_capacities)
+            join_cpt_ids(&reconciliation.cpt_ids_without_capacities, source_ids)
         ));
     }
     warnings
@@ -497,9 +501,9 @@ fn empty_frd_warning(table: &SourceTable, rows: &[usize]) -> String {
     )
 }
 
-fn join_ids(ids: &[u32]) -> String {
+fn join_cpt_ids(ids: &[u32], source_ids: &HashMap<u32, String>) -> String {
     ids.iter()
-        .map(u32::to_string)
+        .map(|id| source_ids.get(id).cloned().unwrap_or_else(|| id.to_string()))
         .collect::<Vec<_>>()
         .join(", ")
 }
@@ -921,18 +925,18 @@ mod tests {
         ]))
         .unwrap();
         let capacities = parse_bearing_capacities(&source_table(vec![
-            vec![text("62"), text("-17.5"), text("290"), text("700")],
-            vec![text("61"), text("-17.5"), text("290"), text("672")],
-            vec![text("61"), text("-17.5"), text("290"), text("672")],
+            vec![text("3"), text("-17.5"), text("290"), text("700")],
+            vec![text("1"), text("-17.5"), text("290"), text("672")],
+            vec![text("1"), text("-17.5"), text("290"), text("672")],
         ]))
         .unwrap();
 
         let result = reconcile_imported_inputs(&loads, &cpts, capacities).unwrap();
         assert_eq!(result.bearing_capacities.len(), 1);
         assert_eq!(result.ignored_orphan_rows, 1);
-        assert_eq!(result.ignored_orphan_cpt_ids, vec![62]);
+        assert_eq!(result.ignored_orphan_cpt_ids, vec![3]);
         assert_eq!(result.deduplicated_rows, 1);
-        assert_eq!(result.cpt_ids_without_capacities, vec![63]);
+        assert_eq!(result.cpt_ids_without_capacities, vec![2]);
     }
 
     #[test]
@@ -950,6 +954,7 @@ mod tests {
             name: "CPT 61".into(),
             x_mm: 0.0,
             y_mm: 0.0,
+            source_id: None,
         }];
         let capacities = vec![
             ProjectBearingCapacity {
@@ -991,6 +996,7 @@ mod tests {
             name: "CPT 50".into(),
             x_mm: 0.0,
             y_mm: 0.0,
+            source_id: None,
         }];
         let capacities = vec![ProjectBearingCapacity {
                 pile_count: None,

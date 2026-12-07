@@ -447,7 +447,7 @@ mod tests {
         let current = project();
         let refreshed = super::super::refresh_project_from_profiled_sources(
             &current,
-            &[csv(ImportRole::Cpts, "new-cpts.csv", "7,0,0")],
+            &[csv(ImportRole::Cpts, "new-cpts.csv", "7,1000,0\n1,0,0")],
         )
         .unwrap();
         let text = crate::write_ifcpp_string(&refreshed).unwrap();
@@ -461,7 +461,7 @@ mod tests {
             .iter()
             .find(|s| s.file_names == vec!["a.csv"])
             .unwrap();
-        let mut replacement = csv(ImportRole::BearingCapacities, "new-a.csv", "7,-16,290,550");
+        let mut replacement = csv(ImportRole::BearingCapacities, "new-a.csv", "1,-16,290,550");
         replacement.advice_operation = Some(AdviceImportOperation::Replace {
             advice_id: target.id.clone(),
         });
@@ -472,7 +472,7 @@ mod tests {
             .inputs
             .bearing_capacities
             .iter()
-            .all(|c| c.cpt_id == 7));
+            .all(|c| c.cpt_id == 2));
     }
     #[test]
     fn replacing_one_owner_keeps_identical_values_owned_by_another_source() {

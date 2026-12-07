@@ -367,3 +367,16 @@ test("rejects a missing resistance recorded as zero", () => {
   attribute(advice, foundation + "bearingAdvice").entries.find(({ availability }) => availability === "missing").resistance = 0;
   assert.throws(() => checkProject(doc), /availability conflicts with resistance/);
 });
+test("CPT source IDs are optional strings distinct from local numbers", () => {
+  const project = structuredClone(minimal);
+  const [node] = withAttribute(project, "openaec::cpt");
+  const cpt = attribute(node, "openaec::cpt");
+  const rule = profile.schemas["openaec::cpt"].value;
+  assert.equal(rule.objectRestrictions.values.sourceId.optional, true);
+  const number = cpt.number;
+  cpt.sourceId = "001";
+  checkValue(cpt, rule, new Map(), "CPT");
+  assert.equal(cpt.number, number);
+  cpt.sourceId = 1;
+  assert.throws(() => checkValue(cpt, rule, new Map(), "CPT"));
+});

@@ -34,6 +34,19 @@ test.each(["en", "nl"])("overview keeps a labelled table, direct CPT inspection 
   expect(state.cptSelectionEditDraft).toBeNull();
 });
 
+test.each(["nl", "en"])("selected CPT shows its source ID beside the subtitle in %s", async language => {
+  await i18n.changeLanguage(language);
+  const initial = fixture();
+  const cpt = { ...initial.cpts[0], name: "CPT 1", source_id: "00017-BRO" };
+  const state = { ...initial, selectedCptId: cpt.id, cpts: [cpt] };
+  render(<CptPanel state={state} selectedLoadPoints={[]} onStateChange={vi.fn()} />);
+  expect(screen.getByText(language === "nl" ? "Sondering 1" : "CPT 1")).toBeTruthy();
+  const sourceId = screen.getByText("00017-BRO");
+  const summary = screen.getByText(t("cpts.selected"), { selector: "p" }).parentElement!;
+  expect(summary.contains(sourceId)).toBe(true);
+  expect(within(summary).getByText(language === "nl" ? "Bron-ID" : "Source ID")).toBeTruthy();
+});
+
 test("detail table preserves engineering subscript labels and readable capacity values", () => {
   const initial = fixture(), cpt = initial.cpts[0];
   const state = { ...initial, selectedCptId: cpt.id, cptFrdRowsByCptId: new Map([[cpt.id, [

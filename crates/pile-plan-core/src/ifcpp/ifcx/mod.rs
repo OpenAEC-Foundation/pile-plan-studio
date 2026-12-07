@@ -484,7 +484,11 @@ pub(super) fn write(project: &PilePlanProject, keys: &ProjectTipLevelKeys) -> Re
     for (index, cpt) in project.inputs.cpts.iter().enumerate() {
         let mut node = Node::new(state.path(&format!("cpt:{}", cpt.id)), &cpt.name);
         insert_unique(&mut cpts, cpt.id, node.path.clone())?;
-        node.set(CPT, json!({"number": cpt.id, "x": cpt.x_mm, "y": cpt.y_mm}));
+        let mut attributes = json!({"number": cpt.id, "x": cpt.x_mm, "y": cpt.y_mm});
+        if let Some(source_id) = &cpt.source_id {
+            attributes["sourceId"] = json!(source_id);
+        }
+        node.set(CPT, attributes);
         node.set(ORDER, json!(index));
         foundation.add_child(&cpt.name, &node);
         nodes.push(node);
@@ -705,7 +709,7 @@ pub(super) fn read(input: &str) -> Result<PilePlanProject> {
         insert_unique(
             &mut cpts,
             order(node.get(ORDER))?,
-            json!({"id":id,"name":name(node)?,"x_mm":cpt["x"],"y_mm":cpt["y"]}),
+            json!({"id":id,"name":name(node)?,"x_mm":cpt["x"],"y_mm":cpt["y"],"source_id":cpt["sourceId"]}),
         )?;
     }
     for entry in items(foundation.opps("legacyLocationSettings")) {

@@ -1,11 +1,12 @@
 use super::advice_merge::{merge_advice_values, SourcedCapacity};
-use super::capacity_columns::{parse_capacity_columns, LocatedCapacity, ParsedAdviceTable};
+use super::capacity_columns::{parse_capacity_columns_with_ids, LocatedCapacity, ParsedAdviceTable};
+use super::cpt_identity::AdviceCptIds;
 use super::*;
 use crate::{
     try_pile_tip_level_mm, PreviewProjectImportRequest, ProjectBearingCapacity,
     ProjectImportLogEntry,
 };
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 #[derive(Debug)]
 pub(super) struct AdviceAnalysis {
@@ -14,6 +15,7 @@ pub(super) struct AdviceAnalysis {
     pub logs: Vec<ProjectImportLogEntry>,
     pub sourced_values: Vec<SourcedCapacity>,
     pub overlapping_source_ids: Vec<String>,
+    pub cpt_source_ids: HashMap<u32, String>,
 }
 
 pub(super) fn diagnostic(error: &ImportError) -> ImportDiagnostic {
@@ -104,18 +106,21 @@ fn parse_table(
     table: &SourceTable,
     profile: ImportProfile,
     format: SourceFormat,
+    ids: &mut AdviceCptIds,
 ) -> Result<(ImportProfile, ParsedAdviceTable), ImportError> {
     let original = table;
     let mut normalized;
-    let table = if format == SourceFormat::Xlsx {
+    let (table, header_row) = if format == SourceFormat::Xlsx {
         use super::advice_layout::{classify_advice_table, resolve_advice_layout, AdviceLayout};
-        let layout = resolve_advice_layout(classify_advice_table(table)?, profile, table)?;
-        if let AdviceLayout::CapacityColumns { layout, .. } = layout {
-            return parse_capacity_columns(table, &layout)
-                .map(|p| (ImportProfile::CapacityColumns, p));
-        }
+        let header_row = match resolve_advice_layout(classify_advice_table(table)?, profile, table)? {
+            AdviceLayout::CapacityColumns { layout, .. } => {
+                return parse_capacity_columns_with_ids(table, &layout, Some(ids))
+                    .map(|p| (ImportProfile::CapacityColumns, p));
+            }
+            AdviceLayout::Standard { header_row } => header_row,
+        };
         normalized = normalized_advice_values(table);
-        if matches!(layout, AdviceLayout::Standard { header_row: None }) {
+        if header_row.is_none() {
             normalized.rows.insert(
                 0,
                 SourceRow {
@@ -127,11 +132,12 @@ fn parse_table(
                 },
             );
         }
-        &normalized
+        (&normalized, header_row)
     } else {
-        table
+        (table, None)
     };
-    parse_standard_table(table).map_err(|e| {
+    let resolved = resolve_standard_cpt_ids(table, ids, header_row)?;
+    parse_standard_table(&resolved).map_err(|e| {
         ImportError::Advice(SourceImportFailure {
             unique_value_count: 0,
             exact_duplicate_count: 0,
@@ -144,6 +150,21 @@ fn parse_table(
         })
     })
 }
+fn resolve_standard_cpt_ids(
+    table: &SourceTable,
+    ids: &mut AdviceCptIds,
+    header_row: Option<usize>,
+) -> Result<SourceTable, ImportError> {
+    let first = table.rows.first().ok_or_else(|| ImportError::EmptySource(table.file_name.clone()))?;
+    let header = first.number == 0 || header_row == Some(first.number)
+        || first.cells.first().is_some_and(|cell| {
+            let label = cell.as_text();
+            super::table_mapping::header_field(&label, ImportRole::BearingCapacities) == Some("id")
+                || super::advice_layout::generic_header(&label, 1)
+        }) && first.cells.get(1).is_none_or(|cell| parse_finite_number(&cell.as_text()).is_err());
+    ids.resolve_table(table, first.number + usize::from(header), 1)
+}
+
 fn parse_standard_table(
     table: &SourceTable,
 ) -> Result<(ImportProfile, ParsedAdviceTable), ImportError> {
@@ -190,6 +211,7 @@ fn parse_selected_table(
     format: SourceFormat,
     direction: crate::ResistanceDirection,
     tension_column: Option<usize>,
+    ids: &mut AdviceCptIds,
 ) -> Result<(ImportProfile, ParsedAdviceTable), ImportError> {
     let mut pressure_table = table.clone();
     if tension_column.is_some() {
@@ -198,7 +220,7 @@ fn parse_selected_table(
         }
         pressure_table.formula_cells.retain(|(_, c)| *c <= 4);
     }
-    let (resolved, mut parsed) = parse_table(&pressure_table, profile, format)?;
+    let (resolved, mut parsed) = parse_table(&pressure_table, profile, format, ids)?;
     for value in &mut parsed.values {
         value.capacity.direction = direction;
     }
@@ -233,7 +255,7 @@ fn parse_selected_table(
             }
         }
         tension_table.formula_cells.retain(|(_, c)| *c <= 4);
-        let (_, mut tension) = parse_table(&tension_table, profile, format)?;
+        let (_, mut tension) = parse_table(&tension_table, profile, format, ids)?;
         if tension.values.is_empty(){return Err(ImportError::Validation(format!("Tension resistance column {column} contains no data")));}
         for value in &mut tension.values {
             value.capacity.direction = crate::ResistanceDirection::Tension;
@@ -244,13 +266,13 @@ fn parse_selected_table(
     }
     Ok((resolved, parsed))
 }
-fn retain_scoped_missing(table:&SourceTable, parsed:&mut ParsedAdviceTable, count:Option<u32>, direction:crate::ResistanceDirection, value_column:usize, source_column:usize)->Result<(),ImportError>{
+fn retain_scoped_missing(table:&SourceTable, parsed:&mut ParsedAdviceTable, count:Option<u32>, direction:crate::ResistanceDirection, value_column:usize, source_column:usize, ids:&mut AdviceCptIds)->Result<(),ImportError>{
     let Some(count)=count else {return Ok(());};
     if count==0{return Err(ImportError::Validation("Pile count must be greater than zero".into()));}
     for row in table.rows.iter().filter(|r|r.number>0){
         if row.cells.get(value_column-1).is_none_or(TableCell::is_empty){
             let text=|i:usize|row.cells.get(i).map(TableCell::as_text).unwrap_or_default();
-            let cpt_id=super::parse_nonnegative_u32(&text(0)).map_err(|_|ImportError::Validation("Invalid CPT for missing scoped resistance".into()))?;
+            let cpt_id=ids.number(super::roles::cpt_source_id(table,row,1)?)?;
             let pile_tip_level_m=super::parse_finite_number(&text(1)).map_err(|_|ImportError::Validation("Invalid tip for missing scoped resistance".into()))?;
             let pile_size_mm=super::parse_nonnegative_u32(&text(2)).map_err(|_|ImportError::Validation("Invalid size for missing scoped resistance".into()))?;
             parsed.values.push(LocatedCapacity{capacity:ProjectBearingCapacity{pile_count:Some(count),missing:true,cpt_id,pile_tip_level_m,pile_size_mm,frd_kn:0.,direction},row:row.number,column:source_column});
@@ -258,7 +280,7 @@ fn retain_scoped_missing(table:&SourceTable, parsed:&mut ParsedAdviceTable, coun
     }
     Ok(())
 }
-fn parse_mapped_advice(table:&SourceTable,profile:ImportProfile,direction:crate::ResistanceDirection,tension_column:Option<usize>,settings:&super::TableImportSettings)->Result<(ImportProfile,ParsedAdviceTable),ImportError>{
+fn parse_mapped_advice(table:&SourceTable,profile:ImportProfile,direction:crate::ResistanceDirection,tension_column:Option<usize>,settings:&super::TableImportSettings,ids:&mut AdviceCptIds)->Result<(ImportProfile,ParsedAdviceTable),ImportError>{
     let inspection=super::table_mapping::inspect_table(table,ImportRole::BearingCapacities,Some(settings),vec![]);
     let settings=&inspection.settings;
     if settings.pile_count==Some(0)||settings.fixed_pile_size_mm==Some(0){return Err(ImportError::Validation("Pile count and fixed pile size must be greater than zero".into()));}
@@ -282,9 +304,10 @@ fn parse_mapped_advice(table:&SourceTable,profile:ImportProfile,direction:crate:
                 SourceRow{number:r.number,cells:vec![cell(id.column),tipcell,TableCell::Number(size as f64),cell(col.column)]}
             }).collect();
             mapped.rows.insert(0,SourceRow{number:0,cells:["ID","Tip","Size","FRD"].into_iter().map(|s|TableCell::Text(s.into())).collect()});
-            let (_,mut parsed)=parse_standard_table(&mapped).map_err(|e|super::table_mapping::map_error(e,settings,ImportRole::BearingCapacities))?;
+            let resolved=resolve_standard_cpt_ids(&mapped,ids,None)?;
+            let (_,mut parsed)=parse_standard_table(&resolved).map_err(|e|super::table_mapping::map_error(e,settings,ImportRole::BearingCapacities))?;
             if parsed.values.is_empty(){return Err(ImportError::Validation(format!("Resistance column {} contains no data",col.column)));}
-            retain_scoped_missing(&mapped,&mut parsed,settings.pile_count,direction,4,col.column)?;
+            retain_scoped_missing(&mapped,&mut parsed,settings.pile_count,direction,4,col.column,ids)?;
             for value in &mut parsed.values{value.capacity.direction=direction;value.capacity.pile_count=settings.pile_count;value.column=col.column;}
             result.values.extend(parsed.values);result.missing_cells.extend(parsed.missing_cells);
             result.mapped_columns.insert(format!("Column {}",col.column),format!("resistance {size} mm"));
@@ -298,7 +321,7 @@ fn parse_mapped_advice(table:&SourceTable,profile:ImportProfile,direction:crate:
     if only_tension{for c in normalized_settings.columns.as_mut().unwrap(){if c.field=="tension"{c.field="resistance".into();}}}
     let mapped=super::table_mapping::normalize_table(table,ImportRole::BearingCapacities,&normalized_settings)?;
     let combined=has_pressure&&has_tension;
-    let (profile,mut parsed)=parse_selected_table(&mapped,ImportProfile::StandardTable,SourceFormat::Csv,if only_tension{crate::ResistanceDirection::Tension}else{direction},if combined{Some(5)}else{None})
+    let (profile,mut parsed)=parse_selected_table(&mapped,ImportProfile::StandardTable,SourceFormat::Csv,if only_tension{crate::ResistanceDirection::Tension}else{direction},if combined{Some(5)}else{None},ids)
         .map_err(|e|super::table_mapping::map_error(e,&normalized_settings,ImportRole::BearingCapacities))?;
     for value in &mut parsed.values{
         let field=if only_tension||value.capacity.direction==crate::ResistanceDirection::Tension&&combined{"tension"}else{"resistance"};
@@ -307,8 +330,8 @@ fn parse_mapped_advice(table:&SourceTable,profile:ImportProfile,direction:crate:
     for value in &mut parsed.values{value.capacity.pile_count=settings.pile_count;}
     let primary_direction=if only_tension{crate::ResistanceDirection::Tension}else{direction};
     let primary_field=if only_tension{"tension"}else{"resistance"};
-    if let Some(col)=columns.iter().find(|c|c.field==primary_field){retain_scoped_missing(&mapped,&mut parsed,settings.pile_count,primary_direction,4,col.column)?;}
-    if combined {if let Some(col)=columns.iter().find(|c|c.field=="tension"){retain_scoped_missing(&mapped,&mut parsed,settings.pile_count,crate::ResistanceDirection::Tension,5,col.column)?;}}
+    if let Some(col)=columns.iter().find(|c|c.field==primary_field){retain_scoped_missing(&mapped,&mut parsed,settings.pile_count,primary_direction,4,col.column,ids)?;}
+    if combined {if let Some(col)=columns.iter().find(|c|c.field=="tension"){retain_scoped_missing(&mapped,&mut parsed,settings.pile_count,crate::ResistanceDirection::Tension,5,col.column,ids)?;}}
     parsed.mapped_columns=columns.iter().filter(|c|c.field!="ignore").map(|c|(format!("Column {}",c.column),c.field.clone())).collect();
     Ok((profile,parsed))
 }
@@ -350,6 +373,7 @@ pub fn preview_advice_source(source: &ImportSource) -> AdviceSourcePreview {
         Err(e) => result.diagnostics.push(diagnostic(&e)),
         Ok(tables) => {
             for table in tables {
+                let mut ids = AdviceCptIds::default();
                 let name = table.sheet_name.clone().unwrap_or_default();
                 let requested = source
                     .profile_options
@@ -401,7 +425,7 @@ pub fn preview_advice_source(source: &ImportSource) -> AdviceSourcePreview {
                 if explicit.is_some()||(!matrix&&recognizable){
                     let profile=if matrix{ImportProfile::CapacityColumns}else{ImportProfile::StandardTable};
                     preview.detected_profile=Some(profile);
-                    match parse_mapped_advice(&table,profile,direction,tension_column,&inspection.settings){
+                    match parse_mapped_advice(&table,profile,direction,tension_column,&inspection.settings,&mut ids){
                         Ok((profile,parsed))=>{preview.status=AdviceSheetStatus::Ready;preview.resolved_profile=Some(profile);preview.summary=summary(&parsed);},
                         Err(e)=>{preview.status=AdviceSheetStatus::Invalid;preview.diagnostics.push(super::advice_diagnostics::diagnostic_for_table(&e,&table));}
                     }
@@ -440,6 +464,7 @@ pub fn preview_advice_source(source: &ImportSource) -> AdviceSourcePreview {
                     source.format,
                     direction,
                     tension_column,
+                    &mut ids,
                 ) {
                     Ok((profile, parsed)) => {
                         preview.status = AdviceSheetStatus::Ready;
@@ -477,12 +502,25 @@ pub fn preview_advice_source(source: &ImportSource) -> AdviceSourcePreview {
     result
 }
 
-pub(super) fn analyze_advice_sources(
+#[cfg(test)]
+pub(super) fn analyze_advice_sources(sources: &[ImportSource]) -> Result<AdviceAnalysis, ImportError> {
+    analyze_advice_sources_with_ids(sources, AdviceCptIds::default())
+}
+
+pub(super) fn analyze_advice_sources_for_cpts(
     sources: &[ImportSource],
+    cpts: &[crate::ProjectCpt],
+) -> Result<AdviceAnalysis, ImportError> {
+    analyze_advice_sources_with_ids(sources, AdviceCptIds::for_project(cpts)?)
+}
+
+fn analyze_advice_sources_with_ids(
+    sources: &[ImportSource],
+    mut ids: AdviceCptIds,
 ) -> Result<AdviceAnalysis, ImportError> {
     let mut values = Vec::new();
     let mut logs = Vec::new();
-    let mut ids = HashSet::new();
+    let mut advice_source_ids = HashSet::new();
     for (index, source) in sources
         .iter()
         .enumerate()
@@ -501,7 +539,7 @@ pub(super) fn analyze_advice_sources(
             .source_id
             .clone()
             .unwrap_or_else(|| format!("legacy-source-{index}"));
-        if !ids.insert(source_id.clone()) {
+        if !advice_source_ids.insert(source_id.clone()) {
             return Err(ImportError::Validation("Duplicate advice source ID".into()));
         }
         let tables = source_tables(source)?;
@@ -549,12 +587,24 @@ pub(super) fn analyze_advice_sources(
                 .ok_or_else(|| {
                     ImportError::Validation(format!("Unknown worksheet: {}", selected.sheet_name))
                 })?;
-            let (profile, parsed) = if let Some(settings)=selected.table.as_ref(){parse_mapped_advice(table,selected.profile,selected.direction,selected.tension_column,settings)?}else{parse_selected_table(
+            let inferred;
+            let settings = if selected.table.is_none() && source.format == SourceFormat::Csv
+                && table.rows.first().is_some_and(|row| row.cells.iter().any(|cell| {
+                    super::table_mapping::is_cpt_source_id_header(&cell.as_text())
+                }))
+            {
+                inferred = TableImportSettings::default();
+                Some(&inferred)
+            } else {
+                selected.table.as_ref()
+            };
+            let (profile, parsed) = if let Some(settings)=settings{parse_mapped_advice(table,selected.profile,selected.direction,selected.tension_column,settings,&mut ids)?}else{parse_selected_table(
                 table,
                 selected.profile,
                 source.format,
                 selected.direction,
                 selected.tension_column,
+                &mut ids,
             )?};
             for value in &parsed.values {
                 values.push(SourcedCapacity {
@@ -649,6 +699,7 @@ pub(super) fn analyze_advice_sources(
         logs,
         sourced_values: values,
         overlapping_source_ids: merged.overlapping_source_ids.into_iter().collect(),
+        cpt_source_ids: ids.into_source_ids(),
     })
 }
 
@@ -666,14 +717,15 @@ pub fn preview_project_import(request: &PreviewProjectImportRequest) -> ProjectI
         result.existing_sources = super::advice_refresh::stored_advice_sources(current);
     }
     let prepared = (|| {
-        let analysis = analyze_advice_sources(&request.sources)?;
+        let new_cpts = if let Some(source) = request.sources.iter().find(|s| s.role == ImportRole::Cpts) {
+            parse_mapped_cpts(source)?
+        } else if let Some(current) = &request.current_project {
+            current.inputs.cpts.clone()
+        } else {
+            Vec::new()
+        };
+        let analysis = analyze_advice_sources_for_cpts(&request.sources, &new_cpts)?;
         if let Some(current) = &request.current_project {
-            let new_cpts =
-                if let Some(source) = request.sources.iter().find(|s| s.role == ImportRole::Cpts) {
-                    parse_mapped_cpts(source)?
-                } else {
-                    current.inputs.cpts.clone()
-                };
             let mapping = super::refresh::match_cpts(&current.inputs.cpts, &new_cpts);
             if !analysis.logs.is_empty() {
                 return super::advice_refresh::combine_advice_refresh(
@@ -783,7 +835,10 @@ pub fn preview_project_import(request: &PreviewProjectImportRequest) -> ProjectI
             );
             d.severity = ImportDiagnosticSeverity::Warning;
             d.count = reconciliation.ignored_orphan_rows;
-            d.node_ids = reconciliation.ignored_orphan_cpt_ids.clone();
+            d.advice = Some(AdviceDiagnosticDetails {
+                value: Some(super::join_cpt_ids(&reconciliation.ignored_orphan_cpt_ids, &analysis.cpt_source_ids)),
+                ..Default::default()
+            });
             result.diagnostics.push(d);
         }
         if !reconciliation.cpt_ids_without_capacities.is_empty() {

@@ -604,6 +604,7 @@ mod tests {
             name: format!("CPT {id}"),
             x_mm,
             y_mm,
+            source_id: None,
         }
     }
 

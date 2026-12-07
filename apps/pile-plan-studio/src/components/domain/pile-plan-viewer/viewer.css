@@ -117,7 +117,7 @@
   gap: 7px;
   padding: 8px 11px;
   border-bottom: 1px solid var(--theme-border);
-  grid-template-columns: 30px 1fr auto;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(0, auto);
 }
 
 .viewer-hover-large-symbol,
@@ -129,6 +129,10 @@
 .viewer-hover-large-symbol {
   width: 28px;
   height: 28px;
+}
+
+.viewer-hover-title-copy {
+  overflow-wrap: anywhere;
 }
 
 .viewer-hover-title-copy span {
@@ -144,9 +148,8 @@
   font-size: 13px;
 }
 
-.viewer-hover-pile-number {
+.viewer-hover-title-detail {
   max-width: 120px;
-  overflow-wrap: anywhere;
   text-align: right;
 }
 

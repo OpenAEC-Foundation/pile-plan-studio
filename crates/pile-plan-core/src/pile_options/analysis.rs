@@ -103,6 +103,7 @@ mod tests {
             name: "CPT 11".into(),
             x_mm: 100.0,
             y_mm: 100.0,
+            source_id: None,
         }];
         let rows = vec![BearingCapacity {
                 pile_count: None,

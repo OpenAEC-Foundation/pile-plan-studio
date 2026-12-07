@@ -12,12 +12,14 @@ fn analysis(tension: Value, capacities: Value, pressure: f64) -> Value {
             name: "S1".into(),
             x_mm: 0.,
             y_mm: 0.,
+            source_id: None,
         },
         ProjectCpt {
             id: 12,
             name: "S2".into(),
             x_mm: 1.,
             y_mm: 0.,
+            source_id: None,
         },
     ];
     let advice: Vec<ProjectBearingCapacity> = serde_json::from_value(capacities).unwrap();

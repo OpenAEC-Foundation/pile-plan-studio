@@ -486,7 +486,14 @@ same normalization. The original source coordinates remain visible in the
 preview. The import log retains the transform within the IFCPP project and
 the most recent CPT source's transform is suggested for a refresh.
 
-Foundation advice remains stored as flat rows keyed by CPT ID. The batch
+The import uses a textual source ID to link the CPT and advice tables.
+New CPTs are numbered in row order and calculations store the local numeric
+ID. The IFCPP CPT record retains the source ID so a refresh can remap manual
+selections, advice and source ownership when the local number changes. Legacy
+projects without a source ID retain their numeric IDs on open and can match on
+their legacy number or an unambiguous position during refresh.
+
+Foundation advice remains stored as flat rows keyed by the local CPT ID. The batch
 orchestrator builds one internal index and reuses it for all requested load
 points, so CPTs without advice remain representable without repeated full-row
 searches during option calculation.

@@ -13,10 +13,13 @@ pub struct LoadPoint {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Cpt {
+    /// Project-local number. External sources refer to the CPT by source_id.
     pub id: u32,
     pub name: String,
     pub x_mm: f64,
     pub y_mm: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]

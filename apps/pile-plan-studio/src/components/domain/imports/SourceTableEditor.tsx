@@ -94,7 +94,7 @@ export default function SourceTableEditor({
   }
   const label = (field: string) => {
     if (role === "pile-driving" && field !== "ignore") return t(`pileDriving.columns.${field}`, { ns: "rightPanel" });
-    if (role === "bearing-capacities" && field === "id") return t("tableImport.fields.cpt");
+    if ((role === "cpts" || role === "bearing-capacities") && field === "id") return t("cptSourceId");
     if (role === "bearing-capacities" && field === "tension") return t("tableImport.fields.tensionResistance");
     return t(`tableImport.fields.${field}`);
   };
