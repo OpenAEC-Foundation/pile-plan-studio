@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repository = "OpenAEC-Foundation/OpenAEC-Blueprint";
-const revision = "3725a5ae677a9d1f6ba73ed0584fe0e43a5b6786";
+const revision = "2eb8a958bbfe864dea81237e8890cf2405620b7d";
 const destination = fileURLToPath(new URL("../apps/pile-plan-studio/src/openaec/", import.meta.url));
 const manifestPath = join(destination, "manifest.json");
 const fonts = ["Inter-Regular", "Inter-Medium", "Inter-SemiBold", "SpaceGrotesk-Medium", "SpaceGrotesk-Bold",
@@ -14,7 +14,8 @@ const sources = [
   ["web/openaec-tokens.css", "openaec-tokens.css"],
   ["web/openaec-fonts.css", "openaec-fonts.css"],
   ["web/openaec-components.css", "openaec-components.css"],
-  ...["package.json", "README.md", "src/index.ts", "src/base.tsx", "src/controls.tsx", "src/feedback.tsx", "src/shell.tsx", "src/tiles.tsx"]
+  ...["package.json", "README.md", "src/index.ts", "src/base.tsx", "src/controls.tsx",
+    "src/feedback.tsx", "src/feedback-studio.tsx", "src/number.tsx", "src/numberStep.ts", "src/shell.tsx", "src/tiles.tsx"]
     .map(path => [`web/react/${path}`, `react/${path}`]),
   ["LICENSE", "LICENSE"],
   ["web/icons/manifest.json", "icons/upstream-manifest.json"],

@@ -732,14 +732,17 @@ and restoration; Escape follows the same rollback path as Cancel and Close.
 Other dialogs migrate separately. Desktop scale previews and session-scoped MCP
 controls retain their existing preference and permission routes.
 
-All numeric editors compose the NumberInput/NumberField proposal from Blueprint
-PR 81 (issue 77), kept separately in `openaec/number-field-preview` while the
-pinned package stays unchanged. The translated template adapter supplies the
+All numeric editors compose NumberInput/NumberField from the pinned Blueprint
+React package, including merged PR 81 (issue 77). The translated template adapter supplies the
 same inset CSS-triangle steppers in settings, costs, project reference levels,
 import/export, location matching, optimization and ribbon percentages. Domain
 draft parsing and commit boundaries remain with existing controllers. The
-reviewed proposal uses browser steps for native number fields and reports
-comma drafts as spinbuttons. Holding an arrow stops when the field loses focus.
+shared component uses browser steps for native number fields and reports comma
+drafts as spinbuttons. Native `step="any"` fields use the pinned unit-step grid,
+anchored at their minimum or zero, including the minimum as the empty-field
+starting value. Shared stepping remains unmodified; application-specific field
+validation stays with the caller.
+Holding an arrow stops when the field loses focus.
 
 Project information also composes the pinned native Dialog, IconButton,
 TextField, Select and Button, with NumberField for the reference level.
@@ -829,7 +832,8 @@ Reviewed local domain candidates are kept separately in
 `components/template/icons/pile-plan-proposals.svg` and rendered by `PilePlanIcon`.
 These include pile variants, CPTs, pile-cap changes, compression/tension,
 rectangular selection, confirmation, regions and groups. The three settings
-buttons preview the drawings from Blueprint PR #95. A small lower-right gear
+buttons use the drawings from merged Blueprint PR #95, awaiting canonical
+inclusion in the shared icon set. A small lower-right gear
 accompanies a CPT triangle, a coin stack or the View group symbol. The buttons sit horizontally
 with short CPT/Costs/Groups labels, full translated tooltips and accessible names; their group caption remains below.
 The settings gear, rename pencil, legend pencil, duplicate and column filter
@@ -1586,6 +1590,11 @@ import overrides when present. The project also stores shared import and
 check settings. File and settings edits use project history and recovery.
 The selected file, derived preview, warnings and neighborhood inspection
 are transient. Opening an older project defaults to no embedded driving records.
+Target-energy editors use a zero-based native unit-step grid. An optional empty
+target remains valid; a nonempty zero or negative value has a translated inline
+error associated with the field and native custom validity, blocking submission.
+The Rust core retains its strictly positive target-energy validation. Draft
+typing does not update project content; applying valid settings uses history.
 
 Resistance identity is CPT, pile size, tip level, direction and optional cap count.
 The core index first looks for the exact count, then universal data for the same

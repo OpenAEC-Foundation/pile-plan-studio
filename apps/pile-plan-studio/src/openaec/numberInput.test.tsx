@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { NumberField, NumberInput, type NumberInputProps } from "./number-field-preview";
+import { NumberField, NumberInput, type NumberInputProps } from "./react/src/index";
 
 afterEach(() => vi.useRealTimers());
 function Field({ value: initial = "1,25", onValueChange = () => {}, ...props }: Partial<NumberInputProps>) {

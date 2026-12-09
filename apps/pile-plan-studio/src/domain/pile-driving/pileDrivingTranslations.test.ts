@@ -19,6 +19,8 @@ test("driving record labels and import diagnostics are available in English and 
   assert.equal(en.importSettings, "Import settings");
   assert.equal(nl.checks.settings, "Controle-instellingen");
   assert.equal(en.checks.settings, "Check settings");
+  assert.equal(nl.checks.targetEnergyPositive, "De doelenergie moet groter dan nul zijn.");
+  assert.equal(en.checks.targetEnergyPositive, "Target energy must be greater than zero.");
   assert.equal(nl.overview.dateFilter, "Heidatum");
   assert.equal(en.overview.dateFilter, "Driving date");
   assert.equal(nl.overview.allDates, "Alle datums");

@@ -177,6 +177,20 @@ textarea.oa-field:focus { padding: 5px 7px; }
 select.oa-field { padding-right: 24px; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--oa-text) 50%), linear-gradient(135deg, var(--oa-text) 50%, transparent 50%); background-position: calc(100% - 12px) 12px, calc(100% - 8px) 12px; background-size: 4px 4px; background-repeat: no-repeat; }
 .oa-label { display: grid; gap: 4px; font-weight: var(--oa-weight-medium); }
 
+/* Numeric stepper (issue #77). Inset keeps both arrows inside the field contour. */
+.oa-number-input { position: relative; display: block; min-width: 0; width: 100%; }
+.oa-number-input > .oa-field { box-sizing: border-box; width: 100%; padding-right: 26px; appearance: textfield; -moz-appearance: textfield; }
+.oa-number-input > .oa-field:focus { padding-right: 25px; }
+.oa-number-input input::-webkit-inner-spin-button, .oa-number-input input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.oa-number-stepper { position: absolute; top: 2px; right: 2px; bottom: 2px; z-index: 1; display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); width: 20px; overflow: hidden; border-radius: 0 4px 4px 0; background: var(--oa-field); visibility: hidden; }
+.oa-number-input:hover > .oa-number-stepper, .oa-number-input:focus-within > .oa-number-stepper { visibility: visible; }
+.oa-number-stepper > .oa-button { display: grid; place-items: center; width: 100%; height: auto; min-height: 0; padding: 0; border: 0; border-radius: 0; }
+.oa-number-arrow { width: 0; height: 0; border-left: 3px solid transparent; border-right: 3px solid transparent; }
+.oa-number-arrow--up { border-bottom: 4px solid currentColor; }
+.oa-number-arrow--down { border-top: 4px solid currentColor; }
+@media (hover: none) { .oa-number-input > .oa-number-stepper { visibility: visible; } }
+/* End numeric stepper. */
+
 .oa-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .oa-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--oa-accent); }
 .oa-check:has(input:disabled) { color: var(--oa-text-disabled); cursor: default; }
@@ -301,6 +315,12 @@ select.oa-field { padding-right: 24px; appearance: none; background-image: linea
 
 /* Update notice in the title bar (issue #33): "Versie … staat klaar" and a compact Bijwerken button. */
 .oa-update-notice { display: inline-flex; align-items: center; gap: 8px; font-size: var(--oa-size-label); color: var(--oa-text-secondary); white-space: nowrap; }
+
+/* Feedback dialog (design 0.4, Feedback, decision 11): to Open Feedback Studio. */
+.oa-feedback-form { display: grid; gap: 12px; }
+.oa-feedback-kinds { display: flex; flex-wrap: wrap; gap: 16px; }
+.oa-feedback-contact { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.oa-feedback-form .oa-secondary { margin: 0; font-size: var(--oa-size-label); }
 
 .oa-toast { display: flex; gap: 10px; width: 340px; padding: 12px; border-radius: var(--oa-radius-large); background: var(--oa-raised); box-shadow: var(--oa-shadow-popup); }
 .oa-toast > div { flex: 1; display: grid; gap: 2px; }

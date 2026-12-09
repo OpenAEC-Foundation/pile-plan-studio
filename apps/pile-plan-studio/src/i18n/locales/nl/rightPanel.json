@@ -477,6 +477,7 @@
       "apply": "Instellingen toepassen",
       "settingsHelp": "De instellingen worden opgeslagen bij het project. De doeltolerantie geldt voor alle afmetingen met een doelenergie. Laat de doelenergie leeg om palen van gelijke afmeting te vergelijken.",
       "targetEnergy": "Doelenergie voor {{size}} mm (kJ)",
+      "targetEnergyPositive": "De doelenergie moet groter dan nul zijn.",
       "summary_one": "{{count}} registratie met waarschuwingen",
       "summary_other": "{{count}} registraties met waarschuwingen",
       "unavailable_one": "{{count}} niet te beoordelen",

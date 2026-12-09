@@ -110,6 +110,7 @@
 }
 
 .pile-driving-settings form > p, .pile-driving-energy .pile-driving-disclosure-body { font-size: var(--oa-size-label); }
+.pile-driving-limit > .oa-field-message { grid-column: 1 / -1; }
 
 .pile-driving-results-header {
   display: flex;

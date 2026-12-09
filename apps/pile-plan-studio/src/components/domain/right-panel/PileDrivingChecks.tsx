@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PileDrivingCheck, PileDrivingCheckSettings, PileDrivingEnergyGroup, PileDrivingEnergyRange, PileDrivingNeighborhood, PileDrivingNeighborhoodCptMatching } from "../../../core/pileDrivingCoreClient.ts";
 import { Button, Heading, Select, Status } from "../../../openaec/react/src/index";
@@ -32,14 +32,21 @@ const ENERGY_LIMITS: readonly Limit[] = [
 type LimitInputProps = Omit<NumberInputProps, "value" | "onValueChange"> & {
   label: string;
   initialValue?: number;
+  positiveValueError?: string;
 };
 
-function LimitInput({ label, initialValue, ...props }: LimitInputProps) {
+function LimitInput({ label, initialValue, positiveValueError, ...props }: LimitInputProps) {
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(initialValue?.toString() ?? "");
+  const error = positiveValueError && value !== "" && (!Number.isFinite(Number(value)) || Number(value) <= 0)
+    ? positiveValueError : undefined;
+  useLayoutEffect(() => { input.current?.setCustomValidity(error ?? ""); }, [error]);
   return <div className="pile-driving-limit">
     <label htmlFor={id}>{label}</label>
-    <NumberInput {...props} id={id} compact value={value} onValueChange={setValue} />
+    <NumberInput {...props} id={id} compact value={value} onValueChange={setValue} inputRef={input}
+      aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} />
+    {error && <div className="oa-field-message" id={`${id}-error`}>{error}</div>}
   </div>;
 }
 
@@ -59,7 +66,7 @@ export function PileDrivingSettings({ settings, pileSizes, readOnly, onApply }: 
     <summary>{t("settings")}</summary>
     <form key={JSON.stringify(settings)} onSubmit={event => {
       event.preventDefault();
-      if (readOnly) return;
+      if (readOnly || !event.currentTarget.reportValidity()) return;
       const fields = new FormData(event.currentTarget);
       const limits = { ...settings };
       for (const { key } of [...PLAN_LIMITS, ...CALENDAR_LIMITS, ...NEIGHBORHOOD_LIMITS, ...ENERGY_LIMITS]) {
@@ -94,7 +101,8 @@ export function PileDrivingSettings({ settings, pileSizes, readOnly, onApply }: 
       <fieldset>
         <legend>{t("energyLimits")}</legend>
         {sizes.map(size => <LimitInput key={size} label={t("targetEnergy", { size })} name={`energy-${size}`}
-          readOnly={readOnly} step="any" min={0.000001} initialValue={energy.get(size)} />)}
+          readOnly={readOnly} step="any" min={0} initialValue={energy.get(size)}
+          positiveValueError={t("targetEnergyPositive")} />)}
         {ENERGY_LIMITS.map(renderLimit)}
       </fieldset>
       <p className="oa-secondary">{t("settingsHelp")}</p>

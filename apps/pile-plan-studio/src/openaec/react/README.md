@@ -27,10 +27,43 @@ Het pakket is TypeScript-bron (`src/`), zonder eigen build. Een app met Vite of 
 | Groep | Componenten |
 | --- | --- |
 | Basis | `OpenAECProvider`, `Icon`, `applyDisplay` (thema, werkruimte, statusbalk, tekstgrootte) |
-| Bediening | `Button`, `IconButton`, `TextField`, `TextArea`, `Select`, `Checkbox`, `Radio`, `Switch`, `Slider`, `Progress` |
+| Bediening | `Button`, `IconButton`, `TextField`, `NumberInput`, `NumberField`, `TextArea`, `Select`, `Checkbox`, `Radio`, `Switch`, `Slider`, `Progress` |
 | Labels en tegels | `Status`, `Chip`, `Pill`, `Tile`, `ChoiceTiles`, `RecentList`, `InfoCard`, `FigureTile` |
-| Meldingen | `Banner`, `Toast`, `Menu`, `Dialog`, `UpdateNotice` (bijwerken via de OpenAEC Installer, met de plugin `openaec-update`) |
+| Meldingen | `Banner`, `Toast`, `Menu`, `Dialog`, `UpdateNotice` (bijwerken via de OpenAEC Installer, met de plugin `openaec-update`), `FeedbackDialog` en `sendFeedback` (naar Open Feedback Studio, die een issue opent in de repo van de app) |
 | Schil | `Tabs`, `DocumentTabs`, `Panel`, `PropertyRow`, `Table`, `StatusBar`, `Sidebar`, `Steps`, `ActionBar`, `EmptyState`, `Heading`, `MonoLabel` |
+
+## Getalinvoer met eigen pijltjes
+
+`NumberField` is een gelabeld, gecontroleerd getalveld met dezelfde fout- en
+hulptekst als `TextField`. `NumberInput` is de invoer zonder eigen label, voor
+bijvoorbeeld een tabelcel of bestaande labelrij. Geef die altijd een naam via
+een omringend label of `aria-label`.
+
+```tsx
+const [draft, setDraft] = useState("1,25");
+<NumberField label="Toeslag (%)" type="text" value={draft} onValueChange={setDraft}
+  min={0} max={100} step={0.25} incrementLabel="Verhogen" decrementLabel="Verlagen" />
+```
+
+De CSS-driehoekjes staan 2 px binnen de veldrand, ook bij `compact` en focus.
+Native browserpijltjes zijn verborgen. De bediening verschijnt bij hover, focus
+en op aanraakapparaten. Pijl omhoog/omlaag en de benoemde knoppen gebruiken
+dezelfde min/max/stap. Na 350 ms ingedrukt houden start het herhaalinterval van
+80 ms. Loslaten, annuleren, focus verliezen en ontkoppelen stoppen dit. De
+knoppen zijn ook via Tab en Enter of spatie te bedienen. Uitgeschakelde
+velden, ook via een fieldset, en alleen-lezenvelden wijzigen niet.
+
+Gebruik `type="text"` voor decimale komma's en onvolledige invoer. Typen wordt
+ongewijzigd doorgegeven; de app bepaalt wanneer een concept geldig is en wordt
+opgeslagen. Stapacties accepteren komma of punt en leveren een punt terug.
+`type="text"` geeft de huidige getalswaarde en grenzen als spinbutton aan
+schermlezers door. `type="number"` volgt het stapraster en de grenzen van de
+browser. Elke stap vertrekt vanaf de door de app bevestigde invoerwaarde.
+De stapwaarde bij `step="any"`
+is 1; de component voegt geen domeinregels of eenheden toe. `inputRef` richt zich
+op de echte input. `incrementLabel`/`decrementLabel` zijn vertaalbaar en hebben
+Nederlandse standaardwaarden. `oa-number` gebruikt Inter AEC met tabulaire
+cijfers en volgt het app-token `--oa-number-align` (standaard `right`).
 
 ## Toegankelijkheid
 
@@ -47,7 +80,7 @@ Het pakket is TypeScript-bron (`src/`), zonder eigen build. Een app met Vite of 
 node scripts/check_react_components.mjs
 ```
 
-Dit doet een strikte typecontrole van `src/`, `test/` en `demo/`, en zet elk component naar HTML om om de klassen en aria-attributen na te lopen (95 controles op 31 componenten). Met `--demo` bouwt het ook [`demo/demo.tsx`](demo/demo.tsx) en toont het die op <http://127.0.0.1:4177/>. Het script leent TypeScript, React en esbuild van de Tauri-sjabloon, dus eerst `npm ci --ignore-scripts` in `style-book/project-templates/Tauri+React`.
+Dit doet een strikte typecontrole van `src/`, `test/` en `demo/`, en zet elk component naar HTML om om de klassen en aria-attributen na te lopen, inclusief de stapberekening. Met `--demo` bouwt het ook [`demo/demo.tsx`](demo/demo.tsx) en toont het die op <http://127.0.0.1:4177/>. Het script leent TypeScript, React en esbuild van de Tauri-sjabloon, dus eerst `npm ci --ignore-scripts` in `style-book/project-templates/Tauri+React`.
 
 ### Getalkolommen
 

@@ -477,6 +477,7 @@
       "apply": "Apply settings",
       "settingsHelp": "These settings are saved with the project. The target tolerance applies to all sizes with a target energy. Leave target energy blank to compare piles of the same size.",
       "targetEnergy": "Target energy for {{size}} mm (kJ)",
+      "targetEnergyPositive": "Target energy must be greater than zero.",
       "summary_one": "{{count}} record with warnings",
       "summary_other": "{{count}} records with warnings",
       "unavailable_one": "{{count}} unavailable check",
