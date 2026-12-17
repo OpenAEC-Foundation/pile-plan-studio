@@ -52,7 +52,7 @@ when the table shows a single file.
 
 | Status | Automatic result |
 | --- | --- |
-| **Deviation** | At least one pile length or final driving level deviation |
+| **Deviation** | At least one deviation in pile size, pile length, or final driving level |
 | **Needs review** | One or more other warnings, such as a recorded remark |
 | **Good** | At least one check performed and no warnings |
 | **Unassessed** | No warnings and no available checks |
