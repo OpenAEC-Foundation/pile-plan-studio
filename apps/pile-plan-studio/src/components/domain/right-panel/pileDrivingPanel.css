@@ -338,10 +338,11 @@
 }
 
 .pile-driving-checks li:last-child, .pile-driving-energy-groups li:last-child { border-bottom: 0; }
-.pile-driving-checks .pile-driving-check-warning {
-  box-shadow: -2px 0 var(--oa-warning);
+.pile-driving-checks :is(.pile-driving-check-warning, .pile-driving-check-error) {
   padding-inline-start: 5px;
 }
+.pile-driving-checks .pile-driving-check-warning { box-shadow: -2px 0 var(--oa-warning); }
+.pile-driving-checks .pile-driving-check-error { box-shadow: -2px 0 var(--oa-error); }
 
 .pile-driving-check-title {
   display: flex;

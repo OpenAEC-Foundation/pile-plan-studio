@@ -147,8 +147,11 @@ export function PileDrivingChecks({ checks, remarks, energyRange, neighborhood, 
             ? percent.format(check.tolerance / 100) : display(check.tolerance),
         };
         const canExpand = check.kind === "neighborhood" && (neighborhood?.reference_piles.length ?? 0) > 0;
+        const planComparison = check.kind === "size" || check.kind === "length" || check.kind === "level";
+        const tone = check.status === "warning" ? (planComparison ? "error" : "warning")
+          : check.status === "ok" ? "success" : "info";
         return <li key={check.kind} ref={check.kind === "neighborhood" ? neighborhoodRef : undefined}
-          className={check.status === "warning" ? "pile-driving-check-warning" : undefined}>
+          className={check.status === "warning" ? `pile-driving-check-${tone}` : undefined}>
           <div className="pile-driving-check-title">
             {canExpand && <Button compact className="pile-driving-neighborhood-toggle"
               aria-label={t(neighborhoodExpanded ? "neighborhood.hide" : "neighborhood.show")}
@@ -159,7 +162,7 @@ export function PileDrivingChecks({ checks, remarks, energyRange, neighborhood, 
               </svg>
             </Button>}
             <strong>{t(`labels.${check.kind}`)}</strong>
-            <Status tone={check.status === "warning" ? "warning" : check.status === "ok" ? "success" : "info"}>
+            <Status tone={tone}>
               {check.kind === "remark" ? t("remarkRecorded") : t(`status.${check.status}`)}
             </Status>
           </div>
