@@ -68,6 +68,7 @@ pub enum RevisionMarkMode {
 #[serde(default)]
 pub struct PileMarkOptions {
     pub revision_mode: RevisionMarkMode,
+    pub revision_format: Option<crate::PileNumberFormat>,
     pub enabled: bool,
     #[serde(default = "one")]
     pub start: u32,
@@ -79,6 +80,7 @@ impl Default for PileMarkOptions {
         Self {
             enabled: false,
             revision_mode: RevisionMarkMode::Preserve,
+            revision_format: None,
             start: 1,
             rule: PileNumberingRule::default(),
         }
@@ -130,7 +132,7 @@ pub struct NumberingPoint {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PileExportAnnotation {
     pub load_point_id: u32,
-    pub mark: Option<u32>,
+    pub mark: Option<String>,
     pub tip_code: Option<String>,
 }
 
@@ -245,25 +247,10 @@ pub fn preview_configured_pile_plan_export(
         export_options: request.export_options.clone(),
     };
     let options = &request.export_options;
-    if options.mark.start == 0 {
-        return Err(ExportError("invalid_mark_start".into()));
+    let mut ids = HashSet::new();
+    if request.plan.load_points.iter().any(|p| !ids.insert(p.id)) {
+        return Err(ExportError("invalid_numbering_location".into()));
     }
-    let all_points: Vec<_> = request
-        .plan
-        .load_points
-        .iter()
-        .map(|p| NumberingPoint {
-            id: p.id,
-            x_mm: p.x_mm,
-            y_mm: p.y_mm,
-        })
-        .collect();
-    order_numbering_locations(&all_points, &options.mark.rule)?;
-    let points: Vec<_> = all_points
-        .into_iter()
-        .filter(|p| request.plan.selected_piles.contains_key(&p.id))
-        .collect();
-    let mut marks = HashMap::new();
     let mark_enabled = options
         .columns
         .as_ref()
@@ -280,21 +267,6 @@ pub fn preview_configured_pile_plan_export(
                 .iter()
                 .any(|c| c.enabled && c.field == crate::ExportField::TipCode)
         });
-    if mark_enabled {
-        for (offset, index) in order_numbering_locations(&points, &options.mark.rule)?
-            .into_iter()
-            .enumerate()
-        {
-            let mark = options
-                .mark
-                .start
-                .checked_add(
-                    u32::try_from(offset).map_err(|_| ExportError("mark_overflow".into()))?,
-                )
-                .ok_or_else(|| ExportError("mark_overflow".into()))?;
-            marks.insert(points[index].id, mark);
-        }
-    }
     let rows = build_pile_plan_export_rows(&request.plan)?;
     let tip_codes = if code_enabled {
         build_tip_level_codes(
@@ -318,7 +290,11 @@ pub fn preview_configured_pile_plan_export(
         rows: Vec::new(),
     };
     if options.mark.enabled {
-        table.headers.push("Mark".into());
+        table.headers.push(if options.language == "nl" {
+            "Paalnummer".into()
+        } else {
+            "Pile number".into()
+        });
     }
     if options.tip_code.enabled {
         table.headers.push("Inheicode".into());
@@ -326,7 +302,11 @@ pub fn preview_configured_pile_plan_export(
     let mut annotations = Vec::new();
     let mut records = Vec::new();
     for row in rows {
-        let mark = marks.get(&row.load_point_id).copied();
+        let mark = if mark_enabled {
+            prepared.pile_numbers.get(&row.load_point_id).cloned()
+        } else {
+            None
+        };
         let tip_code = request
             .plan
             .selected_piles

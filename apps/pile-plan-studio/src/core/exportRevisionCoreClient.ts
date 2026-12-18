@@ -1,4 +1,5 @@
 import initWasm,{
+  preview_pile_numbering,
   preview_configured_pile_plan_export,export_configured_pile_plan_csv,export_configured_pile_plan_xlsx,
   inspect_pile_table,preview_revit_revision,export_revit_revision_csv,export_revit_revision_xlsx,reconcile_locations,prepare_load_point_refresh,
 } from "./wasm/pile-plan-wasm/pile_plan_wasm.js";
@@ -9,6 +10,13 @@ import type {PilePlanExportInput} from "./projectTypes.ts";
 import type {IfcppProject} from "./projectFile.ts";
 import {toCoreImportSource,type ImportSourceInput} from "./coreImportContract.ts";
 import {toWasmIfcppProject} from "./projectCoreClient.ts";
+import type { PileNumberingRequest, PileNumberingPreview } from "./pileNumbering.ts";
+
+export function previewPileNumberingCore(request: PileNumberingRequest): Promise<PileNumberingPreview> {
+  return command("preview_pile_numbering", {
+    ...request, marks: isTauriRuntime() ? Object.fromEntries(request.marks) : request.marks,
+  }, preview_pile_numbering);
+}
 
 async function command<T>(name:string,request:unknown,browser:(request:unknown)=>unknown):Promise<T>{
   if(isTauriRuntime())return invokeDesktop<T>(name,{request});

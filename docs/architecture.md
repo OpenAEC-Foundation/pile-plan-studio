@@ -262,6 +262,16 @@ and CPT selection share one transient display setting. The button shows the
 mode it switches to, **Pile numbers** or **Location numbers**. Unnumbered
 locations retain their load-point label.
 
+**Plan > Pile numbers** edits this same per-plan map. The dialog captures the
+opening selection, plan and load points. Rust previews fill, renumber or clear
+operations using the shared row/column ordering and tolerance. Numbers
+kept in the plan reserve their numeric value for digit-only labels, including
+zero-padded variants. Prefix and suffix are optional and stored as part of the
+complete number. Labels with non-digit characters reserve their exact text.
+Both WASM and Tauri return only changed locations. Applying the reviewed patch
+replaces the map in one history entry if the plan and locations are still
+current. The dialog state and preview stay outside project content.
+
 The driving records panel holds open files and shared or per-file import settings.
 The Rust batch preview exposes raw table previews even when a column assignment
 or worksheet needs correction. It detects known driving headers and resolves
@@ -1070,8 +1080,9 @@ fixed core-generated schematic positions and equal indicative demand per pile.
 A proposal row has no original location ID. Numeric Export IDs start above the
 maximum original project ID and follow sorted source-member sets and core pattern
 order; original IDs remain reserved. Original-locations and optional proposal-code
-columns retain provenance. Spatial Mark uses the exported positions independently
-of viewer symbol compression. The panel, preview and proposal filename suffix
+columns retain provenance. Ordinary table exports read pile numbers as text
+from the chosen plan. New proposal positions and unnumbered locations have
+blank pile numbers. The panel, preview and proposal filename suffix
 identify this as indicative, without RFEM recalculation.
 
 Change tables force replaced source rows to removed and proposal rows to added,
@@ -1081,7 +1092,8 @@ metadata remains historical, while active project rows receive current facts.
 External new tables can use Export ID as row identity without treating it as an
 original project location.
 
-`export_rules.rs` owns optional spatial Mark ordering and tip-level code rules;
+`export_rules.rs` provides spatial ordering for plan numbering and change tables,
+and applies tip-level code rules. Ordinary exports ignore spatial numbering settings.
 `export_table.rs` writes the typed scalar table used by previews and CSV/XLSX.
 
 Revision X/Y columns accept `coordinate_source` (`old_within_tolerance` or `new`).
@@ -1102,7 +1114,15 @@ Revision sources show file-wide settings and sample values together. The same
 column-heading editor as in source and pile-plan imports lets users set the
 meaning, units or size interpretation beside each source column. Mapping a field to a
 new column replaces its previous assignment. The detected-numbering explanation
-and action live only in the Mark output-column settings.
+and action live only in the change table's Pile number column settings.
+The comparison uses unique integer keys for matching, separate from the text
+shown on both sides. Legacy numeric keys remain stable. The Rust revision
+module detects a common prefix, digit run and suffix for generated numbers.
+Ordering uses the counter within the series. A custom format can override
+inference. The default retention mode uses free assigned numbers from the
+new plan or file for added piles and links without an old number before
+allocating any remaining numbers. Plain canonical integers stay numeric in
+change tables. Padded and decorated values are text.
 Pile-plan import keeps the user's category choices separate from their effective
 availability. Missing column mappings temporarily disable a category without
 forgetting its requested state; mapping both pile size and tip level restores
@@ -1122,11 +1142,11 @@ stable editing; export still requires fresh results and confirmed matching.
 Explicit field mapping accepts customized captions. Only old X/Y are required;
 missing old size/shape/level remains optional and never produces false S/L codes.
 The new file requires IDs and complete configurations. Comparison preserves
-source metadata by index and existing Marks, allocates missing/new Marks,
+source metadata by index and existing pile numbers, allocates missing numbers,
 regenerates active tip codes and computes configurable M/S/L/A/R-style codes.
-A Mark mode can retain old numbering and number additions above its maximum, or
-renumber every active new location from the configured start. Removed rows retain
-old Marks in either mode, so a removed number may overlap an active new one.
+The user can also renumber every active new location from the configured start.
+Removed rows retain their old pile numbers in either mode, so a removed number
+may overlap an active new one when renumbering.
 The export destination plan is a transient session choice, initially the viewed
 plan. Preview, writers, filenames and revision guards share this destination;
 changing it invalidates matching review without switching the viewed plan.

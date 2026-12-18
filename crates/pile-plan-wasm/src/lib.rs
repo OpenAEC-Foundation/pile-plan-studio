@@ -203,6 +203,12 @@ pub fn export_pile_plan_xlsx(request: JsValue) -> Result<Vec<u8>, JsValue> {
 }
 
 #[wasm_bindgen]
+pub fn preview_pile_numbering(request: JsValue) -> Result<JsValue, JsValue> {
+    let request = from_js_value(request)?;
+    to_js_value(&pile_plan_core::preview_pile_numbering(request).map_err(to_error_value)?)
+}
+
+#[wasm_bindgen]
 pub fn preview_configured_pile_plan_export(request: JsValue) -> Result<JsValue, JsValue> {
     let request: pile_plan_core::ConfiguredPilePlanExportRequest = from_js_value(request)?;
     to_js_value(

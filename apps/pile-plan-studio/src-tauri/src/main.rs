@@ -284,6 +284,13 @@ fn export_pile_plan_xlsx(request: PilePlanExportRequest) -> Result<Vec<u8>, Stri
 }
 
 #[tauri::command(async)]
+fn preview_pile_numbering(
+    request: pile_plan_core::PileNumberingRequest,
+) -> Result<pile_plan_core::PileNumberingPreview, String> {
+    pile_plan_core::preview_pile_numbering(request).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
 fn preview_configured_pile_plan_export(
     request: pile_plan_core::ConfiguredPilePlanExportRequest,
 ) -> Result<pile_plan_core::PilePlanExportPreview, String> {
@@ -553,6 +560,7 @@ fn main() {
             export_pile_plan_csv,
             export_pile_plan_xlsx,
             preview_configured_pile_plan_export,
+            preview_pile_numbering,
             export_configured_pile_plan_csv,
             export_configured_pile_plan_xlsx,
             preview_revit_revision,

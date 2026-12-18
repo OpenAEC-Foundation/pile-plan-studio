@@ -256,7 +256,7 @@ test("applying editor tolerance retains existing choices and confirms the new to
 });
 
 test("review starts in Mark order and advances by that order instead of numeric IDs",async()=>{
- const locs=[{id:9,x_mm:0,y_mm:0,mark:3},{id:3,x_mm:100,y_mm:0,mark:2},{id:50,x_mm:200,y_mm:0,mark:1}];
+ const locs=[{id:9,x_mm:0,y_mm:0,mark:"P-10-A"},{id:3,x_mm:100,y_mm:0,mark:"P-2-A"},{id:50,x_mm:200,y_mm:0,mark:"P-1-A"}];
  const pending={...initial,links:[],unmatched_old:[],unmatched_new:[3,9,50],complete:false};
  const evaluate=vi.fn().mockResolvedValue({...pending,added:[50],unmatched_new:[3,9]});
  render(<LocationMatchingWorkspace mode="import" evaluate={evaluate} oldLocations={[]} newLocations={locs} initial={pending} toleranceMm={1} onConfirm={()=>{}} onCancel={()=>{}}/>);

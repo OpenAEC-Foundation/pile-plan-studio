@@ -80,6 +80,8 @@ export function preview_pile_driving_file(request: any): any;
 
 export function preview_pile_driving_files(request: any): any;
 
+export function preview_pile_numbering(request: any): any;
+
 export function preview_pile_plan_import_file(request: any): any;
 
 export function preview_project_import_files(request: any): any;
@@ -139,6 +141,7 @@ export interface InitOutput {
     readonly preview_load_point_group_edit: (a: any) => [number, number, number];
     readonly preview_pile_driving_file: (a: any) => [number, number, number];
     readonly preview_pile_driving_files: (a: any) => [number, number, number];
+    readonly preview_pile_numbering: (a: any) => [number, number, number];
     readonly preview_pile_plan_import_file: (a: any) => [number, number, number];
     readonly preview_project_import_files: (a: any) => [number, number, number];
     readonly preview_revit_revision: (a: any) => [number, number, number];
@@ -150,7 +153,7 @@ export interface InitOutput {
     readonly wasmilpsession_new: () => number;
     readonly wasmilpsession_run: (a: number, b: any, c: any, d: any) => [number, number, number];
     readonly write_project_document: (a: any) => [number, number, number, number];
-    readonly wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_6dd520c551f2fb90___convert__closures_____invoke___wasm_bindgen_6dd520c551f2fb90___JsValue______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;

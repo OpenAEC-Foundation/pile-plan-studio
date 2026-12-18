@@ -35,6 +35,8 @@ import { useTranslation } from "react-i18next";
 import sampleProjectText from "../../../../../sample_project/sample_project.ifcpp?raw";
 import TitleBar from "../../components/template/TitleBar";
 import Ribbon from "../../components/template/ribbon/Ribbon";
+import PileNumberingDialog from "../../components/domain/pile-plans/PileNumberingDialog.tsx";
+import { applyPileNumbers, captureNumberingScope, numberingScopeIsCurrent, type NumberingScope } from "../../domain/pile-plans/pileNumbering.ts";
 import {useIlpOptimization} from "../optimization/useIlpOptimization.ts";
 import { createProjectMarker } from "../mcp/projectMarker.ts";
 import { useMcpConnection } from "../mcp/useMcpConnection.ts";
@@ -421,6 +423,7 @@ export default function AppSession({
   const matchingSurface = useLocationMatchingSurface(projectState.pileLegend);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [projectInformationOpen, setProjectInformationOpen] = useState(false);
+  const [numbering, setNumbering] = useState<NumberingScope | null>(null);
   const [rightTaskPanel, setRightTaskPanel] = useState<RightTaskPanel | null>(null);
   const [drivingInspection, setDrivingInspection] = useState<{ record: PileDrivingRecord; planId: string } | null>(null);
   const [viewerFocusRequest, setViewerFocusRequest] = useState<ViewerFocusRequest | null>(null);
@@ -1408,6 +1411,8 @@ export default function AppSession({
   const setDrivingColorVisibility = (showDrivingColors: boolean) =>
     commitProjectState(current => ({ ...current, showDrivingColors }));
   const drivingSelectionDisabled = cptEditPending || projectState.loadPointLockDraft !== null;
+  const canNumber = !readOnly && !ilp.running && !drivingSelectionDisabled && !projectState.cptSelectionEditDraft
+    && !pileAssignmentPending && projectState.loadPoints.length > 0;
   const pileDriving = usePileDrivingPreview(
     exportMarker.project_instance_id,
     drivingPanelVisible || showDrivingColors,
@@ -1859,6 +1864,7 @@ export default function AppSession({
         <Ribbon
           onFileTabClick={() => setBackstageOpen(true)}
           onOpenProjectInformation={() => { if (!readOnly) setProjectInformationOpen(true); }}
+          onOpenPileNumbering={canNumber ? () => setNumbering(captureNumberingScope(projectState)) : undefined}
           onOpenTaskPanel={(panel) => {
             updateWorkspaceLayout({ propertiesVisible: true });
             if (panel === "pile-cap-changes" || panel === "pile-driving") setActiveSourceKind(null);
@@ -2131,7 +2137,7 @@ export default function AppSession({
             }}
           />}
         </div>
-        {tourActive && <SampleProjectTour workspace={appShellRef.current} paused={backstageOpen || settingsOpen || projectInformationOpen}
+        {tourActive && <SampleProjectTour workspace={appShellRef.current} paused={backstageOpen || settingsOpen || projectInformationOpen || !!numbering}
           selectedLoadPointIds={ilp.displayState.selectedLoadPointIds}
           cptsByLoadPointId={ilp.displayState.selectedCptsByLoadPointId} onFocusLoadPoint={focusTourLoadPoint}
           onClose={() => { restoreTourFocus.current = true; setTourOpen(false); }} />}
@@ -2262,6 +2268,17 @@ export default function AppSession({
           setMcpWriteEnabled(enabled);
         }}
       />
+        {numbering && <PileNumberingDialog scope={numbering}
+          current={canNumber && numberingScopeIsCurrent(projectState, numbering)}
+          onClose={() => setNumbering(null)}
+          onApply={changes => {
+            if (!canNumber || !numberingScopeIsCurrent(projectStateRef.current, numbering)) return;
+            commitProjectState(current => applyPileNumbers(current, numbering, changes), {
+              kind: "pile-numbers", count: changes.length, pilePlanName: numbering.plan.name,
+            });
+            setNumbering(null);
+          }}
+        />}
         <ProjectInformationDialog
           open={projectInformationOpen}
           projectName={projectState.name}

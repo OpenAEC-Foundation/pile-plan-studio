@@ -482,6 +482,18 @@ export function preview_pile_driving_files(request) {
  * @param {any} request
  * @returns {any}
  */
+export function preview_pile_numbering(request) {
+    const ret = wasm.preview_pile_numbering(request);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * @param {any} request
+ * @returns {any}
+ */
 export function preview_pile_plan_import_file(request) {
     const ret = wasm.preview_pile_plan_import_file(request);
     if (ret[2]) {
@@ -856,13 +868,13 @@ function __wbg_get_imports() {
                 const a = state0.a;
                 state0.a = 0;
                 try {
-                    return wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_(a, state0.b, arg0);
+                    return wasm_bindgen_6dd520c551f2fb90___convert__closures_____invoke___wasm_bindgen_6dd520c551f2fb90___JsValue______true_(a, state0.b, arg0);
                 } finally {
                     state0.a = a;
                 }
             };
             cb0._wbg_cb_unref = () => state0.a = 0;
-            // Cast intrinsic for `Closure(Closure { owned: false, function: Function { arguments: [Externref], shim_idx: 281, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: false, function: Function { arguments: [Externref], shim_idx: 299, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = cb0;
             return ret;
         },
@@ -902,8 +914,8 @@ function __wbg_get_imports() {
     };
 }
 
-function wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_(arg0, arg1, arg2);
+function wasm_bindgen_6dd520c551f2fb90___convert__closures_____invoke___wasm_bindgen_6dd520c551f2fb90___JsValue______true_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_6dd520c551f2fb90___convert__closures_____invoke___wasm_bindgen_6dd520c551f2fb90___JsValue______true_(arg0, arg1, arg2);
 }
 
 const WasmIlpSessionFinalization = (typeof FinalizationRegistry === 'undefined')

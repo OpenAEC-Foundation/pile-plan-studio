@@ -7,7 +7,7 @@ import ExportSettings from "./ExportSettings.tsx";
 import LocationMatchingEntry from "../location-matching/LocationMatchingEntry.tsx";
 
 test("export numbering fields can be cleared without committing zero",()=>{
- const change=vi.fn();render(<ExportSettings options={{...DEFAULT_EXPORT_OPTIONS,mark:{...DEFAULT_EXPORT_OPTIONS.mark,enabled:true}}} onChange={change} only="mark"/>);
+ const change=vi.fn();render(<ExportSettings options={{...DEFAULT_EXPORT_OPTIONS,mark:{...DEFAULT_EXPORT_OPTIONS.mark,enabled:true}}} onChange={change} only="mark" revision preserveMarks={false}/>);
  for(const label of ["firstMark","rowTolerance"]){
   const input=screen.getByLabelText(i18n.t(`exportTools.${label}`)) as HTMLInputElement;
   fireEvent.change(input,{target:{value:""}});expect(input.value).toBe("");expect(change).not.toHaveBeenCalled();fireEvent.blur(input);expect(input.value).toBe("1");

@@ -1,4 +1,5 @@
 mod inspection;
+mod numbering;
 mod source;
 use crate::export_columns::{format_size, project_columns, ColumnRecord};
 use crate::{
@@ -126,7 +127,7 @@ pub struct RevitRevisionPreview {
     pub new_locations: Vec<RevisionLocation>,
     pub matching: LocationMatchingResult,
     pub numbering: NumberingRuleDetection,
-    pub first_new_mark: u32,
+    pub first_new_mark: String,
     pub generated_mark_count: usize,
     pub table: Option<ExportTable>,
     pub tip_codes: Vec<TipLevelCode>,
@@ -142,14 +143,14 @@ fn point(p: &RevisionLocation) -> NumberingPoint {
 }
 fn values(
     p: &RevisionLocation,
-    mark: Option<u32>,
+    mark: Option<&str>,
     code: Value,
     change: &str,
 ) -> HashMap<ExportField, Value> {
     [
         (ExportField::LoadPointId, json!(p.source_id)),
         (ExportField::ExportId, json!(p.export_id.or(p.source_id))),
-        (ExportField::Mark, json!(mark)),
+        (ExportField::Mark, numbering::cell(mark)),
         (ExportField::X, json!(p.x_mm)),
         (ExportField::Y, json!(p.y_mm)),
         (ExportField::DesignLoad, json!(p.design_load_kn)),
@@ -197,19 +198,18 @@ pub fn preview_revit_revision(
         )?
         .locations
     } else {
-        new_locations(&request.new_plan)?
+        let mut locations = new_locations(&request.new_plan)?;
+        for p in &mut locations {
+            p.mark = prepared.pile_numbers.get(&p.id).cloned();
+        }
+        locations
     };
     if new.is_empty() {
         return Err(error("revision_empty_new_plan"));
     }
     let old_points: Vec<_> = old.locations.iter().map(point).collect();
     let new_points: Vec<_> = new.iter().map(point).collect();
-    let numbered_points: Vec<_> = old
-        .locations
-        .iter()
-        .filter(|p| p.mark.is_some())
-        .map(point)
-        .collect();
+    let (detected, numbered_points) = numbering::series(&old.locations);
     let numbering = detect_numbering_rule(
         &numbered_points,
         request.export_options.mark.rule.tolerance_mm,
@@ -219,33 +219,6 @@ pub fn preview_revit_revision(
     } else {
         &request.export_options.mark.rule
     };
-    let mut marks: HashMap<u32, u32> = old
-        .locations
-        .iter()
-        .filter_map(|p| p.mark.map(|m| (p.id, m)))
-        .collect();
-    let renumber = request.export_options.mark.revision_mode == crate::RevisionMarkMode::Renumber;
-    let unnumbered: Vec<_> = old_points
-        .iter()
-        .filter(|p| !marks.contains_key(&p.id))
-        .cloned()
-        .collect();
-    let mut next_mark = request.export_options.mark.start;
-    if !renumber {
-        next_mark = marks
-            .values()
-            .max()
-            .copied()
-            .map(|n| n.checked_add(1).ok_or_else(|| error("mark_overflow")))
-            .transpose()?
-            .unwrap_or(next_mark);
-        for index in order_numbering_locations(&unnumbered, numbering_rule)? {
-            marks.insert(unnumbered[index].id, next_mark);
-            next_mark = next_mark
-                .checked_add(1)
-                .ok_or_else(|| error("mark_overflow"))?;
-        }
-    }
     let forced_new = &prepared.proposed;
     let source_ids: std::collections::HashSet<_> = prepared.replaced.iter().map(|p| p.id).collect();
     let mut forced_old = std::collections::HashSet::new();
@@ -323,33 +296,19 @@ pub fn preview_revit_revision(
     matching.removed.extend(forced_old.iter().copied());
     matching.added.sort_unstable();
     matching.removed.sort_unstable();
-    let mut active_marks = HashMap::new();
-    if !renumber {
-        for link in &matching.links {
-            active_marks.insert(link.new_id, marks[&link.old_id]);
-        }
-    }
-    let numbered_new: Vec<_> = new_points
-        .iter()
-        .filter(|p| renumber || matching.added.contains(&p.id))
-        .cloned()
-        .collect();
-    for (offset, index) in order_numbering_locations(&numbered_new, numbering_rule)?
-        .into_iter()
-        .enumerate()
-    {
-        let mark = next_mark
-            .checked_add(u32::try_from(offset).map_err(|_| error("mark_overflow"))?)
-            .ok_or_else(|| error("mark_overflow"))?;
-        active_marks.insert(numbered_new[index].id, mark);
-    }
-    let first_new_mark = matching
-        .added
-        .iter()
-        .filter_map(|id| active_marks.get(id))
-        .min()
-        .copied()
-        .unwrap_or(next_mark);
+    let numbering::RevisionNumbers {
+        previous: marks,
+        active: active_marks,
+        first_new: first_new_mark,
+        generated: generated_mark_count,
+    } = numbering::assign(
+        &old.locations,
+        &new,
+        &matching,
+        &request.export_options.mark,
+        numbering_rule,
+        detected,
+    )?;
     let tip_codes = build_tip_level_codes(
         new.iter().filter_map(|p| p.tip_level_mm),
         &request.export_options.tip_code,
@@ -406,7 +365,7 @@ pub fn preview_revit_revision(
     size_column.size_format = Some(size_format);
     size_column.template = old.mapping.size_template.clone();
     let update =
-        |row: &mut Vec<Value>, p: &RevisionLocation, mark: u32| -> Result<(), ExportError> {
+        |row: &mut Vec<Value>, p: &RevisionLocation, mark: &str| -> Result<(), ExportError> {
             let code = p
                 .tip_level_mm
                 .and_then(|level| codes.get(&level).cloned())
@@ -450,8 +409,8 @@ pub fn preview_revit_revision(
             row.resize(headers.len(), Value::Null);
             let mark = links
                 .get(&previous.id)
-                .map(|link| active_marks[&link.new_id])
-                .or_else(|| marks.get(&previous.id).copied());
+                .map(|link| active_marks[&link.new_id].as_str())
+                .or_else(|| marks.get(&previous.id).map(String::as_str));
             let (p, code, change) = if let Some(link) = links.get(&previous.id) {
                 let p = new_by_id[&link.new_id];
                 update(&mut row, p, mark.expect("linked new location has a number"))?;
@@ -512,7 +471,7 @@ pub fn preview_revit_revision(
             .collect();
         for index in order_numbering_locations(&added_points, numbering_rule)? {
             let p = new_by_id[&added_points[index].id];
-            let mark = active_marks[&p.id];
+            let mark = active_marks[&p.id].as_str();
             let mut row = vec![Value::Null; headers.len()];
             update(&mut row, p, mark)?;
             let change = rules.render(&[&rules.added]);
@@ -560,7 +519,7 @@ pub fn preview_revit_revision(
         matching,
         numbering,
         first_new_mark,
-        generated_mark_count: if renumber { 0 } else { unnumbered.len() },
+        generated_mark_count,
         table,
         tip_codes,
         source_columns,

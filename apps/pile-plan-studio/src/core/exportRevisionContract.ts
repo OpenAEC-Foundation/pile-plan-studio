@@ -6,7 +6,7 @@ export type NumberingDirection="ascending"|"descending";
 export type PileNumberingRule={axis:"x"|"y";x_direction:NumberingDirection;y_direction:NumberingDirection;tolerance_mm:number};
 export type ExportOptions={
   include_proposals?:boolean; proposal_code?:string; language?:string;
-  mark:{enabled:boolean;start:number;rule:PileNumberingRule;revision_mode?:"preserve"|"renumber"};
+  mark:{enabled:boolean;start:number;revision_format?:{prefix:string;suffix:string;width:number};rule:PileNumberingRule;revision_mode?:"preserve"|"renumber"};
   tip_code:{enabled:boolean;sequence:"letters"|"numbers";direction:NumberingDirection};
   columns?:ExportColumn[]|null;
   change_codes?:ChangeCodeOptions;
@@ -29,7 +29,7 @@ export const DEFAULT_EXPORT_OPTIONS:ExportOptions={
 export type ExportCell=string|number|boolean|null;
 export type ExportTable={headers:string[];rows:ExportCell[][]};
 export type TipLevelCode={level_mm:number;code:string};
-export type ExportPreview={replaced_count?:number;proposed_count?:number;table:ExportTable;annotations:{load_point_id:number;mark:number|null;tip_code:string|null}[];tip_codes:TipLevelCode[]};
+export type ExportPreview={replaced_count?:number;proposed_count?:number;table:ExportTable;annotations:{load_point_id:number;mark:string|null;tip_code:string|null}[];tip_codes:TipLevelCode[]};
 export type MatchingPoint={id:number;x_mm:number;y_mm:number};
 export type LocationDecisions={links:{old_id:number;new_id:number}[];added:number[];removed:number[]};
 export type LocationBulkAction="nearest"|"separate"|"automatic";
@@ -42,9 +42,9 @@ export type MatchingResult={
   complete:boolean;
 };
 export type RevisionSource={file_name:string;format:"csv"|"xlsx";bytes:number[];sheet_name?:string|null;header_row?:number|null};
-export type RevisionLocation=MatchingPoint&{source_id:number|null;mark:number|null;pile_size_mm:number|null;shape:PileCostShape|null;tip_level_mm:number|null;design_load_kn?:number|null};
+export type RevisionLocation=MatchingPoint&{source_id:number|null;mark:string|null;pile_size_mm:number|null;shape:PileCostShape|null;tip_level_mm:number|null;design_load_kn?:number|null};
 export type NumberingDetection={rule:PileNumberingRule;matching_positions:number;total_positions:number;equally_matching_rules:number};
-export type RevisionPreview={source_matching?:MatchingResult|null;source_locations?:MatchingPoint[];forced_added?:number[];forced_removed?:number[];old_locations:RevisionLocation[];new_locations:RevisionLocation[];matching:MatchingResult;numbering:NumberingDetection;first_new_mark:number;table:ExportTable|null;tip_codes:TipLevelCode[];source_columns?:ExportColumn[];generated_mark_count?:number;missing_comparisons?:ExportField[]};
+export type RevisionPreview={source_matching?:MatchingResult|null;source_locations?:MatchingPoint[];forced_added?:number[];forced_removed?:number[];old_locations:RevisionLocation[];new_locations:RevisionLocation[];matching:MatchingResult;numbering:NumberingDetection;first_new_mark:string;table:ExportTable|null;tip_codes:TipLevelCode[];source_columns?:ExportColumn[];generated_mark_count?:number;missing_comparisons?:ExportField[]};
 export type RevitRevisionInput={sourceDecisions?:LocationDecisions|null;oldSource:RevisionSource;newPlan:PilePlanExportInput;newSource?:RevisionSource|null;options:ExportOptions;toleranceMm:number;decisions:LocationDecisions|null;useDetectedNumbering:boolean;oldMapping?:PileTableMapping|null;newMapping?:PileTableMapping|null;outputColumns?:ExportColumn[]|null;changeCodes?:ChangeCodeOptions};
 export type LoadPointRefreshPreview={old_locations:LoadPoint[];new_locations:LoadPoint[];matching:MatchingResult};
 export type LoadPointRefreshSelection={contextKey:string;decisions:LocationDecisions};

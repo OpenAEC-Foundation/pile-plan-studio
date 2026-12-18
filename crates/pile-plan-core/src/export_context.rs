@@ -16,6 +16,7 @@ pub struct ExportProjectContext {
 
 pub(crate) struct PreparedExport {
     pub plan: PilePlanExportRequest,
+    pub pile_numbers: HashMap<u32, String>,
     pub facts: HashMap<u32, HashMap<ExportField, Value>>,
     pub replaced: Vec<ProjectLoadPoint>,
     pub proposed: HashSet<u32>,
@@ -27,6 +28,7 @@ pub(crate) fn prepare(
 ) -> Result<PreparedExport, ExportError> {
     let mut out = PreparedExport {
         plan: input.clone(),
+        pile_numbers: HashMap::new(),
         facts: HashMap::new(),
         replaced: vec![],
         proposed: HashSet::new(),
@@ -89,6 +91,9 @@ pub(crate) fn prepare(
         .map(|(id, selections)| (*id, selections.iter().map(|s| s.cpt.id).collect()))
         .collect();
     for p in &out.plan.load_points {
+        if let Some(number) = plan.revit_marks_by_load_point.get(&p.id) {
+            out.pile_numbers.insert(p.id, number.clone());
+        }
         let key = out.plan.selected_piles.get(&p.id);
         let selected = out
             .plan

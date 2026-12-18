@@ -10,7 +10,7 @@ const inspection={sheet_names:[],sheet_name:null,header_row:1,ambiguous_sheet:fa
 vi.mock("../../../core/exportRevisionCoreClient.ts",()=>({
  inspectPileTableCore:vi.fn(async()=>inspection),reconcileLocationsCore:vi.fn(async()=>matching),
  previewPilePlanExportCore:vi.fn(async()=>({table:{headers:[],rows:[]},annotations:[],tip_codes:[]})),
- previewRevitRevisionCore:vi.fn(async(request:RevitRevisionInput)=>({old_locations:[],new_locations:[],matching,numbering:{rule:DEFAULT_EXPORT_OPTIONS.mark.rule,total_positions:0,matching_positions:0,equally_matching_rules:0},first_new_mark:1,tip_codes:[],source_columns:inspection.source_columns,table:request.decisions?{headers:["Changes"],rows:[["M"]]}:null}))
+ previewRevitRevisionCore:vi.fn(async(request:RevitRevisionInput)=>({old_locations:[],new_locations:[],matching,numbering:{rule:DEFAULT_EXPORT_OPTIONS.mark.rule,total_positions:0,matching_positions:0,equally_matching_rules:0},first_new_mark:"1",tip_codes:[],source_columns:inspection.source_columns,table:request.decisions?{headers:["Changes"],rows:[["M"]]}:null}))
 }));
 const input={loadPoints:[],selectedPiles:new Map(),selectedCpts:new Map(),pileShapes:new Map(),pileSizeFormat:"numeric" as const};
 const t=(key:string)=>i18n.t(key);

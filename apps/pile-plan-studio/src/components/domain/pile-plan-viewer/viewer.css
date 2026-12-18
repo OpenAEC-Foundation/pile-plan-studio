@@ -153,6 +153,11 @@
   text-align: right;
 }
 
+.viewer-hover-title-detail strong {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .viewer-hover-candidate-count {
   color: var(--theme-text-muted);
   font-size: 10px;

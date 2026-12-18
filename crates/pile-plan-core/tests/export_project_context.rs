@@ -228,8 +228,10 @@ fn missing_head_or_price_is_not_zero_and_true_zero_resistance_is_preserved() {
     assert_eq!(row[3], json!(18.5));
 }
 #[test]
-fn spatial_mark_uses_fixed_export_positions_without_changing_export_ids() {
+fn proposal_positions_have_export_ids_but_no_invented_pile_numbers() {
     let mut req = export(true);
+    req.plan.project_context.as_mut().unwrap().draft.user_state.pile_plans[0]
+        .revit_marks_by_load_point.insert(1, "001".into());
     req.export_options.columns=Some(serde_json::from_value(json!([
  {"key":"id","field":"export_id","header":"ID"},{"key":"x","field":"x","header":"X"},{"key":"mark","field":"mark","header":"Mark"}])).unwrap());
     let first = preview_configured_pile_plan_export(&req)
@@ -246,8 +248,41 @@ fn spatial_mark_uses_fixed_export_positions_without_changing_export_ids() {
         second.iter().map(|r| r[0].clone()).collect::<Vec<_>>()
     );
     assert!(first[0][1].as_f64().unwrap() < first[2][1].as_f64().unwrap());
-    assert_eq!(first[0][2], json!(1));
-    assert_eq!(second[0][2], json!(3));
+    assert!(first.iter().chain(&second).all(|row| row[2].is_null()));
+}
+
+#[test]
+fn pile_numbers_come_from_the_exported_plan_and_stay_text_in_csv_and_excel() {
+    use calamine::{Data, Reader, Xlsx};
+    use std::io::Cursor;
+
+    let mut req = export(false);
+    let context = req.plan.project_context.as_mut().unwrap();
+    let mut other = context.draft.user_state.pile_plans[0].clone();
+    other.id = "other".into();
+    other.name = "Other".into();
+    other.revit_marks_by_load_point = [(1, "001".into()), (2, "P-002-A".into())].into();
+    context.plan_id = other.id.clone();
+    context.draft.user_state.pile_plans.push(other);
+    req.export_options.columns = Some(serde_json::from_value(json!([
+        {"key":"id","field":"load_point_id","header":"ID"},
+        {"key":"mark","field":"mark","header":"Paalnummer"}
+    ])).unwrap());
+    req.export_options.mark.start = 500;
+    let preview = preview_configured_pile_plan_export(&req).unwrap();
+    assert_eq!(preview.table.rows, [vec![json!(1), json!("001")], vec![json!(2), json!("P-002-A")]]);
+    assert_eq!(preview.annotations[0].mark.as_deref(), Some("001"));
+    let csv = String::from_utf8(write_configured_pile_plan_csv(&req).unwrap()).unwrap();
+    assert_eq!(csv, "ID,Paalnummer\n1,001\n2,P-002-A\n");
+    let mut book = Xlsx::new(Cursor::new(write_configured_pile_plan_xlsx(&req).unwrap())).unwrap();
+    let sheet = book.worksheet_range("Pile Plan").unwrap();
+    assert_eq!(sheet[(1, 1)], Data::String("001".into()));
+    assert_eq!(sheet[(2, 1)], Data::String("P-002-A".into()));
+
+    req.plan.project_context.as_mut().unwrap().draft.user_state.pile_plans[1]
+        .revit_marks_by_load_point.remove(&2);
+    let partial = preview_configured_pile_plan_export(&req).unwrap();
+    assert_eq!(partial.table.rows[1][1], Value::Null);
 }
 
 #[test]

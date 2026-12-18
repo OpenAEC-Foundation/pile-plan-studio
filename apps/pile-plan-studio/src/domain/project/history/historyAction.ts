@@ -12,6 +12,7 @@ export type HistoryActionKind =
   | "group-overrides-reset"
   | "group-visibility"
   | "locks"
+  | "pile-numbers"
   | "cost-settings"
   | "legend-settings"
   | "ilp-optimization-settings"

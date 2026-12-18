@@ -7,7 +7,7 @@ export type MatchingLines = "none" | "selected" | "all";
 
 export function locationLabel(point: MatchingLocation): string {
   if(point.label)return point.label;
-  return point.mark != null ? `Mark ${point.mark} · ID ${point.source_id ?? point.id}` : String(point.source_id ?? point.id);
+  return point.mark != null ? point.source_id == null ? point.mark : `${point.mark} · ID ${point.source_id}` : String(point.source_id ?? point.id);
 }
 
 export function hasMatchingCoordinates(point:MatchingLocation):point is MatchingLocation & MatchingPoint {return point.x_mm!=null&&point.y_mm!=null&&Number.isFinite(point.x_mm)&&Number.isFinite(point.y_mm);}

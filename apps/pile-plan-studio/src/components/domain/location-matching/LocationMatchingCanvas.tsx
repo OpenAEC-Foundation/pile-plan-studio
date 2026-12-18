@@ -196,6 +196,6 @@ const MatchingSymbol = memo(function MatchingSymbol({point, pixel, old = false, 
     <g transform={`translate(${-diameter / 2} ${-diameter / 2}) scale(${diameter / 24})`} dangerouslySetInnerHTML={{__html: symbol}}/>
     {removed && <path d="M-9,-9L9,9M-9,9L9,-9" stroke="#666" strokeWidth={1.5}/>}
     {added && <text x={8} y={-8} fill="#222" fontSize={12}>+</text>}
-    {(selected || hovered || label) && <text x={old?18:24} y={old?-18:22} fill="#172026" stroke="#fff" strokeWidth={3} paintOrder="stroke" fontSize={12}>{old && point.mark != null ? `M${point.mark}` : point.source_id ?? point.id}</text>}
+    {(selected || hovered || label) && <text x={old?18:24} y={old?-18:22} fill="#172026" stroke="#fff" strokeWidth={3} paintOrder="stroke" fontSize={12}>{point.mark ?? point.source_id ?? point.id}</text>}
   </g>;
 });

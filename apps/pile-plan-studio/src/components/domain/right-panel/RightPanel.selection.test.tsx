@@ -147,7 +147,7 @@ test("selection labels switch to pile numbers with a location fallback", () => {
     ...project,
     selectedLoadPointIds: [first.id, second.id],
     pilePlans: project.pilePlans.map(plan => plan.id === project.activePilePlanId
-      ? { ...plan, revitMarksByLoadPoint: new Map([[first.id, "001-A"]]) }
+      ? { ...plan, revitMarksByLoadPoint: new Map([[first.id, "P-001-A"]]) }
       : plan),
   };
   const change = vi.fn();
@@ -156,7 +156,7 @@ test("selection labels switch to pile numbers with a location fallback", () => {
   const toggle = screen.getByRole("button", { name: "Pile numbers" });
   expect(labels()).toContain(first.name);
   fireEvent.click(toggle);
-  expect(labels()).toEqual(expect.arrayContaining(["Pile 001-A", second.name]));
+  expect(labels()).toEqual(expect.arrayContaining(["Pile P-001-A", second.name]));
   fireEvent.click(screen.getByRole("button", { name: "Location numbers" }));
   expect(labels()).toEqual(expect.arrayContaining([first.name, second.name]));
   fireEvent.click(screen.getByRole("button", { name: "Pile numbers" }));

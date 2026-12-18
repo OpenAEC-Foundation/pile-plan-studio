@@ -67,7 +67,7 @@ export default function LoadPointSelectionList({ restrictToContext=false,loadPoi
                 disabled={disabled}
                 aria-pressed={selected.has(point.id)} aria-label={t("loadPoints.inspectMember", { name, force })}
                 onClick={() => onInspect(point.id)}>
-                <span className="load-point-selection-name">{name}</span>
+                <span className="load-point-selection-name" title={name}>{name}</span>
                 <span className="load-point-selection-force-label">F<sub>{mode==="tension"?"t;Ed":"Ed"}</sub></span>
                 <strong className="load-point-selection-force">{force} kN</strong>
               </Button>;

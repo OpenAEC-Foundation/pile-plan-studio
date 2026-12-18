@@ -5,6 +5,7 @@ mod export_context;
 pub use export_context::ExportProjectContext;
 mod export_columns;
 mod export_rules;
+mod pile_numbering;
 pub use export_columns::{
     ExportColumn, ExportCoordinateSource, ExportField, ExportLengthUnit, ExportStatusValues, PileSizeNotation,
 };
@@ -46,6 +47,7 @@ pub use export::{
     PilePlanExportRequest, PilePlanExportRow, PileSizeExportFormat, PILE_PLAN_EXPORT_HEADERS,
 };
 pub use export_rules::*;
+pub use pile_numbering::*;
 pub use export_table::ExportTable;
 pub use ifcpp::{
     read_ifcpp_str, read_project_document, read_validated_ifcpp_str, validate_ifcpp_project,

@@ -23,7 +23,7 @@ pub struct RevisionLocation {
     pub id: u32,
     pub source_id: Option<u32>,
     pub export_id: Option<u32>,
-    pub mark: Option<u32>,
+    pub mark: Option<String>,
     pub x_mm: f64,
     pub y_mm: f64,
     pub pile_size_mm: Option<u32>,
@@ -178,10 +178,11 @@ pub(super) fn parse_pile_table(
                 .map(TableCell::as_text)
                 .filter(|s| !s.trim().is_empty())
         };
-        let mark = text(ExportField::Mark)
-            .map(|s| integer(&s, true))
-            .transpose()?;
-        if mark.is_some_and(|n| !marks.insert(n)) {
+        let mark = text(ExportField::Mark).map(|s| s.trim().to_owned());
+        if mark
+            .as_deref()
+            .is_some_and(|s| !marks.insert(crate::pile_numbering::mark_key(s).to_owned()))
+        {
             return Err(error("revision_duplicate_mark"));
         }
         let export_id = text(ExportField::ExportId)
@@ -239,7 +240,7 @@ pub(super) fn parse_pile_table(
             .map(|i| row.cells.get(i).map(cell_value).unwrap_or_default())
             .collect();
         for (field, value) in [
-            (ExportField::Mark, json!(mark)),
+            (ExportField::Mark, super::numbering::cell(mark.as_deref())),
             (ExportField::LoadPointId, json!(source_id)),
             (ExportField::X, json!(mapping.coordinate_unit.from_mm(x_mm))),
             (ExportField::Y, json!(mapping.coordinate_unit.from_mm(y_mm))),
@@ -271,15 +272,26 @@ pub(super) fn parse_pile_table(
     if locations.is_empty() {
         return Err(error("revision_empty_source"));
     }
-    let mut next = marks.iter().max().copied().unwrap_or(0);
+    // Keep legacy numeric matching IDs, but never use a formatted label as a key.
+    let numeric_id = |s: &str| {
+        s.bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| s.parse::<u32>().ok())
+            .flatten()
+            .filter(|id| *id != 0)
+    };
+    let reserved: HashSet<_> = marks.iter().filter_map(|s| numeric_id(s)).collect();
+    let mut available = (1..=u32::MAX).filter(|id| !reserved.contains(id));
     for location in &mut locations {
         location.id = if new_plan {
             location.export_id.or(location.source_id).unwrap()
-        } else if let Some(mark) = location.mark {
-            mark
         } else {
-            next = next.checked_add(1).ok_or_else(|| error("mark_overflow"))?;
-            next
+            location
+                .mark
+                .as_deref()
+                .and_then(numeric_id)
+                .or_else(|| available.next())
+                .ok_or_else(|| error("mark_overflow"))?
         };
     }
     Ok(ParsedPileTable {

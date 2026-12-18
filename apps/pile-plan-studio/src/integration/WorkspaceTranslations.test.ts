@@ -83,6 +83,15 @@ describe("Workspace translations", () => {
       assert.equal(panel["selectionOverview.pileNumbers"], pileNumbers);
       assert.equal(panel["selectionOverview.locationNumbers"], locationNumbers);
       assert.equal(common.viewer.hover.pileNumber, pile);
+      assert.equal(common.pileNumbering.title, pileNumbers);
+      for (const key of ["scope", "mode", "fill", "renumber", "clear", "assign", "clearAction",
+        "prefix", "suffix", "loading", "failed", "location", "before", "after", "more"]) assert.ok(common.pileNumbering[key]?.trim(), key);
+      for (const key of ["selection", "all", "changes_one", "changes_other", "skipped_one", "skipped_other"]) {
+        assert.ok(common.pileNumbering[key]?.includes("{{count}}"), key);
+      }
+      for (const suffix of ["one", "other"]) {
+        assert.match(common.history.actions[`pile-numbers_${suffix}`], /{{count}}.*{{pilePlanName}}/);
+      }
     }
   });
   it("translates scoped CPT editing and preserves its interpolation fields in both languages", () => {
