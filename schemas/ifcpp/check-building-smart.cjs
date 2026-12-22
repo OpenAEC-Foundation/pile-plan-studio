@@ -8,6 +8,9 @@ const { IfcxLayerStackBuilder } = require(path.resolve(compiledCore, "layers/lay
 const { InMemoryLayerProvider } = require(path.resolve(compiledCore, "layers/layer-providers.js"));
 const read = (file) => JSON.parse(readFileSync(path.join(__dirname, file), "utf8"));
 const profile = read("ifcpp-profile-1.0.0.ifcx");
+const release = readFileSync(path.join(__dirname, "openaec-schema-version.txt"), "utf8").trim();
+// Resolve the pinned release offline using the subset understood by OPPS.
+profile.header.id = `https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v${release}/openaec.ifcx`;
 
 async function load(project, withProfile = true) {
   const provider = new InMemoryLayerProvider().add(project);

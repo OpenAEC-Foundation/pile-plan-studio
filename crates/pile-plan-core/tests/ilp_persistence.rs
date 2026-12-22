@@ -5,6 +5,14 @@ fn reopened_value(project: &PilePlanProject) -> Value {
     serde_json::to_value(read_ifcpp_str(&write_ifcpp_string(project).unwrap()).unwrap()).unwrap()
 }
 
+fn legacy_sample() -> Value {
+    let mut project =
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+    project.ifcx_state = None;
+    project.schema_version = 7;
+    serde_json::to_value(project).unwrap()
+}
+
 #[test]
 fn joint_weight_is_retired_for_new_runs() {
     let project =
@@ -27,8 +35,7 @@ fn joint_weight_is_retired_for_new_runs() {
 
 #[test]
 fn legacy_optimizer_settings_are_read_but_no_longer_written() {
-    let source = include_str!("../../../sample_project/sample_project.ifcpp");
-    let mut legacy: serde_json::Value = serde_json::from_str(source).unwrap();
+    let mut legacy = legacy_sample();
     legacy["settings"]
         .as_object_mut()
         .unwrap()
@@ -65,12 +72,9 @@ fn legacy_optimizer_settings_are_read_but_no_longer_written() {
 
 #[test]
 fn legacy_projects_receive_independent_ilp_settings_with_five_percent_budget() {
-    let source = include_str!("../../../sample_project/sample_project.ifcpp");
+    let sample = legacy_sample();
     for version in 1..=4 {
-        let mut json: serde_json::Value = serde_json::from_str(source).unwrap();
-        if version == 4 {
-            json = serde_json::to_value(read_ifcpp_str(source).unwrap()).unwrap();
-        }
+        let mut json = sample.clone();
         json["settings"]
             .as_object_mut()
             .unwrap()

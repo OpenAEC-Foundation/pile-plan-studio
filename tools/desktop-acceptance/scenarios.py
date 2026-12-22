@@ -1,5 +1,4 @@
 """The four agreed #47 scenarios, against a real uninstrumented desktop package."""
-import copy
 import csv
 import io
 import json
@@ -21,16 +20,20 @@ output = Path(output_arg).resolve()
 output.mkdir(parents=True, exist_ok=True)
 files = output / "Bestanden met spaties é"
 files.mkdir(exist_ok=True)
-sample = json.loads(Path("sample_project/sample_project.ifcpp").read_text(encoding="utf-8"))
 expected_version=json.loads(Path("apps/pile-plan-studio/package.json").read_text(encoding="utf-8"))["version"]
-first = copy.deepcopy(sample)
-first["metadata"]["name"] = "Proef één α"
-second = copy.deepcopy(sample)
-second["metadata"]["name"] = "Tweede proef β"
+
+def write_sample(path, name):
+    sample = json.loads(Path("sample_project/sample_project.ifcpp").read_text(encoding="utf-8"))
+    root = next(node for node in sample["data"] if node["path"] == sample["header"]["id"])
+    root["attributes"]["bsi::ifc::prop::Name"] = name
+    path.write_text(json.dumps(sample, ensure_ascii=False), encoding="utf-8")
+
+first_name = "Proef één α"
+second_name = "Tweede proef β"
 source = files / "Project één α.ifcpp"
 other = files / "Ander project β.ifcpp"
-source.write_text(json.dumps(first, ensure_ascii=False), encoding="utf-8")
-other.write_text(json.dumps(second, ensure_ascii=False), encoding="utf-8")
+write_sample(source, first_name)
+write_sample(other, second_name)
 saved = files / "Opgeslagen één α.ifcpp"
 association_stage = "file-argument-delivery" if portable else "os-association"
 report = {"package":binary, "version":expected_version, "format":"AppImage" if portable else "installed", "scenarios":{name:{"status":"NOT RUN"} for name in
@@ -97,7 +100,7 @@ def choose_path(path, save=False):
 def open_file(path):
     ui.shortcut("o")
     choose_path(path)
-    ui.wait_name(first["metadata"]["name"] if path != other else second["metadata"]["name"])
+    ui.wait_name(first_name if path != other else second_name)
 def save_as(path, cancel=False):
     ui.click("File")
     ui.click("Save project as...")
@@ -190,11 +193,11 @@ try:
             assert round_trip[field]==original_plan[field], f"Native save changed {field}"
     # An existing valid project is deliberately overwritten through the real dialog.
     overwritten=files / "Bestaand bestand é.ifcpp"
-    overwritten.write_text(json.dumps(second),encoding="utf-8")
+    overwritten.write_bytes(other.read_bytes())
     save_as(overwritten)
     replacements=ui.find(("Replace","_Replace","Replace File"),button=True)
     if replacements: ui.press(replacements[0])
-    assert project(overwritten)["metadata"]["name"] == first["metadata"]["name"]
+    assert project(overwritten)["metadata"]["name"] == first_name
     open_file(saved)
     ui.evidence(output,"native-reopened")
     ui.click("File"); ui.click("Export")
@@ -204,7 +207,7 @@ try:
     rows=list(csv.reader(io.StringIO(csv_bytes.decode("utf-8-sig")),delimiter=";"))
     if len(rows[0])==1: rows=list(csv.reader(io.StringIO(csv_bytes.decode("utf-8-sig")),delimiter=","))
     assert len(rows)==329 and len(rows[0])>=5, f"Unexpected CSV dimensions: {len(rows)}"
-    expected_points={p["id"]:p for p in first["inputs"]["load_points"]}
+    expected_points={p["id"]:p for p in expected["inputs"]["load_points"]}
     assert {int(row[0]) for row in rows[1:]}==set(expected_points), "CSV lost or duplicated load point IDs"
     for row in rows[1:]:
         point=expected_points[int(row[0])]
@@ -328,11 +331,11 @@ try:
     else: assert associated_executable==binary, associated_executable
     with (output/"processes.txt").open("a") as f:
         f.write(subprocess.check_output(["ps","-p",str(pid),"-o","pid=,command="],text=True))
-    ui.wait_name(second["metadata"]["name"],timeout=45)
+    ui.wait_name(second_name,timeout=45)
     ui.evidence(output,"association-cold")
     command=[binary,str(source)] if portable else (["open",str(source)] if ui.mac else ["gio","open",str(source)])
     subprocess.Popen(command,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-    ui.wait_name(first["metadata"]["name"],timeout=30)
+    ui.wait_name(first_name,timeout=30)
     os.kill(pid,0)
     ui.evidence(output,"association-warm")
     passed(stage,cold=True,warm_same_process=True,pid=pid,executable=associated_executable)

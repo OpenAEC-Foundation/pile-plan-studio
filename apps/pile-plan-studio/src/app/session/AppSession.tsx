@@ -33,7 +33,6 @@ import {applyIlpPreviewInteraction} from "../../domain/pile-plans/ilp-optimizati
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
-import sampleProjectText from "../../../../../sample_project/sample_project.ifcpp?raw";
 import TitleBar from "../../components/template/TitleBar";
 import Ribbon from "../../components/template/ribbon/Ribbon";
 import PileNumberingDialog from "../../components/domain/pile-plans/PileNumberingDialog.tsx";
@@ -194,10 +193,6 @@ import {
   importRoleForSource,
 } from "./appSessionSupport.ts";
 
-const BUILT_IN_PILE_COST_DEFAULTS = (
-  JSON.parse(sampleProjectText) as { settings: { pile_costs: PileCostSettings } }
-).settings.pile_costs;
-
 function requireValidProjectDocument(
   outcome: ProjectDocumentOutcome,
 ): Extract<ProjectDocumentOutcome, { status: "valid" }> {
@@ -206,6 +201,7 @@ function requireValidProjectDocument(
 }
 
 export type AppSessionProps = {
+  sample: Extract<ProjectDocumentOutcome, { status: "valid" }>;
   initialProject: Extract<ProjectDocumentOutcome, { status: "valid" }>;
   initializeDefaultPiles: boolean;
   startAtHome?: boolean;
@@ -224,6 +220,7 @@ type ActionNoticeValue = {
 };
 
 export default function AppSession({
+  sample,
   initialProject,
   initializeDefaultPiles,
   startAtHome = false,
@@ -234,6 +231,7 @@ export default function AppSession({
   initialStatusKey,
   recoveryStore,
 }: AppSessionProps) {
+  const builtInPileCosts = sample.project.settings.pile_costs;
   const { t, i18n } = useTranslation();
   const [startPage, setStartPage] = useState<ProjectStartPage | null>(startAtHome ? "home" : null);
   const [newProjectFromEditor, setNewProjectFromEditor] = useState(false);
@@ -1312,7 +1310,7 @@ export default function AppSession({
       pilePlanImportRequirements: async () => (await import("../../core/importRequirementsClient.ts")).pilePlanImportRequirements(),
       isDirty: () => isDirtyRef.current,
       personalCostDefault: () => getCostImportDefault(userSettingsRef.current),
-      builtInCostDefault: BUILT_IN_PILE_COST_DEFAULTS,
+      builtInCostDefault: builtInPileCosts,
       installRefresh: (state) => {
         defaultSelectionKeepsDirtyRef.current = true;
         flushSync(() => commitProjectState(state));
@@ -1561,9 +1559,6 @@ export default function AppSession({
       return;
     }
     if (!await confirmProjectReplacement()) return;
-    const sample = requireValidProjectDocument(
-      await readProjectDocumentCore(sampleProjectText),
-    );
     installOpenedProject(createInitialProjectState(sample.project, {
       initializeDefaultPiles: true,
       defaultPilePlanName: pilePlanLanguage() === "nl" ? "Basisplan" : "Base plan",
@@ -1658,7 +1653,7 @@ export default function AppSession({
       defaultPilePlanName: pilePlanLanguage() === "nl" ? "Basisplan" : "Base plan",
     }, imported.keys);
     const costs = await prepareMergedPileCostCatalogEdit(importedState,
-      getCostImportDefault(userSettingsRef.current), BUILT_IN_PILE_COST_DEFAULTS);
+      getCostImportDefault(userSettingsRef.current), builtInPileCosts);
     const current = mcpProjectMarkerRef.current!.observe(projectStateRef.current);
     if (marker.project_instance_id !== current.project_instance_id || marker.project_revision !== current.project_revision) {
       throw new Error(t("projectEdit.projectChanged"));
@@ -2139,7 +2134,7 @@ export default function AppSession({
               onImportDefaultChange: (name) => commitUserSettings(patchCostImportDefault(userSettingsRef.current, name)),
             }}
             onLoadBuiltInCosts={() => {
-              void loadCostCatalogDefault(BUILT_IN_PILE_COST_DEFAULTS);
+              void loadCostCatalogDefault(builtInPileCosts);
             }}
           />}
         </div>

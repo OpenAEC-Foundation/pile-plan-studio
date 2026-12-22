@@ -8,7 +8,7 @@
   },
   "imports": [
     {
-      "uri": "urn:example:ifcpp:1.0.0"
+      "uri": "https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v2026.52.1/openaec.ifcx"
     }
   ],
   "schemas": {},

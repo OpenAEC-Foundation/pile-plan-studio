@@ -19,6 +19,11 @@ test("the browser opens and resaves IFCX with stable paths, pile numbers, CSV se
   const original = JSON.parse(contents);
   const written = JSON.parse(saved);
   assert.equal(written.header.id, original.header.id);
+  assert.deepEqual(written.imports, original.imports);
+  const pileNames = written.data
+    .filter((node: { attributes: Record<string, unknown> }) => node.attributes["openaec::foundation::pile"])
+    .map((node: { attributes: Record<string, unknown> }) => node.attributes["bsi::ifc::prop::Name"]);
+  assert.deepEqual(pileNames.sort(), ["001-A", "P-17-B"]);
   assert.deepEqual(written.data.map((node: { path: string }) => node.path).sort(),
     original.data.map((node: { path: string }) => node.path).sort());
   const result = written.data.find((node: { attributes: Record<string, unknown> }) =>

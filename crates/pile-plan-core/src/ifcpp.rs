@@ -1637,8 +1637,11 @@ mod tests {
 
     #[test]
     fn reads_sample_project_ifcpp_fixture() {
-        let project = read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp"))
-            .expect("sample IFCPP fixture reads");
+        let contents = include_str!("../../../sample_project/sample_project.ifcpp");
+        let envelope: Value = serde_json::from_str(contents).unwrap();
+        assert_eq!(envelope["header"]["ifcxVersion"], "ifcx_alpha");
+        assert_eq!(envelope["header"]["dataVersion"], "1.0.0");
+        let project = read_ifcpp_str(contents).expect("sample IFCPP fixture reads");
 
         assert_eq!(project.metadata.name, "Sample Project");
         assert_eq!(project.inputs.load_points.len(), 328);
@@ -1951,7 +1954,10 @@ mod ifcx_contract_tests {
     #[test]
     fn migrates_legacy_content_with_exact_levels_and_stable_paths() {
         let source = include_str!("../../../sample_project/sample_project.ifcpp");
-        let mut value: Value = serde_json::from_str(source).unwrap();
+        let mut project = read_ifcpp_str(source).unwrap();
+        project.ifcx_state = None;
+        project.schema_version = 7;
+        let mut value = serde_json::to_value(project).unwrap();
         value["settings"]["pile_head_level_m"] = json!(-0.7501234567890123_f64);
         let plan = &mut value["user_state"]["pile_plans"][0];
         for (id, key) in [(1, 9_007_199_254_740_990_i64), (2, 9_007_199_254_740_991_i64)] {
@@ -2028,7 +2034,7 @@ mod ifcx_contract_tests {
     #[test]
     fn rejects_mistyped_references_and_an_unknown_profile() {
         let fixture = include_str!("../../../schemas/ifcpp/fixtures/minimal.ifcpp");
-        assert!(read_ifcpp_str(&fixture.replace("urn:example:ifcpp:1.0.0", "urn:example:ifcpp:2.0.0")).is_err());
+        assert!(read_ifcpp_str(&fixture.replace(SCHEMA_URI, "urn:example:ifcpp:2.0.0")).is_err());
         let mut wrong_target: Value = serde_json::from_str(fixture).unwrap();
         let selection = wrong_target["data"].as_array_mut().unwrap().iter_mut()
             .find_map(|node| node["attributes"].get_mut("openaec::foundation::cptSelection")).unwrap();
@@ -2057,6 +2063,29 @@ mod ifcx_contract_tests {
     }
 
     #[test]
+    fn pile_names_follow_plan_numbers_without_changing_paths() {
+        let fixture = include_str!("../../../schemas/ifcpp/fixtures/minimal.ifcpp");
+        let mut project = read_ifcpp_str(fixture).unwrap();
+        let mut path = None;
+        for (number, name) in [(Some("P001"), "P001"), (Some("P099"), "P099"), (None, "Paal L17")] {
+            let marks = &mut project.user_state.pile_plans[0].revit_marks_by_load_point;
+            marks.remove(&17);
+            if let Some(number) = number {
+                marks.insert(17, number.to_owned());
+            }
+            let saved = write_ifcpp_string(&project).unwrap();
+            let doc: Value = serde_json::from_str(&saved).unwrap();
+            let pile = doc["data"].as_array().unwrap().iter().find(|node| {
+                let attrs = &node["attributes"];
+                attrs.get("openaec::foundation::pile").is_some()
+                    && attrs["bsi::ifc::prop::Name"] == name
+            }).unwrap();
+            assert_eq!(pile["attributes"]["openaec::foundation::pile"]["pileNumber"], json!(number));
+            assert_eq!(path.get_or_insert_with(|| pile["path"].clone()), &pile["path"]);
+        }
+    }
+
+    #[test]
     fn opens_both_profile_fixtures() {
         for source in [
             include_str!("../../../schemas/ifcpp/fixtures/minimal.ifcpp"),
@@ -2077,8 +2106,10 @@ mod ifcx_contract_tests {
     #[test]
     fn saves_the_schema_release_only_as_an_import() {
         let released = include_str!("../../../schemas/ifcpp/fixtures/schema-9-complete.ifcpp");
-        assert!(released.contains("urn:example:ifcpp:1.0.0"));
-        let saved = write_ifcpp_string(&read_ifcpp_str(released).unwrap()).unwrap();
+        assert!(released.contains(SCHEMA_URI));
+        let legacy = released.replace(SCHEMA_URI, "urn:example:ifcpp:1.0.0");
+        let saved = write_ifcpp_string(&read_ifcpp_str(&legacy).unwrap()).unwrap();
+        assert_eq!(saved, write_ifcpp_string(&read_ifcpp_str(released).unwrap()).unwrap());
         let envelope: Value = serde_json::from_str(&saved).unwrap();
         assert_eq!(envelope["imports"], json!([{ "uri": SCHEMA_URI }]));
         assert!(envelope["header"].get("openaecSchema").is_none());

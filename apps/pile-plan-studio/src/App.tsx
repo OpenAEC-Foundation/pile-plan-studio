@@ -26,24 +26,23 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     const start = async () => {
-      const loadSampleProject = async () => (
-        requireValidProjectDocument(await readProjectDocumentCore(sampleProjectText))
-      );
+      const sample = requireValidProjectDocument(await readProjectDocumentCore(sampleProjectText));
+      if (cancelled) return;
       if (isDesktop || PLATFORM_BUILD) {
-        const initialProject = await loadSampleProject();
-        if (!cancelled) setBootstrap({
+        setBootstrap({
           kind: "ready",
-          initialProject,
+          sample,
+          initialProject: sample,
           initializeDefaultPiles: false,
           startAtHome: !PLATFORM_BUILD,
         });
         return;
       }
       if (!window.indexedDB) {
-        const initialProject = await loadSampleProject();
-        if (!cancelled) setBootstrap({
+        setBootstrap({
           kind: "ready",
-          initialProject,
+          sample,
+          initialProject: sample,
           initializeDefaultPiles: false,
           startAtHome: true,
           initialStatusKey: "recovery.unavailable",
@@ -63,6 +62,7 @@ export default function App() {
       if (result.kind === "restored") {
         setBootstrap({
           kind: "ready",
+          sample,
           initialProject: result.project,
           initializeDefaultPiles: false,
           initialSavedProjectSignature: result.record.savedProjectSignature,
@@ -73,11 +73,10 @@ export default function App() {
           recoveryStore,
         });
       } else {
-        const initialProject = await loadSampleProject();
-        if (cancelled) return;
         setBootstrap({
           kind: "ready",
-          initialProject,
+          sample,
+          initialProject: sample,
           initializeDefaultPiles: false,
           startAtHome: true,
           initialStatusKey: result.kind === "invalid"

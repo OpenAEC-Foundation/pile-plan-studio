@@ -4,6 +4,8 @@ import test from "node:test";
 
 const read = (path, reviver) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"), reviver);
 const profile = read("./ifcpp-profile-1.0.0.ifcx");
+const release = readFileSync(new URL("./openaec-schema-version.txt", import.meta.url), "utf8").trim();
+const schemaUri = `https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v${release}/openaec.ifcx`;
 const minimal = read("./fixtures/minimal.ifcpp");
 const complete = read("./fixtures/schema-9-complete.ifcpp");
 const foundation = "openaec::foundation::";
@@ -80,7 +82,8 @@ function checkProject(doc) {
   assert.deepEqual(Object.keys(doc).sort(), ["data", "header", "imports", "schemas"]);
   assert.equal(doc.header.ifcxVersion, "ifcx_alpha");
   assert.equal(doc.header.dataVersion, profile.header.dataVersion);
-  assert.deepEqual(doc.imports, [{ uri: profile.header.id }], "unsupported profile import");
+  assert.deepEqual(doc.imports, [{ uri: schemaUri }], "unsupported profile import");
+  assert.equal(Object.hasOwn(doc.header, "openaecSchema"), false);
   assert.deepEqual(doc.schemas, {});
   const nodes = new Map(doc.data.map((node) => [node.path, node]));
   assert.equal(nodes.size, doc.data.length, "duplicate path");
@@ -164,6 +167,22 @@ function checkProject(doc) {
     }
   }
 }
+
+test("the bundled sample conforms to the IFCX profile and keeps its base plan", () => {
+  const sample = read("../../sample_project/sample_project.ifcpp");
+  checkProject(sample);
+  assert.equal(withAttribute(sample, foundation + "pilePlan").length, 1);
+  assert.equal(withAttribute(sample, foundation + "loadPoint").length, 328);
+  const piles = withAttribute(sample, foundation + "pile");
+  const numbers = piles.map(pile => {
+    const number = attribute(pile, foundation + "pile").pileNumber;
+    assert.equal(attribute(pile, "bsi::ifc::prop::Name"), number);
+    return number;
+  });
+  assert.deepEqual(numbers.sort(), Array.from({ length: 303 }, (_, i) => "P" + String(i + 1).padStart(3, "0")));
+  assert.equal(withAttribute(sample, opps + "legacyPileNumbers").length, 0);
+  assert.equal(withAttribute(sample, "openaec::cpt").length, 77);
+});
 
 test("both projects resolve the separate profile and the full fixture exercises every attribute", () => {
   assert.deepEqual(profile.imports, []);

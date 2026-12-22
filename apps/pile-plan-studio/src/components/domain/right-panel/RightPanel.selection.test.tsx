@@ -162,7 +162,8 @@ test("selection labels switch to pile numbers with a location fallback", () => {
   fireEvent.click(screen.getByRole("button", { name: "Pile numbers" }));
   expect(change).not.toHaveBeenCalled();
 
-  view.rerender(<RightPanel state={{ ...state, pilePlans: project.pilePlans }} onStateChange={change} />);
+  const unnumbered = state.pilePlans.map(plan => ({ ...plan, revitMarksByLoadPoint: new Map<number, string>() }));
+  view.rerender(<RightPanel state={{ ...state, pilePlans: unnumbered }} onStateChange={change} />);
   expect(screen.queryByRole("button", { name: /^(Pile|Location) numbers$/ })).toBeNull();
   expect(labels()).toContain(first.name);
 });

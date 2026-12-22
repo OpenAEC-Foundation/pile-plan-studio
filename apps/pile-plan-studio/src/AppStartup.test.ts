@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { canonicalProjectForTest } from "./core/projectTestSupport.ts";
 
 describe("React app startup", () => {
   it("uses one project opening command for the shortcut and the standalone entry points", () => {
@@ -220,9 +221,10 @@ describe("React app startup", () => {
   it("uses the sample project costs as the immutable built-in fallback", () => {
     const source = readFileSync(resolve(import.meta.dirname, "app/session/AppSession.tsx"), "utf8");
 
-    assert.match(source, /BUILT_IN_PILE_COST_DEFAULTS\s*=\s*\([\s\S]*?JSON\.parse\(sampleProjectText\)[\s\S]*?\)\.settings\.pile_costs/);
-    assert.match(source, /prepareMergedPileCostCatalogEdit\([\s\S]*?BUILT_IN_PILE_COST_DEFAULTS/);
-    assert.match(source, /loadCostCatalogDefault\(BUILT_IN_PILE_COST_DEFAULTS\)/);
+    assert.match(source, /const builtInPileCosts = sample\.project\.settings\.pile_costs/);
+    assert.match(source, /builtInCostDefault: builtInPileCosts/);
+    assert.match(source, /prepareMergedPileCostCatalogEdit\([\s\S]*?builtInPileCosts/);
+    assert.match(source, /loadCostCatalogDefault\(builtInPileCosts\)/);
     assert.doesNotMatch(source, /PILE_COST_DEFAULTS_KEY/);
     assert.doesNotMatch(source, /getSetting<PileCostSettings/);
     assert.doesNotMatch(
@@ -232,15 +234,9 @@ describe("React app startup", () => {
   });
 
   it("loads the indexed CROW material and variable installation rates as built-in defaults", () => {
-    const sampleProject = JSON.parse(
+    const sampleProject = canonicalProjectForTest(
       readFileSync(resolve(import.meta.dirname, "../../../sample_project/sample_project.ifcpp"), "utf8"),
-    ) as {
-      settings: {
-        pile_costs: {
-          items: Array<{ pile_size_mm: number; shape: string; cost_per_m3: number }>;
-        };
-      };
-    };
+    );
 
     assert.deepEqual(sampleProject.settings.pile_costs.items, [
       { pile_size_mm: 273, shape: "round", cost_per_m3: 535 },

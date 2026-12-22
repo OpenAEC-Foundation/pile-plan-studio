@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../../core/projectTestSupport.ts";
+import { readTestDocument } from "../../test/projectReader.mjs";
 import { createInitialProjectState } from "../../domain/project/projectState.ts";
 import { createMcpProjectFileOperations } from "./projectFileOperations.ts";
 
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
-const state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
+const contents = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const { project, keys } = readTestDocument(contents);
+const state = createInitialProjectState(project, { initializeDefaultPiles: false }, keys);
 const marker = { project_instance_id: "project", project_revision: 1 };
 function setup(cancel = false, staleDuringRead = false,
   overrides: NonNullable<Parameters<typeof createMcpProjectFileOperations>[1]> = {}) {
@@ -19,9 +20,9 @@ function setup(cancel = false, staleDuringRead = false,
     chooseOpen: async () => "project.ifcpp", readFile: async () => {
       reads++;
       if (staleDuringRead) current = { ...current, project_revision: 2 };
-      return "contents";
+      return contents;
     },
-    readDocument: async () => ({ status: "valid", project, keys: projectTipLevelKeysForTest(project) }),
+    readDocument: async (text) => readTestDocument(text),
     serialize: async () => "contents", writeFile: async () => {},
     ...overrides,
   });

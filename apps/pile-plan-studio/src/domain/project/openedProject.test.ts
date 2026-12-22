@@ -60,7 +60,7 @@ describe("opened project preparation", () => {
     assert.deepEqual(read("2026.52.0"), { version: "2026.52.1", conflictingVersion: "2026.52.0" });
     assert.deepEqual(read("2026.52.0", "urn:example:ifcpp:1.0.0"), { version: "2026.52.0", conflictingVersion: null });
     assert.deepEqual(read(undefined, "urn:example:ifcpp:1.0.0"), { version: null, conflictingVersion: null });
-    assert.deepEqual(projectFileSchema(sampleProjectText), { version: null, conflictingVersion: null });
+    assert.deepEqual(projectFileSchema(sampleProjectText), { version: "2026.52.1", conflictingVersion: null });
   });
 
   it("rejects a structured core error before replacing project state", async () => {

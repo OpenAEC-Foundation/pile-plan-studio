@@ -1,8 +1,9 @@
+import { canonicalProjectForTest } from "../core/projectTestSupport.ts";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 test("bundled sample contains real RFEM tension loads and explicitly fictional CPT resistances",()=>{
- const project=JSON.parse(readFileSync(new URL("../../../../sample_project/sample_project.ifcpp",import.meta.url),"utf8"));
+ const project=canonicalProjectForTest(readFileSync(new URL("../../../../sample_project/sample_project.ifcpp",import.meta.url),"utf8"));
  assert.equal(project.metadata.name,"Sample Project");
  assert.equal(project.inputs.load_points.filter(p=>p.tension?.state==="known"&&p.tension.value_kn>0).length,33);
  const tension=project.inputs.bearing_capacities.filter(r=>r.direction==="tension");
