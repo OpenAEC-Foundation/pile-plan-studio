@@ -20,6 +20,7 @@
     "companyDescription": "De gebouwde omgeving is van iedereen. De OpenAEC Foundation ontwikkelt en onderhoudt vrije, open-source software voor architectuur, engineering en constructie — zodat kennis en gereedschap gedeeld worden, niet opgesloten. Onze kernwaarden: Open by default · Build together · Own your tools · Ship it.",
     "website": "open-aec.com",
     "github": "GitHub",
+    "ifcxSchema": "IFCX-schema",
     "license": "Licentie",
     "stichting": "Stichting OpenAEC Foundation (NL)",
     "copyright": "© 2026 OpenAEC Foundation. Code: {{license}}. Inhoud: CC BY-SA 4.0."
@@ -82,6 +83,7 @@
     "import": "Als nieuw palenplan importeren"
   },
   "openPanel": {
+    "schemaVersion": "IFCX-schema {{version}}",
     "localCopy": "Lokale kopie",
     "localCopiesHelp": "Lokale kopieën bevatten de laatst geopende, opgeslagen of gedownloade IFCPP-versie op dit apparaat.",
     "openRecent": "{{name}} openen",

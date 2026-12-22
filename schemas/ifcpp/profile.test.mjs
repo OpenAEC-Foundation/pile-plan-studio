@@ -173,6 +173,18 @@ test("both projects resolve the separate profile and the full fixture exercises 
   assert.deepEqual(new Set(complete.data.flatMap((node) => Object.keys(node.attributes))), new Set(Object.keys(profile.schemas)));
 });
 
+test("only levels in metres carry a quantity kind", () => {
+  const fields = [];
+  const visit = (spec, field) => {
+    if (spec.quantityKind) fields.push(field);
+    if (spec.arrayRestrictions) visit(spec.arrayRestrictions.value, field);
+    for (const [key, member] of Object.entries(spec.objectRestrictions?.values ?? {})) visit(member, field + "." + key);
+  };
+  for (const [key, { value }] of Object.entries(profile.schemas)) visit(value, key);
+  assert.equal(fields.length, 11);
+  for (const field of fields) assert.match(field, /\.(?:pileHeadLevel|tipLevel|activeTipLevels|pileTipLevels\.value)$/);
+});
+
 for (const field of ["showDrivingColors", "showGroupConflicts"]) {
   test("the plan view accepts optional boolean " + field, () => {
     const doc = structuredClone(complete);

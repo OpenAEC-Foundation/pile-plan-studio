@@ -81,6 +81,7 @@
     "unsaved": "Er zijn wijzigingen. Sla het palenplan op in Docs om ze te behouden.",
     "assistant": "SuperCloud-assistent"
   },
+  "ifcxSchemaConflict": "De schemaversie in de header ({{header}}) wijkt af van die in imports ({{imported}}). De versie in imports geldt.",
   "recentProjects.storageFailed": "Recente projecten konden niet worden bijgewerkt. Het project zelf blijft beschikbaar.",
   "recentProjects.copyMissing": "De lokale projectkopie is niet meer beschikbaar. Kies het IFCPP-bestand opnieuw.",
   "numberInput": {

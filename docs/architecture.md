@@ -523,7 +523,8 @@ Save: React project content -> TypeScript project draft -> Rust validation and
 ```
 
 New `.ifcpp` files use the [IFCX alpha profile 1.0.0](../schemas/ifcpp/README.md).
-The Rust codec resolves its versioned schema from the application bundle and
+They import a fixed release of the shared OpenAEC schema.
+The Rust codec resolves its versioned profile from the application bundle and
 validates the envelope, structural ownership and reference targets offline.
 Legacy schemas 1�9 pass through the existing normalization before migration.
 The project, foundation, plans, piles and shared inputs have stable UUID
@@ -888,7 +889,8 @@ Recent projects are application preferences owned by `AppSession`, rather than
 menu-local state. `useRecentFiles` wraps the serialized recent-project controller;
 validated opens, successful native save/save-as (including MCP saves), browser local saves, and completed
 browser downloads refresh a maximum of ten entries. Windows path spelling is
-normalized for deduplication; Unix case is preserved. Start-screen cards receive
+normalized for deduplication; Unix case is preserved. An entry also keeps the shared
+schema version of the opened or saved file. Start-screen cards show it, receive
 the list and expose separate keyboard controls for opening and removal.
 
 Desktop entries reopen their original path. Browser entries explicitly represent

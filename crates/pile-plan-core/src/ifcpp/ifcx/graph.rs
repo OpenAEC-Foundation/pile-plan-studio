@@ -26,6 +26,12 @@ pub(super) const ORDER: &str = "openaec::opps::inputOrder";
 
 const PROFILE: &str = include_str!("../../../../../schemas/ifcpp/ifcpp-profile-1.0.0.ifcx");
 const IFCX_VERSION: &str = "ifcx_alpha";
+/// Release of the shared OpenAEC schema that a saved project imports.
+const SCHEMA_VERSION: &str =
+    include_str!("../../../../../schemas/ifcpp/openaec-schema-version.txt");
+const SCHEMA_RELEASES: &str =
+    "https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v";
+const SCHEMA_FILE: &str = "/openaec.ifcx";
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -44,6 +50,9 @@ pub(super) struct Header {
     pub data_version: String,
     pub author: String,
     pub timestamp: String,
+    /// Older place for the schema version. The import takes precedence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub openaec_schema: Option<Value>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -235,23 +244,43 @@ fn profile() -> &'static Profile {
 }
 
 impl Envelope {
-    pub fn new(id: String, author: String, timestamp: String, data: Vec<Node>) -> Self {
-        let profile = profile();
+    pub fn new(
+        id: String,
+        author: String,
+        timestamp: String,
+        declares_schema: bool,
+        data: Vec<Node>,
+    ) -> Self {
+        let version = SCHEMA_VERSION.trim();
         Self {
             header: Header {
                 id,
                 ifcx_version: IFCX_VERSION.into(),
-                data_version: profile.header.data_version.clone(),
+                data_version: profile().header.data_version.clone(),
                 author,
                 timestamp,
+                openaec_schema: declares_schema.then(|| version.into()),
             },
             imports: vec![Import {
-                uri: profile.header.id.clone(),
+                uri: format!("{SCHEMA_RELEASES}{version}{SCHEMA_FILE}"),
             }],
             schemas: Map::new(),
             data,
         }
     }
+}
+
+/// Older projects import the bundled profile, later ones a release of the shared schema.
+/// Validation against the bundled profile applies to both.
+fn supported_import(uri: &str) -> bool {
+    uri == profile().header.id
+        || uri
+            .strip_prefix(SCHEMA_RELEASES)
+            .and_then(|rest| rest.strip_suffix(SCHEMA_FILE))
+            .is_some_and(|version| {
+                version.split('.').count() == 3
+                    && version.split('.').all(|part| part.parse::<u32>().is_ok())
+            })
 }
 
 pub(super) struct Graph<'a> {
@@ -266,7 +295,7 @@ impl<'a> Graph<'a> {
         if envelope.header.ifcx_version != IFCX_VERSION
             || envelope.header.data_version != profile.header.data_version
             || envelope.imports.len() != 1
-            || envelope.imports[0].uri != profile.header.id
+            || !supported_import(&envelope.imports[0].uri)
             || !envelope.schemas.is_empty()
         {
             return Err(invalid("unsupported IFCX envelope or IFCPP profile"));

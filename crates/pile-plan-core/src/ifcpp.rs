@@ -2070,4 +2070,33 @@ mod ifcx_contract_tests {
             assert_eq!(restored, project);
         }
     }
+
+    const SCHEMA_URI: &str =
+        "https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v2026.52.1/openaec.ifcx";
+
+    #[test]
+    fn saves_the_schema_release_only_as_an_import() {
+        let released = include_str!("../../../schemas/ifcpp/fixtures/schema-9-complete.ifcpp");
+        assert!(released.contains("urn:example:ifcpp:1.0.0"));
+        let saved = write_ifcpp_string(&read_ifcpp_str(released).unwrap()).unwrap();
+        let envelope: Value = serde_json::from_str(&saved).unwrap();
+        assert_eq!(envelope["imports"], json!([{ "uri": SCHEMA_URI }]));
+        assert!(envelope["header"].get("openaecSchema").is_none());
+        assert_eq!(write_ifcpp_string(&read_ifcpp_str(&saved).unwrap()).unwrap(), saved);
+        for (version, accepted) in [("2026.52.0", true), ("2027.1.0", true), ("latest", false)] {
+            assert_eq!(read_ifcpp_str(&saved.replace("2026.52.1", version)).is_ok(), accepted);
+        }
+        assert!(read_ifcpp_str(&saved.replace("OpenAEC-Foundation", "elsewhere")).is_err());
+    }
+
+    #[test]
+    fn keeps_a_schema_version_in_the_header_equal_to_the_import() {
+        let fixture = include_str!("../../../schemas/ifcpp/fixtures/minimal.ifcpp");
+        let mut value: Value = serde_json::from_str(fixture).unwrap();
+        value["header"]["openaecSchema"] = json!("2026.52.0");
+        let saved = write_ifcpp_string(&read_ifcpp_str(&value.to_string()).unwrap()).unwrap();
+        let envelope: Value = serde_json::from_str(&saved).unwrap();
+        assert_eq!(envelope["header"]["openaecSchema"], "2026.52.1");
+        assert_eq!(envelope["imports"][0]["uri"], SCHEMA_URI);
+    }
 }

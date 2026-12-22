@@ -2,7 +2,9 @@
 
 This profile specifies the IFCX storage mapping for the project data in legacy IFCPP schema 9. The reference is Pile Plan Studio revision `21251fa`. The fixtures are synthetic. They exercise the file contract independently and through the Rust project reader and writer.
 
-The project keeps its `.ifcpp` extension. It contains `header`, `imports`, `schemas` and `data`. The draft project imports `urn:example:ifcpp:1.0.0` and has an empty `schemas` object. A resolver supplies [the versioned profile](ifcpp-profile-1.0.0.ifcx) from the app bundle. This makes a saved project usable offline. The draft URN identifies a specific profile. A published version can use an immutable, publicly resolvable URI.
+The project keeps its `.ifcpp` extension. It contains `header`, `imports`, `schemas` and `data`. A saved project imports one release of the [shared OpenAEC schema](https://github.com/OpenAEC-Foundation/ifcx-schema) and has an empty `schemas` object. The release number is in [openaec-schema-version.txt](openaec-schema-version.txt). The app validates with [the bundled profile](ifcpp-profile-1.0.0.ifcx), which repeats the definitions it uses from the shared schema. A saved project therefore opens offline.
+
+Projects saved up to 2026.49.0 import `urn:example:ifcpp:1.0.0`. They still open and receive the new import on the next save. Both fixtures keep the older import. The reader accepts every release of the shared schema. A file with `header.openaecSchema` keeps that field, set to the version of the import. If the two differ on opening, the app warns and the import applies.
 
 The IFCX reference revision is [buildingSMART IFC5-development 1a63082](https://github.com/buildingSMART/IFC5-development/commit/1a63082ada967c683cfacee2005f8f749c8e1b79). The combined profile declares the used buildingSMART class and name attributes, the OpenAEC foundation and source attributes, and the OPPS-specific attributes. The IFC class attribute has the shape from buildingSMART IFC Core v5a. The name attribute is a string. The Rust core remains responsible for project validation and engineering decisions.
 
@@ -29,7 +31,7 @@ Unqualified field names below refer to the enclosing Rust structure or IFCX attr
 
 | Legacy fields | IFCX destination |
 | --- | --- |
-| `schema`, `schema_version` | The root attribute `openaec::opps::document.format` is `IFCPP`. `header.ifcxVersion` identifies the IFCX envelope. `header.dataVersion` and the profile URI identify the new IFCPP profile. Run the existing 1–9 normalization on legacy input. |
+| `schema`, `schema_version` | The root attribute `openaec::opps::document.format` is `IFCPP`. `header.ifcxVersion` identifies the IFCX envelope. `header.dataVersion` identifies the IFCPP profile and the import identifies the release of the shared schema. Run the existing 1–9 normalization on legacy input. |
 | `application.name`, `application.version` | Root `openaec::opps::document.application`. |
 | `metadata.name` | Root `bsi::ifc::prop::Name`. |
 | `metadata.author`, `organization`, `created_at`, `modified_at`, `description` | Root `openaec::project::metadata`. Header author and timestamp describe the serialization and may use a writer name and write time when project metadata is absent. |

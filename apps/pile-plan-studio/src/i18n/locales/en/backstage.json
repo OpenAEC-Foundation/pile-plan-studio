@@ -20,6 +20,7 @@
     "companyDescription": "The built environment belongs to everyone. The OpenAEC Foundation develops and maintains free, open-source software for architecture, engineering and construction — so that knowledge and tools are shared, not locked away. Our core values: Open by default · Build together · Own your tools · Ship it.",
     "website": "open-aec.com",
     "github": "GitHub",
+    "ifcxSchema": "IFCX schema",
     "license": "License",
     "stichting": "Stichting OpenAEC Foundation (NL)",
     "copyright": "© 2026 OpenAEC Foundation. Code: {{license}}. Content: CC BY-SA 4.0."
@@ -82,6 +83,7 @@
     "import": "Import as new pile plan"
   },
   "openPanel": {
+    "schemaVersion": "IFCX schema {{version}}",
     "localCopy": "Local copy",
     "localCopiesHelp": "Local copies contain the last opened, saved or downloaded IFCPP version on this device.",
     "openRecent": "Open {{name}}",

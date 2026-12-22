@@ -209,16 +209,13 @@
               "dataType": "Integer"
             },
             "x": {
-              "dataType": "Real",
-              "quantityKind": "Length"
+              "dataType": "Real"
             },
             "y": {
-              "dataType": "Real",
-              "quantityKind": "Length"
+              "dataType": "Real"
             },
             "fed": {
-              "dataType": "Real",
-              "quantityKind": "Force"
+              "dataType": "Real"
             },
             "tension": {
               "dataType": "Object",
@@ -236,8 +233,7 @@
                   },
                   "value": {
                     "dataType": "Real",
-                    "optional": true,
-                    "quantityKind": "Force"
+                    "optional": true
                   }
                 }
               },
@@ -294,12 +290,10 @@
               "optional": true
             },
             "x": {
-              "dataType": "Real",
-              "quantityKind": "Length"
+              "dataType": "Real"
             },
             "y": {
-              "dataType": "Real",
-              "quantityKind": "Length"
+              "dataType": "Real"
             }
           }
         }
@@ -330,8 +324,7 @@
               "optional": true
             },
             "pileSize": {
-              "dataType": "Integer",
-              "quantityKind": "Length"
+              "dataType": "Integer"
             },
             "tipLevel": {
               "dataType": "Real",
@@ -394,8 +387,7 @@
                         "optional": true
                       },
                       "pileSize": {
-                        "dataType": "Integer",
-                        "quantityKind": "Length"
+                        "dataType": "Integer"
                       },
                       "tipLevel": {
                         "dataType": "Real",
@@ -425,8 +417,7 @@
                       },
                       "resistance": {
                         "dataType": "Real",
-                        "optional": true,
-                        "quantityKind": "Force"
+                        "optional": true
                       },
                       "sources": {
                         "dataType": "Array",
@@ -645,8 +636,7 @@
               "dataType": "Array",
               "arrayRestrictions": {
                 "value": {
-                  "dataType": "Integer",
-                  "quantityKind": "Length"
+                  "dataType": "Integer"
                 }
               }
             },
@@ -739,8 +729,7 @@
                   "objectRestrictions": {
                     "values": {
                       "pileSize": {
-                        "dataType": "Integer",
-                        "quantityKind": "Length"
+                        "dataType": "Integer"
                       },
                       "shape": {
                         "dataType": "Enum",
@@ -944,8 +933,7 @@
                   "objectRestrictions": {
                     "values": {
                       "pileSize": {
-                        "dataType": "Integer",
-                        "quantityKind": "Length"
+                        "dataType": "Integer"
                       },
                       "tipLevel": {
                         "dataType": "Real",
@@ -1019,8 +1007,7 @@
                   "objectRestrictions": {
                     "values": {
                       "pileSize": {
-                        "dataType": "Integer",
-                        "quantityKind": "Length"
+                        "dataType": "Integer"
                       },
                       "tipLevel": {
                         "dataType": "Real",
@@ -1097,8 +1084,7 @@
                   "objectRestrictions": {
                     "values": {
                       "pileSize": {
-                        "dataType": "Integer",
-                        "quantityKind": "Length"
+                        "dataType": "Integer"
                       },
                       "tipLevel": {
                         "dataType": "Real",
@@ -1208,8 +1194,7 @@
                               "objectRestrictions": {
                                 "values": {
                                   "pileSize": {
-                                    "dataType": "Integer",
-                                    "quantityKind": "Length"
+                                    "dataType": "Integer"
                                   },
                                   "tipLevel": {
                                     "dataType": "Real",
@@ -1240,8 +1225,7 @@
                               "objectRestrictions": {
                                 "values": {
                                   "pileSize": {
-                                    "dataType": "Integer",
-                                    "quantityKind": "Length"
+                                    "dataType": "Integer"
                                   },
                                   "tipLevel": {
                                     "dataType": "Real",
@@ -1452,8 +1436,7 @@
                         "objectRestrictions": {
                           "values": {
                             "pileSize": {
-                              "dataType": "Integer",
-                              "quantityKind": "Length"
+                              "dataType": "Integer"
                             },
                             "tipLevel": {
                               "dataType": "Real",
@@ -1657,8 +1640,7 @@
                                 "values": {
                                   "fixedPileSize": {
                                     "dataType": "Integer",
-                                    "optional": true,
-                                    "quantityKind": "Length"
+                                    "optional": true
                                   },
                                   "pileCount": {
                                     "dataType": "Integer",
@@ -1703,8 +1685,7 @@
                                             },
                                             "pileSize": {
                                               "dataType": "Integer",
-                                              "optional": true,
-                                              "quantityKind": "Length"
+                                              "optional": true
                                             }
                                           }
                                         }
@@ -1757,8 +1738,7 @@
                       "values": {
                         "fixedPileSize": {
                           "dataType": "Integer",
-                          "optional": true,
-                          "quantityKind": "Length"
+                          "optional": true
                         },
                         "pileCount": {
                           "dataType": "Integer",
@@ -1803,8 +1783,7 @@
                                   },
                                   "pileSize": {
                                     "dataType": "Integer",
-                                    "optional": true,
-                                    "quantityKind": "Length"
+                                    "optional": true
                                   }
                                 }
                               }
@@ -1904,8 +1883,7 @@
                         "objectRestrictions": {
                           "values": {
                             "pileSize": {
-                              "dataType": "Integer",
-                              "quantityKind": "Length"
+                              "dataType": "Integer"
                             },
                             "energyKj": {
                               "dataType": "Real"
