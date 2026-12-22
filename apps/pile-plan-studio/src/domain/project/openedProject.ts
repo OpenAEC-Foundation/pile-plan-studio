@@ -4,6 +4,13 @@ import {
 } from "../../core/projectDocumentContract.ts";
 import { createInitialProjectState, type ProjectState } from "./projectState.ts";
 
+export type ProjectFileSchema = {
+  /** Release of the shared OpenAEC schema, or null for files from before it was recorded. */
+  version: string | null;
+  /** The version in the header, when it contradicts the import that takes precedence. */
+  conflictingVersion: string | null;
+};
+
 export type OpenedProjectValidators = {
   readProjectDocument(text: string): Promise<ProjectDocumentOutcome>;
 };
@@ -14,7 +21,25 @@ export async function prepareOpenedProject(
   validators: OpenedProjectValidators,
 ): Promise<ProjectState> {
   const validated = await validateOpenedProject(text, validators);
-  return createInitialProjectState(validated.project, options, validated.keys);
+  return {
+    ...createInitialProjectState(validated.project, options, validated.keys),
+    fileSchema: projectFileSchema(text),
+  };
+}
+
+export function projectFileSchema(text: string): ProjectFileSchema {
+  const { header, imports = [] } = JSON.parse(text) as {
+    header?: { openaecSchema?: unknown };
+    imports?: { uri: string }[];
+  };
+  const declared = typeof header?.openaecSchema === "string" ? header.openaecSchema : null;
+  const imported = imports
+    .map(({ uri }) => /\/ifcx-schema\/releases\/download\/v([\d.]+)\/openaec\.ifcx$/.exec(uri)?.[1])
+    .find(version => version !== undefined) ?? null;
+  return {
+    version: imported ?? declared,
+    conflictingVersion: imported !== null && declared !== imported ? declared : null,
+  };
 }
 
 export async function validateOpenedProject(

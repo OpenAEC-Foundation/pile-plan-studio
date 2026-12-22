@@ -16,26 +16,26 @@ export function createRecentProjectController({readMetadata,writeMetadata,cache,
     await writeMetadata(next);files=next;publish();
     for(const old of previous)if(old.storage==="browser"&&!next.some(item=>recentFileIdentity(item)===recentFileIdentity(old)))await cache.remove(old.path).catch(()=>{});
   };
-  const storeBrowserCopy = async (key: string, name: string, contents: string) => {
+  const storeBrowserCopy = async (key: string, name: string, contents: string, schemaVersion?: string) => {
     await cache.write(key, contents);
-    await remember({ path: key, name, type: "project", timestamp: now(), storage: "browser" });
+    await remember({ path: key, name, type: "project", timestamp: now(), storage: "browser", schemaVersion });
   };
   return {
     ready,getSnapshot:()=>files,isLoaded:()=>loaded,
     subscribe(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};},
-    rememberDesktop(path:string){return enqueue(()=>remember({path,name:path.split(/[/\\]/).pop()??path,type:recentFileType(path),timestamp:now()}));},
-    rememberBrowser(key: string | null, name: string, contents: string) {
+    rememberDesktop(path:string,schemaVersion?:string){return enqueue(()=>remember({path,name:path.split(/[/\\]/).pop()??path,type:recentFileType(path),timestamp:now(),schemaVersion}));},
+    rememberBrowser(key: string | null, name: string, contents: string, schemaVersion?: string) {
       return enqueue(async () => {
         if (key === null) {
           for (const file of files) {
             if (file.storage === "browser" && file.name === name && await cache.read(file.path) === contents) {
-              await remember({ ...file, timestamp: now() });
+              await remember({ ...file, timestamp: now(), schemaVersion });
               return file.path;
             }
           }
         }
         const copyKey = key ?? `browser:${crypto.randomUUID()}`;
-        await storeBrowserCopy(copyKey, name, contents);
+        await storeBrowserCopy(copyKey, name, contents, schemaVersion);
         return copyKey;
       });
     },

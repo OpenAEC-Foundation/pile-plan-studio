@@ -29,6 +29,8 @@ pub(crate) struct State {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     timestamp: Option<String>,
     #[serde(default)]
+    declares_schema: bool,
+    #[serde(default)]
     paths: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keys: Option<ProjectTipLevelKeys>,
@@ -599,6 +601,7 @@ pub(super) fn write(project: &PilePlanProject, keys: &ProjectTipLevelKeys) -> Re
             .or_else(|| project.metadata.created_at.clone())
             .or(state.timestamp)
             .unwrap_or_else(serialization_timestamp),
+        state.declares_schema,
         data,
     );
     Graph::new(&envelope)?;
@@ -616,6 +619,7 @@ pub(super) fn read(input: &str) -> Result<PilePlanProject> {
     let foundation = graph.foundation;
     let mut state = State {
         root: Uuid::parse_str(&root.path).unwrap(),
+        declares_schema: envelope.header.openaec_schema.is_some(),
         ..State::default()
     };
     state.remember("foundation".into(), foundation);

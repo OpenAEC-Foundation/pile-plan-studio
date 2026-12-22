@@ -33,6 +33,8 @@ test("file navigation exposes its current page and isolates activation from the 
   fireEvent.click(within(nav).getByRole("button",{name:t("about")}));
   expect(within(nav).getByRole("button",{name:t("about")}).getAttribute("aria-current")).toBe("page");
   expect(screen.getByText(t("aboutPanel.license"))).toBeTruthy();
+  expect(screen.getByText(t("aboutPanel.ifcxSchema"))).toBeTruthy();
+  expect(screen.getByText("2026.52.1")).toBeTruthy();
 });
 
 test("source refresh and pile plan import use distinct file-menu icons", () => {

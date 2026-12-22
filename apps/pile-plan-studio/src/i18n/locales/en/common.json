@@ -81,6 +81,7 @@
     "unsaved": "The project has changes. Save it to Docs to keep them.",
     "assistant": "SuperCloud assistant"
   },
+  "ifcxSchemaConflict": "The schema version in the header ({{header}}) differs from the one in imports ({{imported}}). The version in imports applies.",
   "recentProjects.storageFailed": "Recent projects could not be updated. The project itself remains available.",
   "recentProjects.copyMissing": "The local project copy is no longer available. Choose the IFCPP file again.",
   "numberInput": {

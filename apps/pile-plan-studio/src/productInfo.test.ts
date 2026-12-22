@@ -42,10 +42,12 @@ describe("product information", () => {
     assert.match(productInfo, /name:\s*"Open Pile Plan Studio"/);
     assert.match(productInfo, /version:\s*__APP_VERSION__/);
     const expected = releaseInfo(packageJson, { allowLegacy: true });
-    Object.assign(globalThis, { __APP_VERSION__: expected.version, __APP_RELEASE_STATUS__: expected.status });
+    Object.assign(globalThis, { __APP_VERSION__: expected.version, __APP_RELEASE_STATUS__: expected.status,
+      __IFCX_SCHEMA_VERSION__: "2026.52.1" });
     const { PRODUCT_INFO, IS_ALPHA_RELEASE } = await import("./productInfo.ts");
     assert.equal(PRODUCT_INFO.version, expected.version);
     assert.equal(PRODUCT_INFO.status, expected.status);
+    assert.equal(PRODUCT_INFO.ifcxSchema, "2026.52.1");
     assert.equal(IS_ALPHA_RELEASE, expected.prerelease);
     assert.match(productInfo, /organization:\s*"OpenAEC Foundation"/);
     assert.match(productInfo, /license:\s*"LGPL-3\.0-or-later"/);

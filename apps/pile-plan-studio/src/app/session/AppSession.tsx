@@ -3,6 +3,7 @@ import { exportCadDrawingCore, type CadExportOptions, type CadFormat } from "../
 import { prepareCadDrawing } from "../exports/prepareCadDrawing.ts";
 import { cadPileTypes } from "../../domain/exports/cadQuadrants.ts";
 import { useRecentFiles } from "../../hooks/useRecentFiles.ts";
+import { PRODUCT_INFO } from "../../productInfo.ts";
 import { getStartupRecentProject } from "../../domain/project/recentProjects.ts";
 import { saveBrowserProjectLocally } from "../project/browserLocalSave.ts";
 import {LoadDirectionProvider} from "../derived-state/LoadDirectionContext.tsx";
@@ -443,7 +444,7 @@ export default function AppSession({
     setBrowserRecentPathState(path);
   };
   const recentStorageError = () => showActionNotice(t("recentProjects.storageFailed"), "error");
-  const rememberDesktopProject = (path: string) => { void recentProjects.addRecentFile(path).catch(recentStorageError); };
+  const rememberDesktopProject = (path: string, schemaVersion: string | null = PRODUCT_INFO.ifcxSchema) => { void recentProjects.addRecentFile(path, schemaVersion ?? undefined).catch(recentStorageError); };
   const removeRecentProject = (path: string) => { void recentProjects.removeRecentFile(path).catch(recentStorageError); };
 
   const projectPathRef = useRef(projectPath);
@@ -721,7 +722,7 @@ export default function AppSession({
     }
     if (!isDesktop) {
       try {
-        const key = await recentProjects.rememberBrowser(recentKeyAtStart, options.fileName, contents);
+        const key = await recentProjects.rememberBrowser(recentKeyAtStart, options.fileName, contents, PRODUCT_INFO.ifcxSchema);
         if (sameInstance()) setBrowserRecentPath(key);
       } catch { recentStorageError(); }
     }
@@ -936,7 +937,7 @@ export default function AppSession({
           state: captured,
           recentKey: browserRecentPathRef.current,
           serialize: writeProjectDocumentCore,
-          remember: recentProjects.rememberBrowser,
+          remember: (key, name, contents) => recentProjects.rememberBrowser(key, name, contents, PRODUCT_INFO.ifcxSchema),
           isCurrent: () => mcpProjectMarkerRef.current!.observe(projectStateRef.current).project_instance_id === instance
             && projectStateSignature(projectStateRef.current) === signature,
           didSave: (key, savedSignature) => {
@@ -1543,7 +1544,12 @@ export default function AppSession({
     setIsDirty(lifecycle.isDirty);
     setBrowserRecentPath(browserKey);
     showOpenedProject();
-    if (path) rememberDesktopProject(path);
+    if (path) rememberDesktopProject(path, project.fileSchema?.version ?? null);
+    if (project.fileSchema?.conflictingVersion) {
+      showActionNotice(t("ifcxSchemaConflict", {
+        header: project.fileSchema.conflictingVersion, imported: project.fileSchema.version,
+      }));
+    }
     if (project.legendImportWarnings.length > 0) {
       showStatusMessage(t("legend.importWarnings", { count: project.legendImportWarnings.length }));
     }
@@ -1588,7 +1594,7 @@ export default function AppSession({
   const openBrowserProjectContents = async (contents: string, name: string, existingKey?: string) => {
     const project = await prepareOpenedProject(contents, { initializeDefaultPiles: false }, { readProjectDocument: readProjectDocumentCore });
     let key: string | null = existingKey ?? null;
-    try { key = await recentProjects.rememberBrowser(key, name, contents); } catch { recentStorageError(); }
+    try { key = await recentProjects.rememberBrowser(key, name, contents, project.fileSchema?.version ?? undefined); } catch { recentStorageError(); }
     installOpenedProject(project, null, key);
   };
   const openRecentProject = async (path: string) => {

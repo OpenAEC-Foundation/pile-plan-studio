@@ -23,7 +23,7 @@ test("fresh startup leaves the heading unfocused and in-app navigation moves foc
 
 test("all recent projects appear in one list and open directly", () => {
   const recentFiles: RecentFile[] = [
-    { path: "browser:a", name: "First.ifcpp", type: "project", timestamp: 3, storage: "browser" },
+    { path: "browser:a", name: "First.ifcpp", type: "project", timestamp: 3, storage: "browser", schemaVersion: "2026.52.1" },
     { path: "C:/Projects/Second.ifcpp", name: "Second.ifcpp", type: "project", timestamp: 2 },
     { path: "C:/Projects/Third.ifcpp", name: "Third.ifcpp", type: "project", timestamp: 1 },
   ];
@@ -35,6 +35,8 @@ test("all recent projects appear in one list and open directly", () => {
   expect(projects.map(card => card.querySelector(".oa-tile-title")?.textContent))
     .toEqual(["First.ifcpp", "Second.ifcpp", "Third.ifcpp"]);
   expect(within(cards).queryByText("browser:a")).toBeNull();
+  const schemaVersion = i18n.t("backstage:openPanel.schemaVersion", { version: "2026.52.1" });
+  expect(projects.map(card => within(card).queryByText(schemaVersion) !== null)).toEqual([true, false, false]);
   expect(screen.getAllByRole("list")).toHaveLength(1);
 
   const open = (name: string) => i18n.t("backstage:openPanel.openRecent", { name });
