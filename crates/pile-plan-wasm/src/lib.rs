@@ -280,6 +280,12 @@ pub fn read_project_document(request: JsValue) -> Result<JsValue, JsValue> {
 }
 
 #[wasm_bindgen]
+pub fn merge_project_document(opened: &str, current: &str, ours: &str) -> Result<String, JsValue> {
+    pile_plan_core::merge_project_document(opened, current, ours)
+        .map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
+#[wasm_bindgen]
 pub fn write_project_document(request: JsValue) -> Result<String, JsValue> {
     let request: WriteProjectDocumentRequest = from_js_value(request)?;
     write_project_document_draft(request.draft)
@@ -540,7 +546,7 @@ mod tests {
     #[test]
     fn project_document_adapters_delegate_read_write_and_structured_errors() {
         let validated = read_project_document_contents(include_str!(
-            "../../../sample_project/sample_project.ifcpp"
+            "../../../sample_project/sample_project.ifcx"
         ))
         .expect("sample project reads");
         let written =

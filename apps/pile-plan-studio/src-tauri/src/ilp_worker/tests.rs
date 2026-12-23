@@ -52,7 +52,7 @@ fn frames_preserve_f64_bits_and_optional_progress_fields() {
 #[test]
 fn frames_preserve_the_full_project_context_for_pile_cap_optimization() {
     let project = pile_plan_core::read_project_document(include_str!(
-        "../../../../../sample_project/sample_project.ifcpp"
+        "../../../../../sample_project/sample_project.ifcx"
     ))
     .unwrap()
     .project;

@@ -91,7 +91,7 @@ export default function PilePlanExplorer({
           <div className="project-tree-label"><MonoLabel>{t("projectExplorer.project")}</MonoLabel></div>
           <div className="project-summary">
             <strong>{projectName}{isDirty ? " *" : ""}</strong>
-            <small>IFCPP</small>
+            <small>IFCX</small>
           </div>
         </section>
 

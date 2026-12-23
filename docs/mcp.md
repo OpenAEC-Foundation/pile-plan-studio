@@ -305,7 +305,7 @@ and `pile_get_load_point`, then call `pile_set_manual_cpts` with its
 response for the next edit, and reread the load point after analysis completes.
 
 The tools read committed in-memory project changes, including changes that
-have not yet been saved to IFCPP. They do not use temporary pile-plan previews
+have not yet been saved to IFCX. They do not use temporary pile-plan previews
 or unfinished editing drafts. The current optimization status is explicitly
 marked transient; a saved plan result is reported separately. Costs are
 recalculated through the Rust core from the current project inputs. When
@@ -350,7 +350,7 @@ personal app preference (ten minutes by default), pass an integer from 1 to
 7200 to override it for one run, or pass `null` for no time limit. The app's
 optimization panel offers the same limit as a stored personal preference in
 whole minutes, plus an explicit **No time limit** choice. This preference is
-not IFCPP project content. `local_only: true` selects the app's quick local
+not IFCX project content. `local_only: true` selects the app's quick local
 improvement mode. `create_new_plan` defaults to true; pass false to update the
 active plan instead. The destination name is allowed only for a new plan.
 
@@ -484,7 +484,9 @@ changes invalidate a staged import. Transactions expire after 30 minutes and
 exist only while the desktop MCP bridge remains connected.
 
 `pile_open_project`, `pile_save_project`, and `pile_save_project_as` use the
-desktop app's native file dialogs and its normal IFCPP reader/writer. Opening a
+desktop app's native file dialogs and its IFCX reader and writer. The first
+save after importing an older `.ifcpp` file asks for a new `.ifcx` path.
+Concurrent edits follow the same merge and conflict checks as the interface. Opening a
 project with unsaved changes asks the user in the app. Saving to the current
 path does not open a dialog; Save As always does. `pile_export_plan` requires a
 plan ID and `csv` or `xlsx`; it exports that plan without switching the active

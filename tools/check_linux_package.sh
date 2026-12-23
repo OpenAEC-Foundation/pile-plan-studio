@@ -9,10 +9,11 @@ sudo apt-get install -y "$deb"
 desktop='/usr/share/applications/Open Pile Plan Studio.desktop'
 desktop-file-validate "$desktop"
 grep -Fxq 'Exec=pile-plan-studio %F' "$desktop"
-grep -Fxq 'MimeType=application/x-ifcpp;' "$desktop"
+grep -Fxq 'MimeType=application/x-ifcx;application/x-ifcpp;' "$desktop"
 cp "$desktop" "$output/installed.desktop"
 cp /usr/share/mime/packages/pile-plan-studio.xml "$output/installed-mime.xml"
-cp sample_project/sample_project.ifcpp "$output/Proef met spaties é.ifcpp"
+gio info -a standard::content-type sample_project/sample_project.ifcx | grep -q 'standard::content-type: application/x-ifcx'
+cp sample_project/sample_project.ifcx "$output/Proef met spaties é.ifcpp"
 gio info -a standard::content-type "$output/Proef met spaties é.ifcpp" > "$output/association-file-info.txt"
 filetype=$(awk '$1=="standard::content-type:" {print $2}' "$output/association-file-info.txt")
 handler=$(xdg-mime query default application/x-ifcpp)

@@ -275,7 +275,7 @@ export default function Backstage({ open, suspended = false, onClose, onOpenSett
   );
 }
 
-const CAD_FILE_FORMATS = ["ifccad", "dwg", "dxf"] as const;
+const CAD_FILE_FORMATS = ["ifcx", "dwg", "dxf"] as const;
 type CadFileFormat = typeof CAD_FILE_FORMATS[number];
 
 function ExportPanel({ canDownloadProject, activePilePlanName, activePilePlanId, getCadPileTypes, onDownloadProject, onExportCadDrawing, onOpenCadDrawing, onExportPilePlanXlsx, onExportPilePlanCsv, pileSizeFormat, onPileSizeFormatChange, ...features }: ExportFeatureProps & {
@@ -298,7 +298,7 @@ function ExportPanel({ canDownloadProject, activePilePlanName, activePilePlanId,
   const cadPileTypes = getCadPileTypes?.(cadPlanId) ?? [];
   const [quadrantsByPlan, setQuadrantsByPlan] = useState(() => new Map<string, CadQuadrantSymbol[]>());
   const quadrantSymbols = quadrantsByPlan.get(cadPlanId);
-  const [cadFormat, setCadFormat] = useState<CadFileFormat>("ifccad");
+  const [cadFormat, setCadFormat] = useState<CadFileFormat>("ifcx");
   const [cadOptions, setCadOptions] = useState<CadExportOptions>({
     numbering: "pile_number",
     include_cpts: true,
@@ -325,7 +325,7 @@ function ExportPanel({ canDownloadProject, activePilePlanName, activePilePlanId,
     <Heading level="page">{t("exportPanel.title")}</Heading>
     <p className="backstage-panel-intro">{t("exportPanel.intro")}</p>
     <div className="bs-export-cards">
-      {canDownloadProject && <ExportOption title={t("exportPanel.ifcpp")} description={t("exportPanel.ifcppDesc")} format="IFCPP" disabled={runningExport}
+      {canDownloadProject && <ExportOption title={t("exportPanel.ifcx")} description={t("exportPanel.ifcxDesc")} format="IFCX" disabled={runningExport}
         icon="project" actionLabel={t("exportPanel.download")} onClick={() => runExport(onDownloadProject)} />}
       {onExportCadDrawing && <section className="oa-app export-blueprint bs-export-card pile-plan-export-card">
         <header className="bs-export-card-heading">

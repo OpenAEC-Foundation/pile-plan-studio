@@ -28,10 +28,11 @@
     "fileAssociations": [
       {
         "ext": [
+          "ifcx",
           "ifcpp"
         ],
-        "name": "IFCPP project",
-        "description": "Open Pile Plan Studio IFCPP project",
+        "name": "IFCX project",
+        "description": "Open Pile Plan Studio IFCX project",
         "role": "Editor"
       }
     ],

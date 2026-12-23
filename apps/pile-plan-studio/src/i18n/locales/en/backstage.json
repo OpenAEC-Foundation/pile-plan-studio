@@ -7,7 +7,7 @@
   "print": "Print",
   "import": "Refresh sources",
   "importPilePlan": "Import pile plan",
-  "export": "Download IFCPP",
+  "export": "Download IFCX",
   "exportMenu": "Export",
   "preferences": "Preferences",
   "about": "About",
@@ -85,7 +85,7 @@
   "openPanel": {
     "schemaVersion": "IFCX schema {{version}}",
     "localCopy": "Local copy",
-    "localCopiesHelp": "Local copies contain the last opened, saved or downloaded IFCPP version on this device.",
+    "localCopiesHelp": "Local copies contain the last opened, saved or downloaded IFCX version on this device.",
     "openRecent": "Open {{name}}",
     "removeFile": "Remove {{name}} from recent projects",
     "noRecent": "No recent projects"
@@ -148,8 +148,8 @@
     "title": "Export project data",
     "intro": "Download the complete project or export a chosen pile plan.",
     "activePilePlan": "Active pile plan for Excel/CSV: {{pilePlanName}}",
-    "ifcpp": "Download IFCPP",
-    "ifcppDesc": "Save the complete project, settings, source data, and current choices.",
+    "ifcx": "Download IFCX",
+    "ifcxDesc": "Save the complete project, settings, source data, and current choices.",
     "excel": "Pile plan - Excel",
     "pilePlan": "Pile plan",
     "exportExcel": "Export Excel",

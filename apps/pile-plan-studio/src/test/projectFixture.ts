@@ -1,4 +1,4 @@
-import sample from "../../../../sample_project/sample_project.ifcpp?raw";
+import sample from "../../../../sample_project/sample_project.ifcx?raw";
 import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../core/projectTestSupport.ts";
 import { createInitialProjectState } from "../domain/project/projectState.ts";
 

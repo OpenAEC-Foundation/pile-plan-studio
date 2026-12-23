@@ -1,0 +1,25 @@
+name: Check IFCX project destinations
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  project-format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tools/check-ifcx-destinations.mjs
+      - working-directory: apps/pile-plan-studio
+        run: npm ci --ignore-scripts
+      - working-directory: apps/pile-plan-studio
+        run: >-
+          node --test
+          src/domain/project/projectDestination.test.ts
+          src/domain/project/projectPersistence.test.ts
+          src/app/mcp/projectFileOperations.test.ts
+          src/app/supercloud/docsSession.test.ts
+          src/core/projectIfcxWasm.test.ts
+          src/test/bundledSample.test.ts
+          ../../schemas/ifcpp/profile.test.mjs

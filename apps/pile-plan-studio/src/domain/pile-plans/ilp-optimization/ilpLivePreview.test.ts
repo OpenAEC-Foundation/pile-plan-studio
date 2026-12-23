@@ -10,7 +10,7 @@ import { createIlpPlanRun, displayIlpPlanRun, completeIlpPlanRun } from "./ilpPl
 import { applyIlpPreviewInteraction } from "./ilpLivePreview.ts";
 
 function fixture(newPlan:boolean) {
-  const project=canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp","utf8"));
+  const project=canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx","utf8"));
   const state=createInitialProjectState(project,{initializeDefaultPiles:false},projectTipLevelKeysForTest(project));
   state.ilpOptimizationCreatesPilePlan=newPlan;
   state.selectedLoadPointIds=state.loadPoints.slice(0,2).map(p=>p.id);

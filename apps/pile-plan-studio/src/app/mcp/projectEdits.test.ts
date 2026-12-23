@@ -5,12 +5,12 @@ import { initSync } from "../../core/wasm/pile-plan-wasm/pile_plan_wasm.js";
 import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../../core/projectTestSupport.ts";
 import { createInitialProjectState } from "../../domain/project/projectState.ts";
 import { createManagedProjectState, projectHistoryReducer } from "../../domain/project/history/projectHistoryReducer.ts";
-import { projectDraftFromState } from "../project/projectLifecycleController.ts";
+import { projectLegendToDocument } from "../../domain/project/projectContent.ts";
 import { McpReadError } from "./readModel.ts";
 import { prepareMcpWrite } from "./writeModel.ts";
 
 initSync({ module: readFileSync(new URL("../../core/wasm/pile-plan-wasm/pile_plan_wasm_bg.wasm", import.meta.url)) });
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
 const state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
 const snapshot = { state, marker: { project_instance_id: "test", project_revision: 1 },
   groups: { groups: [], topology: { load_point_ids: [], edges: [], faces: [] }, pending: false, error: null } };
@@ -43,7 +43,7 @@ describe("MCP complete project editing", () => {
   });
 
   it("changes full visual legend and project properties", async () => {
-    const legend = projectDraftFromState(state).settings.pile_legend!;
+    const legend = projectLegendToDocument(state.pileLegend);
     const changedLegend = structuredClone(legend);
     changedLegend.pile_sizes[0].color = "#123456";
     changedLegend.pile_sizes[0].color_automatic = false;

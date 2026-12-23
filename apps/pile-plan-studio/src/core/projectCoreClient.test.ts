@@ -27,7 +27,7 @@ describe("project core client", () => {
 
   it("shares background serialization of a browser project snapshot and retries after a worker failure", async () => {
     const project = canonicalProjectForTest(readFileSync(new URL(
-      "../../../../sample_project/sample_project.ifcpp", import.meta.url,
+      "../../../../sample_project/sample_project.ifcx", import.meta.url,
     ), "utf8"));
     const state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
     const draft = projectDraftFromState(state);
@@ -69,7 +69,7 @@ describe("project core client", () => {
 
   it("passes pile numbers with numeric location keys to the source refresh core", () => {
     const project = canonicalProjectForTest(readFileSync(new URL(
-      "../../../../sample_project/sample_project.ifcpp", import.meta.url,
+      "../../../../sample_project/sample_project.ifcx", import.meta.url,
     ), "utf8"));
     const plan = project.user_state.pile_plans![0];
     const id = project.inputs.load_points[0].id;

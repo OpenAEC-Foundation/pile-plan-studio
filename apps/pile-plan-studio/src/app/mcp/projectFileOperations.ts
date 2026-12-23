@@ -1,4 +1,5 @@
 import { exportPilePlanCsvCore, exportPilePlanXlsxCore, readProjectDocumentCore, writeProjectDocumentCore } from "../../core/coreClient.ts";
+import { isProjectDestination, projectOpenFilter, projectSaveFilter } from "../../domain/project/projectDestination.ts";
 import { invokeDesktop } from "../../core/coreTransport.ts";
 import { prepareOpenedProject } from "../../domain/project/openedProject.ts";
 import type { ProjectState } from "../../domain/project/projectState.ts";
@@ -16,18 +17,19 @@ type Dependencies = {
   currentPath: () => string | null;
   canEdit: () => boolean;
   confirmReplacement: () => Promise<boolean>;
-  installOpened: (state: ProjectState, path: string) => void;
+  installOpened: (state: ProjectState, path: string, contents: string) => void;
+  writeDesktop?: (path: string, contents: string) => Promise<void>;
   didSave: (path: string) => void;
 };
 const clients = {
   async chooseOpen(): Promise<string | null> {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const path = await open({ multiple: false, filters: [{ name: "IFCPP project", extensions: ["ifcpp"] }] });
+    const path = await open({ multiple: false, filters: [projectOpenFilter] });
     return typeof path === "string" ? path : null;
   },
   async chooseSave(suggestedPath: string): Promise<string | null> {
     const { save } = await import("@tauri-apps/plugin-dialog");
-    return save({ defaultPath: suggestedPath, filters: [{ name: "IFCPP project", extensions: ["ifcpp"] }] });
+    return save({ defaultPath: suggestedPath, filters: [projectSaveFilter] });
   },
   async chooseExport(suggestedName: string, format: "csv" | "xlsx"): Promise<string | null> {
     const { save } = await import("@tauri-apps/plugin-dialog");
@@ -62,11 +64,14 @@ export function createMcpProjectFileOperations(
           const state = await prepareOpenedProject(contents, { initializeDefaultPiles: false },
             { readProjectDocument: io.readDocument });
           if (!isCurrent()) throw new McpReadError("project_changed");
-          dependencies.installOpened(state, path);
+          dependencies.installOpened(state, path, contents);
           return true;
         },
         serialize: () => io.serialize(projectDraftFromState(dependencies.currentState())),
-        writeProject: io.writeFile,
+        writeProject: (path, contents) => {
+          if (!isProjectDestination(path)) throw new Error("Expected an .ifcx destination");
+          return (dependencies.writeDesktop ?? io.writeFile)(path, contents);
+        },
         didSave: dependencies.didSave,
         exportPlan: async (planId, format) => {
           const state = dependencies.currentState();

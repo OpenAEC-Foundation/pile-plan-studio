@@ -1,4 +1,7 @@
 {
+  "ifcxSharedWithoutPlan": "Dit gedeelde IFCX-bestand bevat nog geen palenplan. Bij de eerste wijziging wordt er een toegevoegd. Andere gegevens blijven behouden.",
+  "projectSaveBlocked": "Project niet opgeslagen. {{message}}",
+  "projectDestinationError": "Kies een nieuwe bestandsnaam met één .ifcx-extensie.",
   "cptSourceId": "Bron-ID",
   "startScreen.title": "Startscherm",
   "startScreen.actions": "Projectacties",
@@ -7,7 +10,7 @@
   "startScreen.newProject": "Nieuw project",
   "startScreen.newDescription": "Maak een palenplan met je eigen bronbestanden.",
   "startScreen.openProject": "Project openen",
-  "startScreen.openDescription": "Kies een IFCPP-bestand op dit apparaat.",
+  "startScreen.openDescription": "Open een IFCX-project of importeer een ouder IFCPP-bestand.",
   "startScreen.sample": "Voorbeeldproject openen",
   "startScreen.sampleDescription": "Verken een palenplan met voorbeeldgegevens.",
   "startScreen.tour": "Rondleiding volgen",
@@ -83,7 +86,7 @@
   },
   "ifcxSchemaConflict": "De schemaversie in de header ({{header}}) wijkt af van die in imports ({{imported}}). De versie in imports geldt.",
   "recentProjects.storageFailed": "Recente projecten konden niet worden bijgewerkt. Het project zelf blijft beschikbaar.",
-  "recentProjects.copyMissing": "De lokale projectkopie is niet meer beschikbaar. Kies het IFCPP-bestand opnieuw.",
+  "recentProjects.copyMissing": "De lokale projectkopie is niet meer beschikbaar. Kies het IFCX-bestand opnieuw.",
   "numberInput": {
     "increment": "Waarde verhogen",
     "decrement": "Waarde verlagen"
@@ -99,8 +102,8 @@
   "yes": "Ja",
   "no": "Nee",
   "export": "Exporteren",
-  "downloadIfcpp": "IFCPP downloaden",
-  "saveProjectDownload": "Project opslaan (IFCPP downloaden)",
+  "downloadIfcpp": "IFCX downloaden",
+  "saveProjectDownload": "Project opslaan (IFCX downloaden)",
   "import": "Importeren",
   "print": "Afdrukken",
   "copy": "Kopiëren",
@@ -589,8 +592,8 @@
   "projectDocument": {
     "errors": {
       "invalid-json": "Het project is niet geopend omdat het bestand geen geldige JSON bevat.",
-      "invalid-schema": "Het project is niet geopend omdat de inhoud niet overeenkomt met een geldig IFCPP-project.",
-      "unsupported-schema-version": "Het project is niet geopend omdat de IFCPP-schemaversie niet wordt ondersteund.",
+      "invalid-schema": "Het project is niet geopend omdat de inhoud niet overeenkomt met een geldig IFCX-project.",
+      "unsupported-schema-version": "Het project is niet geopend omdat de IFCX-schemaversie niet wordt ondersteund.",
       "duplicate-pile-plan-id": "Het project is niet geopend omdat het dubbele palenplan-ID's bevat.",
       "invalid-pile-costs": "Het project is niet geopend omdat de paalkostentabel ongeldige regels bevat.",
       "invalid-load-point-group-overrides": "Het project is niet geopend omdat de handmatige groepen van belastinglocaties ongeldig zijn.",

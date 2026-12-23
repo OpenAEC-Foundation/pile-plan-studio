@@ -9,6 +9,7 @@ export type ProjectFileSchema = {
   version: string | null;
   /** The version in the header, when it contradicts the import that takes precedence. */
   conflictingVersion: string | null;
+  sharedWithoutPlan?: boolean;
 };
 
 export type OpenedProjectValidators = {
@@ -28,15 +29,18 @@ export async function prepareOpenedProject(
 }
 
 export function projectFileSchema(text: string): ProjectFileSchema {
-  const { header, imports = [] } = JSON.parse(text) as {
+  const { header, imports = [], data } = JSON.parse(text.replace(/^\uFEFF/, "")) as {
     header?: { openaecSchema?: unknown };
     imports?: { uri: string }[];
+    data?: { attributes?: Record<string, unknown> }[];
   };
   const declared = typeof header?.openaecSchema === "string" ? header.openaecSchema : null;
   const imported = imports
     .map(({ uri }) => /\/ifcx-schema\/releases\/download\/v([\d.]+)\/openaec\.ifcx$/.exec(uri)?.[1])
     .find(version => version !== undefined) ?? null;
   return {
+    ...(header && Array.isArray(data) && !data.some(node => node.attributes?.["openaec::opps::document"])
+      ? { sharedWithoutPlan: true } : {}),
     version: imported ?? declared,
     conflictingVersion: imported !== null && declared !== imported ? declared : null,
   };

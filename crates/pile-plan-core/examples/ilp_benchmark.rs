@@ -18,7 +18,7 @@ fn main() {
             .unwrap_or(default)
     };
     let p =
-        read_ifcpp_str(&std::fs::read_to_string("sample_project/sample_project.ifcpp").unwrap())
+        read_ifcpp_str(&std::fs::read_to_string("sample_project/sample_project.ifcx").unwrap())
             .unwrap();
     let started = Instant::now();
     let analysis = build_pile_option_analysis(

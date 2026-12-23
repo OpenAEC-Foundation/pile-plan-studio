@@ -2011,6 +2011,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ifcx-save"
+version = "0.1.0"
+source = "git+https://github.com/OpenAEC-Foundation/ifcx.git?rev=0f113ee5a86c75582ac8c494d52c8eb53708fe68#0f113ee5a86c75582ac8c494d52c8eb53708fe68"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.20",
+]
+
+[[package]]
 name = "indexmap"
 version = "1.9.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3060,6 +3070,7 @@ dependencies = [
  "flate2",
  "highs",
  "highs-sys",
+ "ifcx-save",
  "opencaddocument",
  "pdf-writer",
  "robust",
@@ -3087,6 +3098,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
  "tauri-plugin-store",
+ "tempfile",
 ]
 
 [[package]]

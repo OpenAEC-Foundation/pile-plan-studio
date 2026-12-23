@@ -10,7 +10,7 @@ export interface RecentFile {
 export const MAX_RECENT_PROJECTS = 10;
 export function recentFileType(path:string):RecentFile["type"] {
   const ext=path.split(".").pop()?.toLowerCase();
-  return ext==="ifcpp"||ext==="oaecproj"?"project":ext==="ifc"||ext==="ifcx"?"ifc":ext==="oaec"||ext==="json"?"report":"unknown";
+  return ext==="ifcx"||ext==="ifcpp"||ext==="oaecproj"?"project":ext==="ifc"?"ifc":ext==="oaec"||ext==="json"?"report":"unknown";
 }
 export function recentFileIdentity(file:Pick<RecentFile,"path"|"storage">):string {
   if(file.storage==="browser")return file.path;

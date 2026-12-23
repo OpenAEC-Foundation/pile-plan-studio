@@ -15,7 +15,7 @@ import type { PileCapProposalResult } from "../../core/pileCapProposalTypes.ts";
 
 function fixture() {
   const p = canonicalProjectForTest(
-    readFileSync("../../sample_project/sample_project.ifcpp", "utf8"),
+    readFileSync("../../sample_project/sample_project.ifcx", "utf8"),
   );
   return createInitialProjectState(
     p,

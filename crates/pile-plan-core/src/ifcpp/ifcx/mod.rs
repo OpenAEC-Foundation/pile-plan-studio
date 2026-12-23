@@ -1,5 +1,7 @@
 mod decimal;
 mod graph;
+mod storage;
+pub use storage::merge_project_document;
 mod plans;
 mod sources;
 
@@ -24,6 +26,10 @@ fn invalid(message: impl std::fmt::Display) -> IfcppError {
 #[derive(Default, Deserialize, Serialize)]
 pub(crate) struct State {
     pub root: Uuid,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    opened: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shared_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     author: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -407,6 +413,14 @@ fn read_references(graph: &Graph, refs: &Value, legacy: &Value, role: &str) -> R
 
 pub(super) fn write(project: &PilePlanProject, keys: &ProjectTipLevelKeys) -> Result<String> {
     let state = State::for_project(project)?;
+    let ours = render(project, keys, &state)?;
+    match state.opened.as_deref() {
+        Some(opened) => storage::save(opened, &ours),
+        None => Ok(ours),
+    }
+}
+
+fn render(project: &PilePlanProject, keys: &ProjectTipLevelKeys, state: &State) -> Result<String> {
     let value = serde_json::to_value(project)?;
     let metadata = &value["metadata"];
     let units = &value["units"];
@@ -578,8 +592,8 @@ pub(super) fn write(project: &PilePlanProject, keys: &ProjectTipLevelKeys) -> Re
         }),
     );
 
-    sources::write(&state, &value, keys, &cpts, &mut foundation, &mut nodes)?;
-    let active = plans::write(&state, user, keys, &points, &mut foundation, &mut nodes)?;
+    sources::write(state, &value, keys, &cpts, &mut foundation, &mut nodes)?;
+    let active = plans::write(state, user, keys, &points, &mut foundation, &mut nodes)?;
     let mut view = write_shape(settings["viewer"].clone())?;
     view["plan"] = json!(active);
     foundation.set_opps("planView", view);
@@ -587,19 +601,22 @@ pub(super) fn write(project: &PilePlanProject, keys: &ProjectTipLevelKeys) -> Re
     let mut data = vec![root, foundation];
     data.extend(nodes);
     let envelope = Envelope::new(
-        state.root.to_string(),
+        state
+            .shared_id
+            .clone()
+            .unwrap_or_else(|| state.root.to_string()),
         project
             .metadata
             .author
             .clone()
-            .or(state.author)
+            .or_else(|| state.author.clone())
             .unwrap_or_else(|| project.application.name.clone()),
         project
             .metadata
             .modified_at
             .clone()
             .or_else(|| project.metadata.created_at.clone())
-            .or(state.timestamp)
+            .or_else(|| state.timestamp.clone())
             .unwrap_or_else(serialization_timestamp),
         state.declares_schema,
         data,
@@ -612,13 +629,42 @@ fn class(code: &str) -> Value {
     json!({"code":code,"uri":format!("https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/{code}")})
 }
 
-pub(super) fn read(input: &str) -> Result<PilePlanProject> {
-    let envelope: Envelope = serde_json::from_str(input)?;
+pub(super) fn read(input: &str, retain_source: bool) -> Result<PilePlanProject> {
+    let mut envelope: Envelope = serde_json::from_str(input.trim_start_matches('\u{feff}'))?;
+    if envelope.foreign_only() {
+        let header = envelope.header;
+        let mut project = crate::import::build_imported_project(
+            header.id.clone(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+            None,
+            "EUR",
+        )
+        .map_err(invalid)?;
+        project.metadata.description = None;
+        project.schema_version = CURRENT_SCHEMA_VERSION;
+        project.application.version = env!("CARGO_PKG_VERSION").into();
+        project.ifcx_state = Some(serde_json::to_string(&State {
+            root: shared_root(&header.id),
+            shared_id: Some(header.id),
+            opened: retain_source.then(|| input.to_owned()),
+            author: Some(header.author),
+            timestamp: Some(header.timestamp),
+            declares_schema: header.openaec_schema.is_some(),
+            ..State::default()
+        })?);
+        return Ok(project);
+    }
+    envelope.project()?;
     let graph = Graph::new(&envelope)?;
     let root = graph.root;
     let foundation = graph.foundation;
     let mut state = State {
+        opened: retain_source.then(|| input.to_owned()),
         root: Uuid::parse_str(&root.path).unwrap(),
+        shared_id: (root.path != envelope.header.id).then(|| envelope.header.id.clone()),
         declares_schema: envelope.header.openaec_schema.is_some(),
         ..State::default()
     };

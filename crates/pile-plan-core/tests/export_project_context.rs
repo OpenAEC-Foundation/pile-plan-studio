@@ -2,7 +2,7 @@ use pile_plan_core::*;
 use serde_json::{json, Value};
 fn request() -> PileCapProposalRequest {
     let project =
-        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
     let mut draft = ProjectDocumentDraft::from_project(&project);
     draft.inputs.load_points = serde_json::from_value(json!([
         {"id":1,"name":"a","x_mm":0.0,"y_mm":0.0,"design_load_kn":700.0},

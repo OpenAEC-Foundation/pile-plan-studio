@@ -1209,7 +1209,7 @@ mod tests {
     #[test]
     fn sample_load_only_refresh_preview_does_not_reimport_unchanged_legacy_advice() {
         let current = crate::read_ifcpp_str(include_str!(
-            "../../../../sample_project/sample_project.ifcpp"
+            "../../../../sample_project/sample_project.ifcx"
         ))
         .unwrap();
         let source = ImportSource {

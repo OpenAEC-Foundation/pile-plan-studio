@@ -10,6 +10,7 @@ import type { ProjectState } from "./projectState.ts";
 
 export type ProjectContent = Pick<ProjectState,
   | "ifcxState"
+  | "openedLegend"
   | "metadata"
   | "units"
   | "name"
@@ -48,6 +49,7 @@ export type RestoredProjectContent = {
 
 const PROJECT_CONTENT_KEYS = [
   "ifcxState",
+  "openedLegend",
   "metadata",
   "units",
   "name",
@@ -193,7 +195,9 @@ export function projectDocumentDraftFromContent(
       pile_head_level_m: content.pileHeadLevelM,
       ilp_optimization: structuredClone(content.ilpOptimizationSettings),
       viewer_utilization: { ...content.viewerUtilizationSettings },
-      pile_legend: projectLegendToDocument(content.pileLegend),
+      pile_legend: content.openedLegend?.displayed === content.pileLegend
+        ? structuredClone(content.openedLegend.stored)
+        : projectLegendToDocument(content.pileLegend),
       viewer: {
         symbol_scale_percent: content.symbolScalePercent,
         foreground_layer: content.foregroundLayer,
@@ -266,7 +270,7 @@ function pilePlanToDocument(plan: ProjectContent["pilePlans"][number]): IfcppPil
   };
 }
 
-function projectLegendToDocument(legend: LegendItems): IfcppProjectLegend {
+export function projectLegendToDocument(legend: LegendItems): IfcppProjectLegend {
   const colorScheme = legend.encodingMode === "size-symbol"
     ? legend.pileTipLevelColorScheme
     : legend.pileSizeColorScheme;

@@ -10,7 +10,7 @@ import type { PileCapPreview } from "../../../core/pileCapProposalTypes.ts";
 import type { ProjectedPileCap } from "../../../viewer/pileCapProposalGeometry.ts";
 import { buildPileCapMarkerGraphics } from "./pileCapMarkerPresentation.ts";
 const project = canonicalProjectForTest(
-  readFileSync("../../sample_project/sample_project.ifcpp", "utf8"),
+  readFileSync("../../sample_project/sample_project.ifcx", "utf8"),
 );
 const state = createInitialProjectState(
   project,

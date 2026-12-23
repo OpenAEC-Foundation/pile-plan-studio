@@ -1,10 +1,10 @@
-# IFCPP IFCX profile 1.0.0
+# Pile Plan Studio IFCX profile 1.0.0
 
 This profile specifies the IFCX storage mapping for the project data in legacy IFCPP schema 9. The reference is Pile Plan Studio revision `21251fa`. The fixtures are synthetic. They exercise the file contract independently and through the Rust project reader and writer.
 
-The project keeps its `.ifcpp` extension. It contains `header`, `imports`, `schemas` and `data`. A saved project imports one release of the [shared OpenAEC schema](https://github.com/OpenAEC-Foundation/ifcx-schema) and has an empty `schemas` object. The release number is in [openaec-schema-version.txt](openaec-schema-version.txt). The app validates with [the bundled profile](ifcpp-profile-1.0.0.ifcx), which repeats the definitions it uses from the shared schema. A saved project therefore opens offline.
+New projects use `.ifcx`. The two legacy fixtures with the .ifcpp extension exercise import compatibility. The [shared fixture](fixtures/shared.ifcx) comes from the [IFCX conformance set](https://github.com/OpenAEC-Foundation/ifcx/blob/0f113ee5a86c75582ac8c494d52c8eb53708fe68/conformance/unknown-data.ifcx). The internal `IFCPP` profile identifier remains stable. Each file contains `header`, `imports`, `schemas` and `data`. A new project imports one release of the [shared OpenAEC schema](https://github.com/OpenAEC-Foundation/ifcx-schema) and has an empty `schemas` object. The release number is in [openaec-schema-version.txt](openaec-schema-version.txt). The app validates with [the bundled profile](ifcpp-profile-1.0.0.ifcx), which repeats the definitions it uses from the shared schema. A saved project therefore opens offline.
 
-Earlier IFCX projects import `urn:example:ifcpp:1.0.0`. They still open and receive the new import on the next save. Both fixtures and the bundled sample import the pinned release. Older readers that only accept the URN cannot open these files. The reader accepts every release of the shared schema. A file with `header.openaecSchema` keeps that field, set to the version of the import. If the two differ on opening, the app warns and the import applies.
+Earlier IFCX projects import `urn:example:ifcpp:1.0.0`. They still open. Saving preserves existing imports, header fields, additional schemas and foreign nodes. Both fixtures and the bundled sample import the pinned release. Older readers that only accept the URN cannot open these files. The reader accepts every release of the shared schema. A file with `header.openaecSchema` keeps that field unchanged. If the two differ on opening, the app warns and the import applies.
 
 The IFCX reference revision is [buildingSMART IFC5-development 1a63082](https://github.com/buildingSMART/IFC5-development/commit/1a63082ada967c683cfacee2005f8f749c8e1b79). The combined profile declares the used buildingSMART class and name attributes, the OpenAEC foundation and source attributes, and the OPPS-specific attributes. The IFC class attribute has the shape from buildingSMART IFC Core v5a. The name attribute is a string. The Rust core remains responsible for project validation and engineering decisions.
 
@@ -12,14 +12,14 @@ The IFCX reference revision is [buildingSMART IFC5-development 1a63082](https://
 
 | Node | Structural children and identity |
 | --- | --- |
-| Project | A project UUID is both `header.id` and the root node path. The root owns one foundation node. |
+| Project | For a new file, a project UUID is both `header.id` and the root node path. A shared file keeps its own ID and uses a separate deterministic UUID for the new project node. The root owns one foundation node. |
 | Foundation | Owns the plans, load points, CPTs, advice nodes and source documents. |
 | Pile plan | Owns the piles designed in this variant. The plan also keeps its original string variant ID. |
 | Pile | References the shared load point. At most one pile per load point per plan. |
 | Load point and CPT | Independent UUIDs. The original numeric ID is retained in `number`. |
 | Advice and source documents | Independent UUIDs. Advice rows stay on the advice node. A source document can be referenced by several rows and import-log records. |
 
-Every node has a UUID in `path`. Store the UUID when the node is first created or converted, and reuse it across saves. Keep it on a confirmed source refresh. A duplicated plan and its piles get new UUIDs and continue to refer to the shared load points. The keys in `children` are readable, unique within the parent, and separate from the node UUID. Attributable local relationships use the IFCX `Reference` type. Check the target node's role as well as its existence.
+Every pile-plan node has a UUID in `path`. Store the UUID when the node is first created or converted, and reuse it across saves. Keep it on a confirmed source refresh. A duplicated plan and its piles get new UUIDs and continue to refer to the shared load points. The keys in `children` are readable, unique within the parent, and separate from the node UUID. Attributable local relationships use the IFCX `Reference` type. Check the target node's role as well as its existence.
 
 `openaec::opps::inputOrder` retains load point and CPT vector order. `planSettings.order` retains variant order. `bearingAdvice.entries[].order` retains advice-row order across source nodes. Source-file and import-log order comes from their arrays.
 

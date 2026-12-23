@@ -321,6 +321,10 @@ pub fn read_ifcpp_str(input: &str) -> Result<PilePlanProject, IfcppError> {
 }
 
 pub fn read_validated_ifcpp_str(input: &str) -> Result<ValidatedPilePlanProject, IfcppError> {
+    read_validated(input, true)
+}
+
+fn read_validated(input: &str, retain_source: bool) -> Result<ValidatedPilePlanProject, IfcppError> {
     #[derive(Default, Deserialize)]
     #[serde(default)]
     struct DocumentKind {
@@ -329,12 +333,13 @@ pub fn read_validated_ifcpp_str(input: &str) -> Result<ValidatedPilePlanProject,
         data: Option<serde::de::IgnoredAny>,
     }
 
-    let kind: DocumentKind = serde_json::from_str(input)?;
+    let body = input.trim_start_matches('\u{feff}');
+    let kind: DocumentKind = serde_json::from_str(body)?;
     let is_ifcx = kind.schema.is_none() && (kind.header.is_some() || kind.data.is_some());
     let mut project: PilePlanProject = if is_ifcx {
-        ifcx::read(input)?
+        ifcx::read(input, retain_source)?
     } else {
-        let mut value: Value = serde_json::from_str(input)?;
+        let mut value: Value = serde_json::from_str(body)?;
         migrate_legacy_project_value(&mut value);
         validate_project_value_pile_plan_ids(&value)?;
         if let Some(object) = value.as_object_mut() {
@@ -1637,7 +1642,7 @@ mod tests {
 
     #[test]
     fn reads_sample_project_ifcpp_fixture() {
-        let contents = include_str!("../../../sample_project/sample_project.ifcpp");
+        let contents = include_str!("../../../sample_project/sample_project.ifcx");
         let envelope: Value = serde_json::from_str(contents).unwrap();
         assert_eq!(envelope["header"]["ifcxVersion"], "ifcx_alpha");
         assert_eq!(envelope["header"]["dataVersion"], "1.0.0");
@@ -1953,7 +1958,7 @@ mod ifcx_contract_tests {
 
     #[test]
     fn migrates_legacy_content_with_exact_levels_and_stable_paths() {
-        let source = include_str!("../../../sample_project/sample_project.ifcpp");
+        let source = include_str!("../../../sample_project/sample_project.ifcx");
         let mut project = read_ifcpp_str(source).unwrap();
         project.ifcx_state = None;
         project.schema_version = 7;
@@ -2104,12 +2109,14 @@ mod ifcx_contract_tests {
         "https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v2026.52.1/openaec.ifcx";
 
     #[test]
-    fn saves_the_schema_release_only_as_an_import() {
+    fn preserves_the_opened_import_until_an_explicit_migration() {
         let released = include_str!("../../../schemas/ifcpp/fixtures/schema-9-complete.ifcpp");
         assert!(released.contains(SCHEMA_URI));
         let legacy = released.replace(SCHEMA_URI, "urn:example:ifcpp:1.0.0");
         let saved = write_ifcpp_string(&read_ifcpp_str(&legacy).unwrap()).unwrap();
-        assert_eq!(saved, write_ifcpp_string(&read_ifcpp_str(released).unwrap()).unwrap());
+        assert_eq!(saved, legacy);
+        let saved = write_ifcpp_string(&read_ifcpp_str(released).unwrap()).unwrap();
+        assert_eq!(saved, released);
         let envelope: Value = serde_json::from_str(&saved).unwrap();
         assert_eq!(envelope["imports"], json!([{ "uri": SCHEMA_URI }]));
         assert!(envelope["header"].get("openaecSchema").is_none());
@@ -2121,13 +2128,14 @@ mod ifcx_contract_tests {
     }
 
     #[test]
-    fn keeps_a_schema_version_in_the_header_equal_to_the_import() {
+    fn opening_does_not_rewrite_a_disagreeing_header() {
         let fixture = include_str!("../../../schemas/ifcpp/fixtures/minimal.ifcpp");
         let mut value: Value = serde_json::from_str(fixture).unwrap();
         value["header"]["openaecSchema"] = json!("2026.52.0");
         let saved = write_ifcpp_string(&read_ifcpp_str(&value.to_string()).unwrap()).unwrap();
         let envelope: Value = serde_json::from_str(&saved).unwrap();
-        assert_eq!(envelope["header"]["openaecSchema"], "2026.52.1");
+        assert_eq!(saved, value.to_string());
+        assert_eq!(envelope["header"]["openaecSchema"], "2026.52.0");
         assert_eq!(envelope["imports"][0]["uri"], SCHEMA_URI);
     }
 }

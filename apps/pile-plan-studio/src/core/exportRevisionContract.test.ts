@@ -25,7 +25,7 @@ test("configured project context preserves numeric keys in browser and native tr
  const {canonicalProjectForTest,projectTipLevelKeysForTest}=await import("./projectTestSupport.ts");
  const {createInitialProjectState}=await import("../domain/project/projectState.ts");
  const {buildPilePlanExportInputForPlan}=await import("../domain/pile-plans/pilePlanExport.ts");
- const project=canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp","utf8"));
+ const project=canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx","utf8"));
  const state=createInitialProjectState(project,{initializeDefaultPiles:false},projectTipLevelKeysForTest(project));
  const plan=buildPilePlanExportInputForPlan(state,state.activePilePlanId,"numeric",true);
  const browser=toConfiguredExportRequest(plan,DEFAULT_EXPORT_OPTIONS,false).plan.project_context!;

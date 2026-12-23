@@ -24,7 +24,7 @@ columns are ignored.
 
 Load points must have unique X/Y coordinates. The preview lists conflicting
 locations and their shared coordinates. Resolve exact duplicates before import,
-source refresh, or IFCPP open. Nearby distinct coordinates are valid.
+source refresh, or IFCX open. Nearby distinct coordinates are valid.
 For optional tension loads, map a separate column in kN. An empty cell means
 missing input. Enter `0` for a known zero tension load.
 
@@ -32,8 +32,25 @@ The building reference level is required. It serves as the pile cut-off level
 for length and cost calculations. The project's currency starts from the
 application preference. Changing the currency code relabels the amounts without
 converting them. See [Pile cost defaults](pile-cost-defaults.md) for the cost
-assumptions. An `.ifcpp` file stores the data, source profiles, settings, pile
+assumptions. An `.ifcx` file stores the data, source profiles, settings, pile
 plans, and manual CPT choices.
+
+Open also accepts older `.ifcpp` files. The first save creates an `.ifcx`
+project and leaves the imported file intact. Choose a new name for Save As.
+Use a single `.ifcx` extension. Existing CSV, spreadsheet and CAD exports
+remain available. An IFCX drawing export ends in -CAD.ifcx. It contains
+the selected plan as a drawing. Use Save to keep the editable pile project.
+
+A shared IFCX file can contain other applications' data without a pile plan.
+The app shows a notice when opening this kind of file and adds the pile plan
+only after you edit it. Damaged or incomplete pile plans are rejected.
+
+Saving an unchanged IFCX project retains the original bytes. When editing,
+the app preserves other tools' data. Before updating a file it reads the
+latest version and combines independent edits. If two people changed the
+same field or attribute incompatibly, the message identifies the conflict.
+Save a separate copy of your work before reopening the shared file to review
+the other changes. A browser without a file picker can only download a copy.
 
 ### CPT coordinate systems
 

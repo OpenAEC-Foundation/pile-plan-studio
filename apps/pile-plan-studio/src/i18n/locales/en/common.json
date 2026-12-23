@@ -1,4 +1,7 @@
 {
+  "ifcxSharedWithoutPlan": "This shared IFCX file has no pile plan yet. Your first edit adds one. Other data will be preserved.",
+  "projectSaveBlocked": "Project not saved. {{message}}",
+  "projectDestinationError": "Choose a new file name with one .ifcx extension.",
   "cptSourceId": "Source ID",
   "startScreen.title": "Start screen",
   "startScreen.actions": "Project actions",
@@ -7,7 +10,7 @@
   "startScreen.newProject": "New project",
   "startScreen.newDescription": "Create a pile plan from your own source files.",
   "startScreen.openProject": "Open project",
-  "startScreen.openDescription": "Choose an IFCPP file on this device.",
+  "startScreen.openDescription": "Open an IFCX project or import an older IFCPP file.",
   "startScreen.sample": "Open sample project",
   "startScreen.sampleDescription": "Explore a pile plan with example data.",
   "startScreen.tour": "Take a tour",
@@ -83,7 +86,7 @@
   },
   "ifcxSchemaConflict": "The schema version in the header ({{header}}) differs from the one in imports ({{imported}}). The version in imports applies.",
   "recentProjects.storageFailed": "Recent projects could not be updated. The project itself remains available.",
-  "recentProjects.copyMissing": "The local project copy is no longer available. Choose the IFCPP file again.",
+  "recentProjects.copyMissing": "The local project copy is no longer available. Choose the IFCX file again.",
   "numberInput": {
     "increment": "Increase value",
     "decrement": "Decrease value"
@@ -99,8 +102,8 @@
   "yes": "Yes",
   "no": "No",
   "export": "Export",
-  "downloadIfcpp": "Download IFCPP",
-  "saveProjectDownload": "Save project (download IFCPP)",
+  "downloadIfcpp": "Download IFCX",
+  "saveProjectDownload": "Save project (download IFCX)",
   "import": "Import",
   "print": "Print",
   "copy": "Copy",
@@ -589,8 +592,8 @@
   "projectDocument": {
     "errors": {
       "invalid-json": "The project was not opened because the file does not contain valid JSON.",
-      "invalid-schema": "The project was not opened because its contents do not match a valid IFCPP project.",
-      "unsupported-schema-version": "The project was not opened because its IFCPP schema version is not supported.",
+      "invalid-schema": "The project was not opened because its contents do not match a valid IFCX project.",
+      "unsupported-schema-version": "The project was not opened because its IFCX schema version is not supported.",
       "duplicate-pile-plan-id": "The project was not opened because it contains duplicate pile-plan identifiers.",
       "invalid-pile-costs": "The project was not opened because its pile cost table contains invalid rows.",
       "invalid-load-point-group-overrides": "The project was not opened because its manual load-point groups are invalid.",

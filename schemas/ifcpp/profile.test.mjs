@@ -169,10 +169,24 @@ function checkProject(doc) {
 }
 
 test("the bundled sample conforms to the IFCX profile and keeps its base plan", () => {
-  const sample = read("../../sample_project/sample_project.ifcpp");
+  const sample = read("../../sample_project/sample_project.ifcx");
   checkProject(sample);
   assert.equal(withAttribute(sample, foundation + "pilePlan").length, 1);
   assert.equal(withAttribute(sample, foundation + "loadPoint").length, 328);
+  const [advice] = withAttribute(sample, foundation + "bearingAdvice");
+  const { entries } = attribute(advice, foundation + "bearingAdvice");
+  const key = row => [row.cpt, row.pileSize, row.tipLevel].join("/");
+  const compression = entries.filter(row => row.direction === "compression");
+  const tension = entries.filter(row => row.direction === "tension");
+  const effective = new Map(compression.map(row => [key(row), row.resistance]));
+  assert.equal(compression.length, 2340);
+  assert.equal(tension.length, 2208);
+  assert.deepEqual(new Set(tension.map(key)), new Set(effective.keys()));
+  for (const row of tension) {
+    assert.equal(row.resistance, Math.max(1, Math.round(0.10 * effective.get(key(row)))));
+  }
+  const sources = withAttribute(sample, source + "document");
+  assert.ok(sources.every(node => !/trekweerstand|ficti/i.test(attribute(node, source + "document").fileName)));
   const piles = withAttribute(sample, foundation + "pile");
   const numbers = piles.map(pile => {
     const number = attribute(pile, foundation + "pile").pileNumber;

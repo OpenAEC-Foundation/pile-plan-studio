@@ -7,7 +7,7 @@ import type { LoadPointGroupSnapshot } from "./loadPointGroupController.ts";
 import type { TechnicalAssignmentSnapshot } from "./technicalAssignmentController.ts";
 import { prepareProjectTechnicalInput, presentProjectTechnicalAssignment } from "./projectTechnicalAssignment.ts";
 
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
 const state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
 const groups: LoadPointGroupSnapshot = { groups: [{ load_point_ids: state.loadPoints.map(point => point.id) }],
   pending: false, error: null, topology: null };

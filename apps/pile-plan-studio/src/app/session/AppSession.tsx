@@ -20,6 +20,8 @@ import { useManualCptSelectionEdit } from "../project/useManualCptSelectionEdit.
 import { synchronizeManualCptSelection, toggleManualCpt } from "../../domain/cpt-selection/cptSettingsModel.ts";
 import type { McpSession } from "../mcp/connectionController.ts";
 import type { ProjectMcpSessionDependencies } from "../mcp/projectSession.ts";
+import { decodeProject, isProjectDestination, projectOpenFilter, projectSaveFilter } from "../../domain/project/projectDestination.ts";
+import { mergeProjectDocumentCore } from "../../core/projectCoreClient.ts";
 import { createDocsSession, type DocsFile, type SiteHost } from "../supercloud/docsSession.ts";
 import { createSiteSettingsStore, getSiteHost, installSiteMcp, PLATFORM_BUILD, sitePreferences } from "../supercloud/siteRuntime.ts";
 import DocsOpenPanel from "../supercloud/DocsOpenPanel.tsx";
@@ -93,7 +95,7 @@ import type { ProjectImportProperties } from "../../components/domain/imports/Pr
 import type { ImportFileRole } from "../../core/importFiles.ts";
 import { getImportSummary } from "../../core/projectFile";
 import { createInitialProjectState, type ProjectState } from "../../domain/project/projectState";
-import { prepareOpenedProject } from "../../domain/project/openedProject.ts";
+import { prepareOpenedProject, projectFileSchema } from "../../domain/project/openedProject.ts";
 import {
   ProjectDocumentReadError,
   type ProjectDocumentOutcome,
@@ -263,8 +265,8 @@ export default function AppSession({
   const initialDocsOpen = useRef<{ host: SiteHost; id: string } | null>(null);
   const openDocsRef = useRef<((id: string) => Promise<boolean>) | null>(null);
   const readOnly = docsFile?.readOnly ?? false;
-  const bindDocsFile = useCallback((file: DocsFile | null) => {
-    docsSession.install(file);
+  const bindDocsFile = useCallback((file: DocsFile | null, text?: string) => {
+    docsSession.install(file, text);
     setDocsFile(file);
   }, [docsSession]);
 
@@ -697,16 +699,50 @@ export default function AppSession({
   }, [matchingSurface.active, startPage]);
 
 
+  // Destination history belongs to this open session, never to undo or recovery.
+  const source = useRef<{ path: string | null; contents: string } | null>(null);
+  const writing = useRef(false);
+  const saveError = (reason: unknown) => {
+    const message = reason instanceof Error ? reason.message :
+      typeof reason === "object" && reason && "message" in reason ? String(reason.message) : String(reason);
+    showActionNotice(t("projectSaveBlocked", { message }), "error");
+  };
+  const writeDesktop = async (path: string, contents: string) => {
+    if (writing.current || !isProjectDestination(path)) throw new Error(t("projectDestinationError"));
+    const opened = source.current?.path === path ? source.current.contents : null;
+    const instance = mcpProjectMarkerRef.current!.observe(projectStateRef.current).project_instance_id;
+    writing.current = true;
+    try {
+      await invokeDesktop("write_project_file", { path, contents, opened });
+      if (instance !== mcpProjectMarkerRef.current!.observe(projectStateRef.current).project_instance_id) {
+        throw new Error(t("projectEdit.projectChanged"));
+      }
+      source.current = { path, contents };
+    } finally { writing.current = false; }
+  };
   const serializeProject = () => writeProjectDocumentCore(persistedProjectDraft);
+
+  const rememberBrowserSave = (key: string | null, name: string, contents: string, opened?: string) =>
+    recentProjects.rememberBrowser(opened ? key : null, name, contents, projectFileSchema(contents).version ?? undefined,
+      key && opened ? { opened, merge: mergeProjectDocumentCore } : undefined);
 
   const downloadProject = async (): Promise<boolean> => {
     const recentKeyAtStart = browserRecentPathRef.current;
+    const opened = source.current?.contents;
     const savedInstance = mcpProjectMarkerRef.current!.observe(projectState).project_instance_id;
     const sameInstance = () => mcpProjectMarkerRef.current!.observe(projectStateRef.current).project_instance_id === savedInstance;
     const options = {
       fileName: projectFileName(projectState.name),
       mimeType: "application/json",
-      extensions: [".ifcpp"],
+      extensions: [".ifcx"],
+      reconcile: async (target: File, generated: Blob) => {
+        if (!sameInstance()) throw new Error(t("projectEdit.projectChanged"));
+        if (!target.size) return generated;
+        if (!opened) throw new Error(t("projectDestinationError"));
+        const current = decodeProject(await target.arrayBuffer());
+        const merged = await mergeProjectDocumentCore(opened, current, contents);
+        return new Blob([merged], { type: generated.type });
+      },
     };
     let contents = "";
     const saved = await saveGeneratedFile(options, async () => {
@@ -715,12 +751,13 @@ export default function AppSession({
     });
     if (!saved) return false;
     if (sameInstance()) {
+      source.current = { path: null, contents };
       updateSavedProjectSignature(persistedProjectSignature);
       setIsDirty(selectPersistence(projectStateRef.current).signature !== persistedProjectSignature);
     }
     if (!isDesktop) {
       try {
-        const key = await recentProjects.rememberBrowser(recentKeyAtStart, options.fileName, contents, PRODUCT_INFO.ifcxSchema);
+        const key = await rememberBrowserSave(recentKeyAtStart, options.fileName, contents, opened);
         if (sameInstance()) setBrowserRecentPath(key);
       } catch { recentStorageError(); }
     }
@@ -743,7 +780,7 @@ export default function AppSession({
     try {
       const contents = await writeProjectDocumentCore(draft);
       if (!sameProject() || host !== getSiteHost()) return false;
-      const saved = await docsSession.save(host, contents, newName ?? projectFileName(captured.name), !!newName);
+      const saved = await docsSession.save(host, contents, newName ?? projectFileName(captured.name), !!newName, mergeProjectDocumentCore);
       if (!saved || !sameProject() || host !== getSiteHost()) return false;
       setDocsFile(saved);
       updateSavedProjectSignature(signature);
@@ -752,15 +789,38 @@ export default function AppSession({
       setIsDirty(dirty);
       showStatusMessage(t("supercloud.saved", { name: saved.name }));
       return true;
-    } catch {
-      showActionNotice(t("supercloud.saveFailed"), "error");
+    } catch (reason) {
+      saveError(reason);
       return false;
     } finally {
       docsSaving.current = false;
     }
   };
 
-  const saveProjectAs = async (): Promise<boolean> => {
+  const saveToDesktop = async (path: string): Promise<boolean> => {
+    const captured = projectState;
+    const marker = mcpProjectMarkerRef.current!.observe(captured);
+    const contents = await serializeProject();
+    if (marker.project_instance_id !== mcpProjectMarkerRef.current!.observe(projectStateRef.current).project_instance_id) {
+      return false;
+    }
+    await writeDesktop(path, contents);
+    setProjectPath(path);
+    rememberDesktopProject(path, projectFileSchema(contents).version);
+    const signature = projectStateSignature(captured);
+    updateSavedProjectSignature(signature);
+    const dirty = projectStateSignature(projectStateRef.current) !== signature;
+    isDirtyRef.current = dirty;
+    setIsDirty(dirty);
+    return !dirty;
+  };
+
+  const guardSave = async (save: () => Promise<boolean>) => {
+    try { return await save(); }
+    catch (error) { saveError(error); return false; }
+  };
+
+  const saveProjectAs = () => guardSave(async () => {
     if (PLATFORM_BUILD) {
       setDocsSaveAsOpen(true);
       return false;
@@ -769,27 +829,18 @@ export default function AppSession({
     const { save } = await import("@tauri-apps/plugin-dialog");
     const path = await save({
       defaultPath: projectPath ?? projectFileName(projectState.name),
-      filters: [{ name: "IFCPP project", extensions: ["ifcpp"] }],
+      filters: [projectSaveFilter],
     });
     if (!path) return false;
-    await invokeDesktop("write_project_file", { path, contents: await serializeProject() });
-    setProjectPath(path);
-    rememberDesktopProject(path);
-    updateSavedProjectSignature(projectStateSignature(projectState));
-    setIsDirty(false);
-    return true;
-  };
+    return saveToDesktop(path);
+  });
 
-  const saveProject = async (): Promise<boolean> => {
+  const saveProject = () => guardSave(async () => {
     if (PLATFORM_BUILD) return saveDocsProject();
     if (!isDesktop) return downloadProject();
     if (!projectPath) return saveProjectAs();
-    await invokeDesktop("write_project_file", { path: projectPath, contents: await serializeProject() });
-    rememberDesktopProject(projectPath);
-    updateSavedProjectSignature(projectStateSignature(projectState));
-    setIsDirty(false);
-    return true;
-  };
+    return saveToDesktop(projectPath);
+  });
 
   projectActionRef.current = hasOpenedProject ? saveProject : null;
 
@@ -865,7 +916,7 @@ export default function AppSession({
     const { fileName, bytes } = await generateCadFile(format, options, planId);
     await saveBinaryExport({
       fileName,
-      mimeType: format === "pdf" ? "application/pdf" : format === "ifccad" ? "application/json" : "application/octet-stream",
+      mimeType: format === "pdf" ? "application/pdf" : format === "ifcx" ? "application/json" : "application/octet-stream",
       extensions: ["." + format],
     }, bytes, isDesktop ? undefined : { isDesktop: false, browser: { downloadFile: downloadBlob } });
   };
@@ -935,7 +986,7 @@ export default function AppSession({
           state: captured,
           recentKey: browserRecentPathRef.current,
           serialize: writeProjectDocumentCore,
-          remember: (key, name, contents) => recentProjects.rememberBrowser(key, name, contents, PRODUCT_INFO.ifcxSchema),
+          remember: (key, name, contents) => rememberBrowserSave(key, name, contents, source.current?.contents),
           isCurrent: () => mcpProjectMarkerRef.current!.observe(projectStateRef.current).project_instance_id === instance
             && projectStateSignature(projectStateRef.current) === signature,
           didSave: (key, savedSignature) => {
@@ -947,8 +998,8 @@ export default function AppSession({
         });
       }
       if (saved) resolveProjectReplacement(true);
-    } catch {
-      setReplacementSaveError(t("unsaved.saveFailed"));
+    } catch (reason) {
+      setReplacementSaveError(t("projectSaveBlocked", { message: reason instanceof Error ? reason.message : String(reason) }));
     } finally {
       replacementSavingRef.current = false;
       setReplacementSaving(false);
@@ -1321,6 +1372,7 @@ export default function AppSession({
         defaultSelectionKeepsDirtyRef.current = false;
         flushSync(() => replaceProjectState(state));
         showOpenedProject();
+        source.current = null;
         setProjectPath(null);
         setBrowserRecentPath(null);
         updateSavedProjectSignature("");
@@ -1328,12 +1380,13 @@ export default function AppSession({
         setIsDirty(true);
       },
       confirmReplacement: confirmProjectReplacement,
-      installOpened: (state, path) => {
-        flushSync(() => installOpenedProject(state, path));
-        projectPathRef.current = path;
+      writeDesktop,
+      installOpened: (state, path, text) => {
+        flushSync(() => installOpenedProject(state, path, null, text));
+        projectPathRef.current = isProjectDestination(path) ? path : null;
       },
       didSave: (path) => {
-        rememberDesktopProject(path);
+        rememberDesktopProject(path, source.current ? projectFileSchema(source.current.contents).version : null);
         projectPathRef.current = path;
         setProjectPath(path);
         updateSavedProjectSignature(projectStateSignature(projectStateRef.current));
@@ -1533,8 +1586,10 @@ export default function AppSession({
     setBackstageOpen(true);
   };
 
-  const installOpenedProject = (project: ProjectState, path: string | null, browserKey: string | null = null) => {
-    const lifecycle = openedProjectLifecycleState(project, path);
+  const installOpenedProject = (project: ProjectState, path: string | null, browserKey: string | null = null, text?: string) => {
+    const destination = path && isProjectDestination(path) ? path : null;
+    source.current = text && (!path || destination) ? { path: destination, contents: text } : null;
+    const lifecycle = openedProjectLifecycleState(project, destination);
     setLassoSelectionActive((active) => transitionLassoSelectionMode(active, { type: "dismiss" }));
     replaceProjectState(project);
     setProjectPath(lifecycle.projectPath);
@@ -1543,7 +1598,9 @@ export default function AppSession({
     setBrowserRecentPath(browserKey);
     showOpenedProject();
     if (path) rememberDesktopProject(path, project.fileSchema?.version ?? null);
-    if (project.fileSchema?.conflictingVersion) {
+    if (project.fileSchema?.sharedWithoutPlan) {
+      showActionNotice(t("ifcxSharedWithoutPlan"));
+    } else if (project.fileSchema?.conflictingVersion) {
       showActionNotice(t("ifcxSchemaConflict", {
         header: project.fileSchema.conflictingVersion, imported: project.fileSchema.version,
       }));
@@ -1578,7 +1635,7 @@ export default function AppSession({
           readProjectDocument: readProjectDocumentCore,
         },
       );
-      installOpenedProject(project, path);
+      installOpenedProject(project, path, null, text);
     } catch (error) {
       showActionNotice(describeProjectOpenError(error, t), "error");
     }
@@ -1589,8 +1646,9 @@ export default function AppSession({
   const openBrowserProjectContents = async (contents: string, name: string, existingKey?: string) => {
     const project = await prepareOpenedProject(contents, { initializeDefaultPiles: false }, { readProjectDocument: readProjectDocumentCore });
     let key: string | null = existingKey ?? null;
-    try { key = await recentProjects.rememberBrowser(key, name, contents, project.fileSchema?.version ?? undefined); } catch { recentStorageError(); }
-    installOpenedProject(project, null, key);
+    try { key = await recentProjects.rememberBrowser(key, name, contents, project.fileSchema?.version ?? undefined,
+      key ? { opened: contents, merge: mergeProjectDocumentCore } : undefined); } catch { recentStorageError(); }
+    installOpenedProject(project, null, isProjectDestination(name) ? key : null, contents);
   };
   const openRecentProject = async (path: string) => {
     const file = getRecentProjects().find(item => item.path === path);
@@ -1611,13 +1669,13 @@ export default function AppSession({
 
   const chooseDesktopProject = async () => {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const path = await open({ multiple: false, filters: [{ name: "IFCPP project", extensions: ["ifcpp"] }] });
+    const path = await open({ multiple: false, filters: [projectOpenFilter] });
     if (typeof path === "string") await openDesktopProjectPath(path);
   };
 
   const openProjectFile = async (file: File) => {
     if (!await confirmProjectReplacement()) return;
-    try { await openBrowserProjectContents(await file.text(), file.name); }
+    try { await openBrowserProjectContents(decodeProject(await file.arrayBuffer()), file.name); }
     catch (error) { showActionNotice(describeProjectOpenError(error, t), "error"); }
   };
 
@@ -1660,6 +1718,7 @@ export default function AppSession({
     }
     defaultSelectionKeepsDirtyRef.current = false;
     replaceProjectState(costs.update(importedState));
+    source.current = null;
     setProjectPath(null);
     setBrowserRecentPath(null);
     updateSavedProjectSignature("");
@@ -1687,7 +1746,7 @@ export default function AppSession({
         return false;
       }
       installOpenedProject(project, null);
-      bindDocsFile(file);
+      bindDocsFile(file, contents);
       isDirtyRef.current = false;
       return true;
     } catch (error) {
@@ -1832,7 +1891,7 @@ export default function AppSession({
           ) : undefined}
         />
         {!isDesktop && !PLATFORM_BUILD && <input ref={projectFileInput} hidden type="file"
-          aria-label={t("startScreen.openProject")} accept=".ifcpp,application/json"
+          aria-label={t("startScreen.openProject")} accept=".ifcx,.ifcpp,application/json"
           onChange={event => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
@@ -2214,7 +2273,7 @@ export default function AppSession({
             changed: () => new Error(t("projectEdit.projectChanged")),
           }, sources, selection);
         }}
-        onDownloadProject={async () => { await downloadProject(); }}
+        onDownloadProject={async () => { await guardSave(downloadProject); }}
         onExportCadDrawing={projectState.loadPoints.length > 0 ? exportCadDrawing : undefined}
         onOpenCadDrawing={import.meta.env.DEV && !isDesktop && projectState.loadPoints.length > 0
           ? (options, planId) => openCadStudioTab(() => generateCadFile("dwg", options, planId), {
@@ -2303,7 +2362,7 @@ export default function AppSession({
         onSave={() => void saveBeforeProjectReplacement()}
       />
       {docsSaveAsOpen && <DocsSaveAsDialog
-        suggestedName={docsFile?.name ?? projectFileName(projectState.name)}
+        suggestedName={docsFile && isProjectDestination(docsFile.name) ? docsFile.name : projectFileName(projectState.name)}
         onClose={() => setDocsSaveAsOpen(false)}
         onSave={async name => {
           if (await saveDocsProject(name)) setDocsSaveAsOpen(false);

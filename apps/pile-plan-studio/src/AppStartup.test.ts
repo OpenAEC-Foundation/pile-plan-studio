@@ -105,7 +105,7 @@ describe("React app startup", () => {
     assert.match(source, /createInitialProjectState\(sample\.project, \{[\s\S]*?initializeDefaultPiles: true[\s\S]*?\}, sample\.keys\)/);
     assert.match(source, /createInitialProjectState\(project, \{[\s\S]*?initializeDefaultPiles: true[\s\S]*?\}, imported\.keys\)/);
     assert.match(source, /createInitialProjectState\(refreshed\.project, \{[\s\S]*?initializeDefaultPiles: false[\s\S]*?\}, refreshed\.keys\)/);
-    assert.match(source, /openBrowserProjectContents\(await file\.text\(\), file\.name\)/);
+    assert.match(source, /openBrowserProjectContents\(decodeProject\(await file\.arrayBuffer\(\)\), file\.name\)/);
     assert.match(source, /const openBrowserProjectContents[\s\S]*?prepareOpenedProject\(contents, \{ initializeDefaultPiles: false \}/);
     assert.match(source, /readProjectDocument:\s*readProjectDocumentCore/);
     assert.doesNotMatch(source, /validatePositions:\s*validateLoadPointPositionsCore/);
@@ -235,7 +235,7 @@ describe("React app startup", () => {
 
   it("loads the indexed CROW material and variable installation rates as built-in defaults", () => {
     const sampleProject = canonicalProjectForTest(
-      readFileSync(resolve(import.meta.dirname, "../../../sample_project/sample_project.ifcpp"), "utf8"),
+      readFileSync(resolve(import.meta.dirname, "../../../sample_project/sample_project.ifcx"), "utf8"),
     );
 
     assert.deepEqual(sampleProject.settings.pile_costs.items, [

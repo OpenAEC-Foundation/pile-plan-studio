@@ -4,7 +4,9 @@ import test from "node:test";
 import { captureProjectContent, projectDocumentDraftFromContent } from "../domain/project/projectContent.ts";
 import { createInitialProjectState } from "../domain/project/projectState.ts";
 import { projectDocumentOutcomeFromCore, toBrowserProjectDocumentDraft } from "./projectDocumentContract.ts";
-import { initSync, preview_pile_driving_files, read_project_document, write_project_document } from "./wasm/pile-plan-wasm/pile_plan_wasm.js";
+import { exportCadDrawingCore } from "./cadExportCoreClient.ts";
+import { DEFAULT_EXPORT_OPTIONS } from "./exportRevisionContract.ts";
+import { initSync, merge_project_document, preview_pile_driving_files, read_project_document, write_project_document } from "./wasm/pile-plan-wasm/pile_plan_wasm.js";
 
 initSync({ module: readFileSync(new URL("./wasm/pile-plan-wasm/pile_plan_wasm_bg.wasm", import.meta.url)) });
 
@@ -16,6 +18,7 @@ test("the browser opens and resaves IFCX with stable paths, pile numbers, CSV se
   const state = createInitialProjectState(loaded.project, { initializeDefaultPiles: false }, loaded.keys);
   const draft = projectDocumentDraftFromContent(captureProjectContent(state), state.activePilePlanId);
   const saved = write_project_document({ draft: toBrowserProjectDocumentDraft(draft) });
+  assert.ok(saved === contents, "unchanged projects must keep the original bytes");
   const original = JSON.parse(contents);
   const written = JSON.parse(saved);
   assert.equal(written.header.id, original.header.id);
@@ -23,7 +26,7 @@ test("the browser opens and resaves IFCX with stable paths, pile numbers, CSV se
   const pileNames = written.data
     .filter((node: { attributes: Record<string, unknown> }) => node.attributes["openaec::foundation::pile"])
     .map((node: { attributes: Record<string, unknown> }) => node.attributes["bsi::ifc::prop::Name"]);
-  assert.deepEqual(pileNames.sort(), ["001-A", "P-17-B"]);
+  assert.deepEqual(pileNames.sort(), ["Paal A bij L17", "Paal B bij L17"]);
   assert.deepEqual(written.data.map((node: { path: string }) => node.path).sort(),
     original.data.map((node: { path: string }) => node.path).sort());
   const result = written.data.find((node: { attributes: Record<string, unknown> }) =>
@@ -73,4 +76,61 @@ test("the browser preserves adjacent whole-millimetre keys and a precise head le
   assert.ok(Object.is(reopened.settings.pile_head_level_m, -0.7501234567890123));
   assert.equal(reopened.user_state.pile_plans[0].selected_piles.get(17).pile.pile_tip_level_m_key, 9007199254740990);
   assert.equal(reopened.user_state.pile_plans[1].selected_piles.get(17).pile.pile_tip_level_m_key, 9007199254740991);
+});
+
+test("browser edits preserve shared data and merge at the attribute path", () => {
+  const contents = readFileSync(new URL("../../../../schemas/ifcpp/fixtures/minimal.ifcpp", import.meta.url), "utf8")
+    .replace('"data": [', '"data": [{"path":"wall","attributes":{"other::big":9007199254740993123}},');
+  const loaded = projectDocumentOutcomeFromCore({ status: "valid", ...read_project_document({ contents }) });
+  assert.equal(loaded.status, "valid");
+  if (loaded.status !== "valid") return;
+  const state = createInitialProjectState(loaded.project, { initializeDefaultPiles: false }, loaded.keys);
+  const draft = projectDocumentDraftFromContent(captureProjectContent({ ...state, name: "Updated" }), state.activePilePlanId);
+  const edited = write_project_document({ draft: toBrowserProjectDocumentDraft(draft) });
+  const peer = contents.replace("9007199254740993123", "9007199254740993999");
+  const merged = merge_project_document(contents, peer, edited);
+  assert.ok(merged.includes("9007199254740993999"));
+  assert.equal(read_project_document({ contents: merged }).project.metadata.name, "Updated");
+  assert.throws(() => merge_project_document(contents, contents.replace("Voorbeeldproject L17", "Conflict"), edited), /Name/);
+});
+
+test("a shared IFCX container retains all other tools' data before and after the first edit", () => {
+  const contents = readFileSync(new URL("../../../../schemas/ifcpp/fixtures/shared.ifcx", import.meta.url), "utf8");
+  const loaded = projectDocumentOutcomeFromCore({ status: "valid", ...read_project_document({ contents }) });
+  assert.equal(loaded.status, "valid");
+  if (loaded.status !== "valid") return;
+  const state = createInitialProjectState(loaded.project, { initializeDefaultPiles: false }, loaded.keys);
+  const draft = projectDocumentDraftFromContent(captureProjectContent(state), state.activePilePlanId);
+  const save = () => write_project_document({ draft: toBrowserProjectDocumentDraft(draft) });
+  assert.ok(save() === contents);
+  draft.metadata.name = "My first plan";
+  const edited = save();
+  assert.ok(edited.includes("9007199254740993123"));
+  assert.equal(read_project_document({ contents: edited }).project.metadata.name, "My first plan");
+});
+
+test("opening the IFCX sample does not persist generated display defaults", () => {
+  const contents = readFileSync(new URL("../../../../sample_project/sample_project.ifcx", import.meta.url), "utf8");
+  const loaded = projectDocumentOutcomeFromCore({ status: "valid", ...read_project_document({ contents }) });
+  assert.equal(loaded.status, "valid");
+  if (loaded.status !== "valid") return;
+  const state = createInitialProjectState(loaded.project, { initializeDefaultPiles: false }, loaded.keys);
+  const draft = projectDocumentDraftFromContent(captureProjectContent(state), state.activePilePlanId);
+  assert.ok(write_project_document({ draft: toBrowserProjectDocumentDraft(draft) }) === contents);
+});
+
+test("the IFCX drawing option returns a real CAD graph", async () => {
+  const bytes = await exportCadDrawingCore({
+    project: "P", plan: "Plan", piles_label: "Piles", regions_label: "Levels", unassigned_label: "None",
+    legend: { title: "Legend", mark: "Mark", size: "Size", count: "Count", cpts: "CPTs" },
+    numbering: DEFAULT_EXPORT_OPTIONS.mark, viewer_symbols: [],
+    options: { numbering: "pile_number", include_cpts: true, symbols: "patterned",
+      number_size: "automatic", region_display: "filled" },
+    piles: [{ id: 1, position: [1, 2], size_mm: 290, shape: "square", mark: "P001" }],
+    cpts: [], regions: [],
+  }, "ifcx");
+  const document = JSON.parse(new TextDecoder().decode(bytes));
+  assert.equal(document.header.ifcxVersion, "ifcx_alpha");
+  assert.ok(document.imports.some(({ uri }: { uri: string }) => uri.includes("ifccad")));
+  assert.ok(document.data.length > 1);
 });

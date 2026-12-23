@@ -32,7 +32,7 @@
           "format": "IFCPP"
         },
         "openaec::project::metadata": {
-          "description": "Pressure/tension software demonstration. Original sample geometry, compression loads, CPTs, compression advice and costs are retained. Tension loads come from the accompanying sample_project/Export RFEM.xlsx through the RFEM import. Tension resistances are FICTIONAL TEST DATA: max(1, round(0.10 * effective compression resistance)) kN, per CPT, pile size and tip level. This ratio has no geotechnical basis and must not be used for real foundation design. One base plan uses the application's cheapest valid default assignment for compression and imported tension. All 303 assigned locations satisfy both checks. 25 pre-existing unresolved locations remain open; optimization includes tension and skips unsolvable locations."
+          "description": "Sample pile plan with compression and tension checks. Tension loads come from the RFEM export. The example tension resistances are derived from the compression values and stored in the foundation advice."
         },
         "openaec::project::units": {
           "coordinates": "mm",
@@ -126,7 +126,6 @@
         "CPT_79": "5a6f2a2f-1d15-5f74-9b2f-c78055baaa5b",
         "CPT_8": "bf471430-7c97-5ffb-8e9c-915f311580df",
         "CPT_9": "734005af-d607-5d30-8a0f-62d84b505b86",
-        "FICTIEVE_TESTGEGEVENS_-_trekweerstanden": "61b5e7b1-f6be-5717-a0d9-818f7495fa35",
         "Funderingsadvies": "a34dfca7-418f-587b-b9f6-2da4bab74218",
         "Load_point_100": "aa549d77-70e3-5692-96b6-d35251961a57",
         "Load_point_101": "d1b988d1-069d-5ba5-95ce-2505b74c5ba6",
@@ -478,7 +477,20 @@
         "openaec::opps::importLog": [
           {
             "mappedColumns": [],
-            "profileDetails": [],
+            "profileDetails": [
+              {
+                "key": "sample_tension_formula",
+                "value": "max(1, round(0.10 * compression_frd_kn)) kN"
+              },
+              {
+                "key": "sample_tension_rows",
+                "value": "2208"
+              },
+              {
+                "key": "sample_tension_basis",
+                "value": "Last compression value per CPT, pile size and tip level"
+              }
+            ],
             "source": "8365f1ac-157e-5771-97e1-b9a60f5352d5",
             "warnings": [
               "Bundled sample project source files."
@@ -542,32 +554,6 @@
             "warnings": [
               "RFEM coordinate nodes without Min PZ' reactions were skipped. Count: 386.",
               "Identical RFEM reaction rows were deduplicated. Count: 328."
-            ]
-          },
-          {
-            "mappedColumns": [],
-            "profileDetails": [
-              {
-                "key": "direction",
-                "value": "tension"
-              },
-              {
-                "key": "formula",
-                "value": "max(1, round(0.10 * compression_frd_kn)) kN"
-              },
-              {
-                "key": "generated_rows",
-                "value": "2208"
-              },
-              {
-                "key": "key",
-                "value": "same cpt_id, pile_size_mm and pile_tip_level_m as source pressure row"
-              }
-            ],
-            "source": "61b5e7b1-f6be-5717-a0d9-818f7495fa35",
-            "sourceRole": "bearing-capacities",
-            "warnings": [
-              "FICTIEF: uitsluitend voor softwaretests; geen geotechnisch bepaalde trekweerstanden."
             ]
           }
         ],
@@ -48133,17 +48119,6 @@
             "RC1 - 4.1 Knopen - Reactiekrach",
             "1.1 Knopen"
           ]
-        }
-      }
-    },
-    {
-      "path": "61b5e7b1-f6be-5717-a0d9-818f7495fa35",
-      "attributes": {
-        "bsi::ifc::prop::Name": "FICTIEVE TESTGEGEVENS - trekweerstanden",
-        "openaec::source::document": {
-          "fileName": "FICTIEVE TESTGEGEVENS - trekweerstanden",
-          "kind": "unknown",
-          "worksheets": []
         }
       }
     },

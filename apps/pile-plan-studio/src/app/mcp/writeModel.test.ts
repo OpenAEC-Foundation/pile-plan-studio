@@ -6,7 +6,7 @@ import { createInitialProjectState } from "../../domain/project/projectState.ts"
 import { createManagedProjectState, projectHistoryReducer } from "../../domain/project/history/projectHistoryReducer.ts";
 import { prepareMcpWrite } from "./writeModel.ts";
 
-const source = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const source = readFileSync("../../sample_project/sample_project.ifcx", "utf8");
 const project = canonicalProjectForTest(source);
 const state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
 const pointId = state.loadPoints[0].id;

@@ -7,7 +7,7 @@ import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../../core/
 import { createInitialProjectState } from "../../domain/project/projectState.ts";
 
 function fixture() {
-  const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+  const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
   let state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
   const marker = createProjectMarker();
   let active = true, writable = false, installs = 0;

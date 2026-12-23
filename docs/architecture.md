@@ -515,14 +515,14 @@ remains in TypeScript, is maintained in
 Canonical project persistence follows one boundary in both runtimes:
 
 ```text
-Open: IFCPP text -> Rust migration and validation -> canonical project
+Open: IFCX or legacy IFCPP text -> Rust migration and validation -> canonical project
                  -> TypeScript hydration -> React state
 
 Save: React project content -> TypeScript project draft -> Rust validation and
-                              serialization -> IFCPP text
+                              serialization -> IFCX text
 ```
 
-New `.ifcpp` files use the [IFCX alpha profile 1.0.0](../schemas/ifcpp/README.md).
+New `.ifcx` files use the [IFCX alpha profile 1.0.0](../schemas/ifcpp/README.md).
 They import a fixed release of the shared OpenAEC schema.
 The Rust codec resolves its versioned profile from the application bundle and
 validates the envelope, structural ownership and reference targets offline.
@@ -534,11 +534,29 @@ editable representation. Pile-tip levels use decimal metres on disk and
 integer millimetres for identity. The pile-head level retains its `f64`
 precision in metres.
 
+Existing IFCX text travels in the opaque codec state. The core compares
+the editable projection at open with the edited projection and applies the
+difference using [ifcx-save](https://github.com/OpenAEC-Foundation/ifcx/blob/main/architecture/saving-and-merging.md).
+The original text retains unknown fields, repeated foreign node paths,
+numeric spelling, whitespace and UTF-8 BOM. Hydration keeps the stored legend
+separate from display defaults. The core validates the result before returning
+it. Ambiguous changes fail with a location instead of dropping hidden data.
+
+The desktop writer, browser picker, local copies and Docs reread their target.
+The merge ancestor tracks our own last saved projection so subsequent saves
+preserve unseen edits by others. Reopen to view those changes. Desktop uses a
+temporary sibling and a final comparison before replacement. Browser file
+handles check the selected file again before writing. These checks cannot
+lock out an unrelated writer during the final filesystem operation. Docs
+sends the latest expected version and IndexedDB checks the previous contents
+in its write transaction. Plain browser downloads create copies. Imported
+`.ifcpp` paths never become write destinations.
+
 IndexedDB, undo/redo, and dirty-state tracking remain TypeScript application
-infrastructure. IndexedDB stores Rust-serialized IFCPP text, restored text uses
+infrastructure. IndexedDB stores Rust-serialized IFCX text, restored text uses
 the same Rust read path as an opened file, and undo/redo restores project-owned
 content before Rust-derived analysis is recalculated.
-In the browser, a worker builds the IFCPP text so editing and rendering can
+In the browser, a worker builds the IFCX text so editing and rendering can
 continue during serialization. Background download preparation and recovery
 reuse the serialized output of the same immutable project draft.
 
@@ -820,7 +838,7 @@ through `BlueprintIcon`, with exact 16/24 px drawings for their general actions.
 The sprite is a local hashed build asset, with pinned source and generated
 checksums in the same appearance manifest. Desktop Save and browser download
 share the Save icon. The browser tooltip and accessible name explain that saving
-downloads an IFCPP file; the actions remain distinct. Native window management remains in the
+downloads an IFCX file; the actions remain distinct. Native window management remains in the
 platform frame. The quick actions are keyboard reachable, and visible focus,
 hover, pressed and disabled states use Blueprint colour roles. The nominal
 title-bar height comes from the shared 32 px shell token.
@@ -894,7 +912,7 @@ schema version of the opened or saved file. Start-screen cards show it, receive
 the list and expose separate keyboard controls for opening and removal.
 
 Desktop entries reopen their original path. Browser entries explicitly represent
-local IFCPP copies: opaque text is stored in the separate
+local IFCX copies: opaque text is stored in the separate
 `pile-plan-studio-recent-projects` IndexedDB database, while names/timestamps and
 copy identities remain in preferences. Each download stores the exact completed
 output blob, not later edits. A browser open or save without a current identity
@@ -905,7 +923,7 @@ the IFCPP document. Unsaved-session recovery remains separate from these copies.
 
 Opening a recent copy still uses the ordinary unsaved-changes confirmation and Rust
 project reader. In the browser its primary action saves the current Rust-serialized
-IFCPP directly to the local recent copy before continuing; it does not download a
+IFCX directly to the local recent copy before continuing; it does not download a
 file. The original copy identity is reused (or created for a new project). The
 warning blocks duplicate submissions and dismissal during persistence. Storage
 failure keeps the current project dirty and the warning open with an inline error;
@@ -1742,9 +1760,9 @@ are omitted from location inspection rows and other text-labelled controls.
 ### macOS document-open events
 
 The native shell routes macOS Finder file URLs from Tauri's `RunEvent::Opened`
-into the same pending IFCPP-path queue used by command-line and single-instance
+into the same pending project-path queue used by command-line and single-instance
 launches. Local file URLs are decoded by Tauri's URL type, filtered by the shared
-case-insensitive IFCPP extension check, and consumed by the existing frontend
+case-insensitive IFCX and IFCPP extension check, and consumed by the existing frontend
 project-open flow. The event does not bypass dirty-project prompts, project
 validation or history. Cold opens remain queued until the frontend consumes them.
 
@@ -1801,7 +1819,8 @@ references, or hide the tip-level areas. The export is independent of the
 viewer's display toggles.
 
 The browser and desktop generate the same OpenCADDocument and use its adapters
-for IFCCAD, DWG and DXF in the Download CAD format selector. The IFCCAD download
+for IFCX, DWG and DXF in the Download CAD format selector. A standalone IFCX
+drawing has a distinct -CAD.ifcx name and cannot overwrite a project. It
 uses profile 0.13.0, matching Open CAD Studio 2026.48 via OpenCADDocument
 8f6f3c7 and IFCCAD 207a5ad. Download PDF plots that
 same drawing as vectors on one landscape A0 sheet with its legend and an

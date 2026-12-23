@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 fn input(variable: bool, existing: bool, singleton: bool) -> IlpOptimizationInput {
     let project =
-        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
     let mut draft = ProjectDocumentDraft::from_project(&project);
     draft.inputs.load_points=serde_json::from_value(if singleton {json!([{ "id":1,"name":"a","x_mm":0.,"y_mm":0.,"design_load_kn":1200.}])}else{json!([{ "id":1,"name":"a","x_mm":0.,"y_mm":0.,"design_load_kn":700.},{ "id":2,"name":"b","x_mm":1100.,"y_mm":0.,"design_load_kn":500.}])}).unwrap();
     draft.inputs.cpts =

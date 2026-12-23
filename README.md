@@ -39,7 +39,7 @@ calculation core.
 - **Explore plan variants.** Group load points, lock assignments, and compare
   different pile counts. Use HiGHS to minimize cost, limit configuration variety,
   and optionally reduce differences between neighboring locations within a cost budget.
-- **Save and share results.** Keep named plan variants in one `.ifcpp` project.
+- **Save and share results.** Keep named plan variants in one `.ifcx` project.
   Export pile lists and revision tables to Excel or CSV.
 - **Review driving records.** Compare site measurements with the selected plan,
   inspect warnings, and review driving status on the drawing.
@@ -48,7 +48,7 @@ calculation core.
 
 Open the browser app or install the desktop edition. From the start screen,
 explore the [bundled sample project](sample_project/README.md), open an existing
-`.ifcpp` project, or choose **New project** to import your own data.
+`.ifcx` project, import an older `.ifcpp` file, or choose **New project** to import your own data.
 
 | Guide | What it covers |
 | --- | --- |

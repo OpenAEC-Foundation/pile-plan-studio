@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import sampleProjectText from "../../../sample_project/sample_project.ifcpp?raw";
+import sampleProjectText from "../../../sample_project/sample_project.ifcx?raw";
 
 import AppSession, { type AppSessionProps } from "./app/session/AppSession.tsx";
 import { PLATFORM_BUILD } from "./app/supercloud/siteRuntime.ts";

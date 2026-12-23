@@ -43,7 +43,7 @@ describe("primary frontend entry", () => {
     assert.equal(tauriConfig.bundle?.windows?.nsis?.uninstallerIcon, "icons/icon.ico");
   });
 
-  it("registers the desktop installer as an IFCPP project handler", () => {
+  it("registers the desktop installer as an IFCX handler with legacy import support", () => {
     const tauriConfig = JSON.parse(
       readFileSync(resolve(import.meta.dirname, "src-tauri/tauri.conf.json"), "utf8"),
     ) as {
@@ -58,9 +58,9 @@ describe("primary frontend entry", () => {
     };
 
     assert.deepEqual(tauriConfig.bundle?.fileAssociations, [{
-      ext: ["ifcpp"],
-      name: "IFCPP project",
-      description: "Open Pile Plan Studio IFCPP project",
+      ext: ["ifcx", "ifcpp"],
+      name: "IFCX project",
+      description: "Open Pile Plan Studio IFCX project",
       role: "Editor",
     }]);
   });

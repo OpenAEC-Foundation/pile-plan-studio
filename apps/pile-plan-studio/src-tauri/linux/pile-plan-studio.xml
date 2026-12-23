@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-ifcx">
+    <comment>IFCX project</comment>
+    <comment xml:lang="nl">IFCX-project</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.ifcx"/>
+  </mime-type>
   <mime-type type="application/x-ifcpp">
     <comment>IFCPP project</comment>
     <comment xml:lang="nl">IFCPP-project</comment>

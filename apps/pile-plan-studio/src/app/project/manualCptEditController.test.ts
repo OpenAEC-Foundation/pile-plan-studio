@@ -11,7 +11,7 @@ import { validateManualCptSelectionBatchCore } from "../../core/locationBulkCore
 import initWasm from "../../core/wasm/pile-plan-wasm/pile_plan_wasm.js";
 
 function setup() {
-  const project = canonicalProjectForTest(readFileSync(new URL("../../../../../sample_project/sample_project.ifcpp", import.meta.url), "utf8"));
+  const project = canonicalProjectForTest(readFileSync(new URL("../../../../../sample_project/sample_project.ifcx", import.meta.url), "utf8"));
   let state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
   const id = state.loadPoints[0]!.id, cpt = state.cpts[0]!.id;
   state = toggleManualCpt(beginManualCptSelection({ ...state, selectedLoadPointIds: [id], manualCptIdsByLoadPoint: new Map() }), cpt);

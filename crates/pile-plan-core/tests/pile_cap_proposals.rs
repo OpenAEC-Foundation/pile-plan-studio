@@ -7,7 +7,7 @@ use serde_json::json;
 
 fn request() -> PileCapProposalRequest {
     let project =
-        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
     let mut draft = ProjectDocumentDraft::from_project(&project);
     draft.inputs.load_points = serde_json::from_value(json!([
         {"id":1,"name":"a","x_mm":0.0,"y_mm":0.0,"design_load_kn":700.0},
@@ -151,7 +151,7 @@ fn invalid_stored_counts_are_rejected_on_write_and_read() {
 #[test]
 fn preserves_per_plan_proposals_without_changing_source_assignments() {
     let project =
-        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
     let mut value = serde_json::to_value(&project).unwrap();
     let proposal = json!({"load_point_ids":[17,45],"pile_count":3,"quarter_turns":1,
         "configuration":{"pile_size_mm":290,"pile_tip_level_mm":-18500}});

@@ -73,7 +73,7 @@ fn compressed_request(command: &str, request: Value) -> InvokeBody {
 #[test]
 fn bulk_analysis_retains_complete_core_facts_and_runs_off_the_calling_thread() {
     let p = pile_plan_core::read_project_document(include_str!(
-        "../../../../sample_project/sample_project.ifcpp"
+        "../../../../sample_project/sample_project.ifcx"
     ))
     .unwrap()
     .project;
@@ -173,7 +173,7 @@ fn project_loading_and_geometry_do_not_run_on_the_calling_thread() {
     for (command, request) in [
         (
             "read_project_document",
-            json!({"contents": include_str!("../../../../sample_project/sample_project.ifcpp")}),
+            json!({"contents": include_str!("../../../../sample_project/sample_project.ifcx")}),
         ),
         ("build_load_point_topology", json!({"load_points": []})),
     ] {

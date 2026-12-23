@@ -98,7 +98,7 @@ where
         .skip(1)
         .filter_map(|argument| {
             let path = PathBuf::from(argument.as_ref());
-            if !is_ifcpp_path(&path) {
+            if !is_project_path(&path) {
                 return None;
             }
             let path = if path.is_absolute() {
@@ -111,17 +111,17 @@ where
         .collect()
 }
 
-fn is_ifcpp_path(path: &Path) -> bool {
+fn is_project_path(path: &Path) -> bool {
     path.extension()
         .and_then(OsStr::to_str)
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("ifcpp"))
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("ifcpp") || extension.eq_ignore_ascii_case("ifcx"))
 }
 
 #[cfg(any(test, target_os = "macos"))]
 fn project_paths_from_urls(urls: &[tauri::Url]) -> Vec<String> {
     urls.iter()
         .filter_map(|url| url.to_file_path().ok())
-        .filter(|path| is_ifcpp_path(path))
+        .filter(|path| is_project_path(path))
         .map(|path| path.to_string_lossy().into_owned())
         .collect()
 }
@@ -345,6 +345,8 @@ fn prepare_load_point_refresh(
     pile_plan_core::prepare_load_point_refresh(&request).map_err(|e| e.to_string())
 }
 
+mod project_storage;
+
 #[tauri::command(async, rename_all = "snake_case")]
 fn read_project_file(path: String) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|error| error.to_string())
@@ -356,13 +358,13 @@ fn take_pending_project_paths(state: State<'_, PendingProjectPaths>) -> Vec<Stri
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
-fn write_project_file(path: String, contents: String) -> Result<(), String> {
-    std::fs::write(path, contents).map_err(|error| error.to_string())
+fn write_project_file(path: String, contents: String, opened: Option<String>) -> Result<(), String> {
+    project_storage::write(Path::new(&path), &contents, opened.as_deref())
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
-fn write_binary_file(path: String, contents: Vec<u8>) -> Result<(), String> {
-    std::fs::write(path, contents).map_err(|error| error.to_string())
+fn write_binary_file(path: String, contents: Vec<u8>, drawing: Option<bool>) -> Result<(), String> {
+    project_storage::write_export(Path::new(&path), &contents, drawing.unwrap_or(false))
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
@@ -606,9 +608,9 @@ mod tests {
     }
 
     #[test]
-    fn launch_arguments_select_only_ifcpp_projects_and_resolve_relative_paths() {
+    fn launch_arguments_select_ifcx_and_legacy_projects_and_resolve_relative_paths() {
         let paths = project_paths_from_args(
-            ["pile-plan-studio.exe", "project.IFCPP", "notes.txt"],
+            ["pile-plan-studio.exe", "project.IFCPP", "plan.IfCx", "notes.txt"],
             std::path::Path::new("C:/projects"),
         );
 
@@ -617,7 +619,7 @@ mod tests {
             vec![std::path::Path::new("C:/projects")
                 .join("project.IFCPP")
                 .to_string_lossy()
-                .into_owned()]
+                .into_owned(), std::path::Path::new("C:/projects").join("plan.IfCx").to_string_lossy().into_owned()]
         );
     }
 
@@ -660,7 +662,7 @@ mod tests {
     #[test]
     fn pile_cap_proposal_survives_native_file_save_and_reopen() {
         let validated = read_project_document(ReadProjectDocumentRequest {
-            contents: include_str!("../../../../sample_project/sample_project.ifcpp").to_string(),
+            contents: include_str!("../../../../sample_project/sample_project.ifcx").to_string(),
         })
         .unwrap();
         let mut draft = ProjectDocumentDraft::from_project(&validated.project);
@@ -694,7 +696,7 @@ mod tests {
             .clone();
         let contents = write_project_document(WriteProjectDocumentRequest { draft }).unwrap();
         let name = format!(
-            "pile-cap-proposal-{}-{}.ifcpp",
+            "pile-cap-proposal-{}-{}.ifcx",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -705,7 +707,7 @@ mod tests {
             .join(name)
             .to_string_lossy()
             .into_owned();
-        write_project_file(path.clone(), contents).unwrap();
+        write_project_file(path.clone(), contents, None).unwrap();
         let reopened = read_project_document(ReadProjectDocumentRequest {
             contents: read_project_file(path.clone()).unwrap(),
         })
@@ -726,7 +728,7 @@ mod tests {
     #[test]
     fn project_document_commands_delegate_read_write_and_structured_errors() {
         let validated = read_project_document(ReadProjectDocumentRequest {
-            contents: include_str!("../../../../sample_project/sample_project.ifcpp").to_string(),
+            contents: include_str!("../../../../sample_project/sample_project.ifcx").to_string(),
         })
         .expect("sample project reads");
         let written = write_project_document(WriteProjectDocumentRequest {
@@ -763,10 +765,10 @@ mod tests {
         assert_eq!(result["header"]["id"], original["header"]["id"]);
         assert!(saved.contains("\"9007199254740993\""));
         let path = std::env::temp_dir()
-            .join(format!("ifcx-pile-numbers-{}.ifcpp", std::process::id()))
+            .join(format!("ifcx-pile-numbers-{}.ifcx", std::process::id()))
             .to_string_lossy()
             .into_owned();
-        write_project_file(path.clone(), saved).unwrap();
+        write_project_file(path.clone(), saved, None).unwrap();
         let contents = read_project_file(path.clone()).unwrap();
         std::fs::remove_file(path).unwrap();
 

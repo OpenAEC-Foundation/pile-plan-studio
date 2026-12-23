@@ -72,7 +72,7 @@ fn wire_import_and_document_requests_keep_optional_head_level_and_field_names() 
     omitted.as_object_mut().unwrap().remove("pile_head_level_m");
     accepts::<ImportProjectRequest>(omitted);
     accepts::<PreviewImportRequest>(json!({"source":source}));
-    let contents = include_str!("../../../sample_project/sample_project.ifcpp");
+    let contents = include_str!("../../../sample_project/sample_project.ifcx");
     let project = read_ifcpp_str(contents).unwrap();
     accepts::<RefreshProjectRequest>(json!({"current_project":project,"sources":[]}));
     accepts::<ReadProjectDocumentRequest>(json!({"contents":contents}));

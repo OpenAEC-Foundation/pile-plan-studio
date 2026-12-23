@@ -2,6 +2,7 @@ import { evaluateProjectDocumentEditCore, type ProjectDocumentEdit } from "../..
 import { captureProjectContent, restoreProjectContent } from "../../domain/project/projectContent.ts";
 import { createInitialProjectState, type ProjectState } from "../../domain/project/projectState.ts";
 import type { LegendEditorDraft } from "../../domain/legend/legendEditorModel.ts";
+import { projectLegendToDocument } from "../../domain/project/projectContent.ts";
 import { projectDraftFromState, projectStateSignature } from "./projectLifecycleController.ts";
 import { evaluatePileCostCatalogEditCore, type CostCatalogAction, type CostCatalogEditResult } from "../../core/settingsEditCoreClient.ts";
 import type { PileCostSettings } from "../../core/projectTypes.ts";
@@ -120,8 +121,7 @@ export async function prepareProjectDocumentEdit(
 export async function prepareLegendEditorEdit(
   state: ProjectState, draft: LegendEditorDraft, enableTipLevelRegions: boolean,
 ): Promise<PreparedProjectDocumentEdit> {
-  const legend = projectDraftFromState({ ...state, pileLegend: draft.legend }).settings.pile_legend;
-  if (!legend) throw new Error("invalid_legend");
+  const legend = projectLegendToDocument(draft.legend);
   const visual = await prepareProjectDocumentEdit(state, {
     kind: "legend_settings", legend,
     show_tip_level_regions: enableTipLevelRegions ? true : state.showTipLevelRegions,

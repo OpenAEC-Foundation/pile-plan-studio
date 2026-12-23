@@ -175,7 +175,7 @@ fn cheapest_default_respects_present_tension_and_keeps_pressure_only_projects_wo
 #[test]
 fn bundled_sample_is_the_current_cheapest_combined_default() {
     let project =
-        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
     assert_eq!(project.user_state.pile_plans.len(), 1);
     let analysis = build_pile_option_analysis(
         &project.inputs.load_points,

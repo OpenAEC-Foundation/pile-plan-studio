@@ -5,7 +5,7 @@ import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../../core/
 import { createInitialProjectState } from "../../domain/project/projectState.ts";
 import { prepareOptimizationStart, requireMatchingRunId } from "./optimizationControls.ts";
 
-const project=canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp","utf8"));
+const project=canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx","utf8"));
 const state=createInitialProjectState(project,{initializeDefaultPiles:false},projectTipLevelKeysForTest(project));
 const snapshot={state,marker:{project_instance_id:"test",project_revision:1},analysisReady:true,
   groups:{groups:[],topology:{load_point_ids:[],edges:[],faces:[]},pending:false,error:null}};

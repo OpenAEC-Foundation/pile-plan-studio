@@ -5,7 +5,7 @@ import { readTestDocument } from "../../test/projectReader.mjs";
 import { createInitialProjectState } from "../../domain/project/projectState.ts";
 import { createMcpProjectFileOperations } from "./projectFileOperations.ts";
 
-const contents = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const contents = readFileSync("../../sample_project/sample_project.ifcx", "utf8");
 const { project, keys } = readTestDocument(contents);
 const state = createInitialProjectState(project, { initializeDefaultPiles: false }, keys);
 const marker = { project_instance_id: "project", project_revision: 1 };
@@ -13,11 +13,11 @@ function setup(cancel = false, staleDuringRead = false,
   overrides: NonNullable<Parameters<typeof createMcpProjectFileOperations>[1]> = {}) {
   let current = { ...marker }, installs = 0, saves = 0, reads = 0;
   const operations = createMcpProjectFileOperations({
-    currentState: () => state, currentMarker: () => current, currentPath: () => "project.ifcpp",
+    currentState: () => state, currentMarker: () => current, currentPath: () => "project.ifcx",
     canEdit: () => true, confirmReplacement: async () => !cancel,
     installOpened: () => { installs++; }, didSave: () => { saves++; },
   }, {
-    chooseOpen: async () => "project.ifcpp", readFile: async () => {
+    chooseOpen: async () => "project.ifcx", readFile: async () => {
       reads++;
       if (staleDuringRead) current = { ...current, project_revision: 2 };
       return contents;
@@ -78,4 +78,17 @@ test("an unknown export plan is rejected before opening a dialog", async () => {
   const result = await context.operations.run({ kind: "export", planId: "unknown", format: "xlsx" }, marker, () => true);
   assert.equal(result.status, "failed");
   if (result.status === "failed") assert.equal(result.code, "unknown_plan");
+});
+
+test("MCP never sends a legacy or double extension from Save As to the writer", async () => {
+  for (const name of ["old.IFCPP", "old.ifcpp.ifcx", "old.ifcx.IFCX", "old.ifcx.ifcpp"]) {
+    let writes = 0;
+    const context = setup(false, false, {
+      chooseSave: async () => name, writeFile: async () => { writes++; },
+    });
+    const result = await context.operations.run({ kind: "save-as" }, marker, () => true);
+    assert.equal(result.status, "failed");
+    assert.equal(writes, 0);
+    assert.equal(context.counts().saves, 0);
+  }
 });

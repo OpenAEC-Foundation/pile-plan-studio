@@ -49,9 +49,10 @@ links, includes local fonts and WASM, and publishes `mcp-tools.json`.
 The ordinary browser and desktop build commands keep their own output.
 
 The platform expects the Blueprint host to inject `window.openaecHost`
-before startup or signal `openaec-host-ready` after injection. Files use the
-existing IFCPP format. Open lists the documents in the current Docs folder.
-Save sends the opened ID and expected version. Save As creates and binds a new
+before startup or signal `openaec-host-ready` after injection. Projects use IFCX. Open lists the
+documents in the current Docs folder. Save reads the latest contents and
+sends the merged project with that version and ID. Importing an older
+`.ifcpp` file creates a new `.ifcx` file on first save. Save As creates and binds a new
 file. The returned name is shown when Docs saves a conflict copy. A read-only
 document can be inspected and saved as a separate copy. CSV and XLSX exports
 use the host's download interception. The host also supplies language, theme
@@ -125,7 +126,7 @@ After deployment, test in current Chrome and Edge:
 1. The sample project opens and pile-option analysis completes.
 2. Pan, zoom, click selection, Shift+click, and Shift+drag work.
 3. A CSV/XLSX project import completes.
-4. IFCPP download opens a save prompt and produces a project that can be
+4. IFCX download opens a save prompt and produces a project that can be
    reopened.
 5. The WASM request returns successfully with no console or MIME errors.
 6. Optimization starts its HiGHS Worker, updates the best-found plan, and
@@ -328,7 +329,7 @@ Proof artifacts contain package metadata, dependencies, source SHA, version and
 process paths. Their `interactive-acceptance.txt` explicitly records GUI checks
 as **NOT RUN**: a surviving process does not prove webview readiness. Before
 claiming platform support, verify native open/save/save-as, Unicode paths,
-CSV/XLSX import/export, IFCPP reopening, the shared native/browser ILP fixture,
+CSV/XLSX import/export, IFCX reopening, the shared native/browser ILP fixture,
 optimization stop/cancel/apply and undo, plus session-gated MCP access on each
 OS. Check Finder/open-with both cold and with the app already running. Test
 additional distributions or older macOS releases before making compatibility claims.
@@ -373,11 +374,10 @@ open/save/save-as/cancel/overwrite/reopen with Unicode and space-containing
 paths; CSV/XLSX export with source-data checks; installed OS file association
 both cold and warm; and an ILP run through the interface, visible progress,
 cancellation without persisting previews, a committed new plan and one-step
-undo. The 328-point sample is software-test data; its fictional tension advice
-is not foundation design guidance.
+undo. The 328-point sample includes example tension advice in the IFCX file.
 
 Linux runs deb and normal FUSE AppImage scenarios separately on Ubuntu 22.04
-and 24.04 x64. Debian installs the IFCPP MIME definition and desktop entry with
+and 24.04 x64. Debian installs the IFCX and IFCPP MIME definitions and desktop entry with
 file-argument forwarding. A portable AppImage does not install host-wide file
 associations; its corresponding scenario checks cold/warm file arguments.
 Linux file-type checks use GIO, matching the tested graphical file opener;
@@ -386,7 +386,7 @@ GIO recognized the installed IFCPP type. macOS runs the
 same signed universal DMG on both ARM and Intel runners.
 
 Each acceptance artifact includes `results.json`, screenshots, accessible UI
-trees, actual executable path/version/OS/source evidence, and IFCPP snapshots
+trees, actual executable path/version/OS/source evidence, and IFCX snapshots
 before and after cancellation, optimization and undo. Review screenshots as
 well as assertions. A startup helper's `interactive-acceptance.txt` describes
 only that helper; the separate scenario report records GUI acceptance.

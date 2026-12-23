@@ -5,7 +5,7 @@ use pile_plan_core::{
 
 fn draft() -> ProjectDocumentDraft {
     let document =
-        read_project_document(include_str!("../../../sample_project/sample_project.ifcpp"))
+        read_project_document(include_str!("../../../sample_project/sample_project.ifcx"))
             .expect("sample project is valid");
     ProjectDocumentDraft::from_project(&document.project)
 }

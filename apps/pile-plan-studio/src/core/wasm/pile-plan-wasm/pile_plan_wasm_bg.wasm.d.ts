@@ -32,6 +32,7 @@ export const get_standard_csv_requirements: () => [number, number, number];
 export const import_project_from_files: (a: any) => [number, number, number];
 export const inspect_foundation_advice: (a: any) => [number, number, number];
 export const inspect_pile_table: (a: any) => [number, number, number];
+export const merge_project_document: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
 export const prepare_load_point_refresh: (a: any) => [number, number, number];
 export const preview_configured_pile_plan_export: (a: any) => [number, number, number];
 export const preview_import_file: (a: any) => [number, number, number];

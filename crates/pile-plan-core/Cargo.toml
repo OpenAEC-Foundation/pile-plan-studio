@@ -13,6 +13,7 @@ default = ["native-highs"]
 native-highs = ["dep:highs", "dep:highs-sys"]
 
 [dependencies]
+ifcx-save = { git = "https://github.com/OpenAEC-Foundation/ifcx.git", rev = "0f113ee5a86c75582ac8c494d52c8eb53708fe68" }
 opencaddocument = { git = "https://github.com/HakanSeven12/opencaddocument.git", rev = "8f6f3c746c73477e59e4b27aadf9999e374c6418", features = ["ifcx"] }
 calamine = "0.36"
 csv = "1"

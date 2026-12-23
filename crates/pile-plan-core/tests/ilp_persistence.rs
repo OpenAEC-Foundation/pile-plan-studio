@@ -7,7 +7,7 @@ fn reopened_value(project: &PilePlanProject) -> Value {
 
 fn legacy_sample() -> Value {
     let mut project =
-        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
     project.ifcx_state = None;
     project.schema_version = 7;
     serde_json::to_value(project).unwrap()
@@ -16,7 +16,7 @@ fn legacy_sample() -> Value {
 #[test]
 fn joint_weight_is_retired_for_new_runs() {
     let project =
-        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
     let mut json: serde_json::Value =
         reopened_value(&project);
     json["settings"]["ilp_optimization"]["transition_weights"] = serde_json::json!({
@@ -159,7 +159,7 @@ fn legacy_projects_receive_independent_ilp_settings_with_five_percent_budget() {
 #[test]
 fn invalid_ilp_settings_are_rejected_instead_of_silently_reset() {
     let project =
-        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
     let mut json: serde_json::Value =
         reopened_value(&project);
     json["settings"]["ilp_optimization"] = serde_json::json!({
@@ -173,7 +173,7 @@ fn invalid_ilp_settings_are_rejected_instead_of_silently_reset() {
 #[test]
 fn plan_result_roundtrips_and_is_optional_for_legacy_plans() {
     let project =
-        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
     let mut json: serde_json::Value =
         reopened_value(&project);
     let plans = json["user_state"]["pile_plans"].as_array_mut().unwrap();
@@ -224,7 +224,7 @@ fn plan_result_roundtrips_and_is_optional_for_legacy_plans() {
 #[test]
 fn custom_ilp_candidates_roundtrip_without_legacy_settings() {
     let project =
-        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
     let mut json: serde_json::Value =
         reopened_value(&project);
     json["settings"]["ilp_optimization"]["candidate_source"] = "custom".into();

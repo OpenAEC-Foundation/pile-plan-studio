@@ -309,7 +309,7 @@ impl ImportRole {
     }
 }
 
-fn build_imported_project(
+pub(crate) fn build_imported_project(
     project_name: String,
     load_points: Vec<ProjectLoadPoint>,
     cpts: Vec<ProjectCpt>,

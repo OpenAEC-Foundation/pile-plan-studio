@@ -46,12 +46,12 @@ describe("Workspace translations", () => {
       assert.equal(copy.noRecent, language === "nl" ? "Geen recente projecten" : "No recent projects");
     }
   });
-  it("explains that saving a browser project downloads IFCPP in both languages", () => {
+  it("explains that saving a browser project downloads IFCX in both languages", () => {
     for (const language of ["nl", "en"]) {
       const common = JSON.parse(readFileSync(resolve(import.meta.dirname,
         `../i18n/locales/${language}/common.json`), "utf8"));
       assert.match(common.saveProjectDownload ?? "", language === "nl"
-        ? /opslaan.*IFCPP downloaden/i : /save.*download IFCPP/i);
+        ? /opslaan.*IFCX downloaden/i : /save.*download IFCX/i);
     }
   });
   it("labels the per-plan pile cap overview and its selection action in both languages", () => {

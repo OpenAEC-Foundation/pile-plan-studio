@@ -68,6 +68,8 @@ export function inspect_foundation_advice(request: any): any;
 
 export function inspect_pile_table(request: any): any;
 
+export function merge_project_document(opened: string, current: string, ours: string): string;
+
 export function prepare_load_point_refresh(request: any): any;
 
 export function preview_configured_pile_plan_export(request: any): any;
@@ -135,6 +137,7 @@ export interface InitOutput {
     readonly import_project_from_files: (a: any) => [number, number, number];
     readonly inspect_foundation_advice: (a: any) => [number, number, number];
     readonly inspect_pile_table: (a: any) => [number, number, number];
+    readonly merge_project_document: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly prepare_load_point_refresh: (a: any) => [number, number, number];
     readonly preview_configured_pile_plan_export: (a: any) => [number, number, number];
     readonly preview_import_file: (a: any) => [number, number, number];

@@ -5,7 +5,7 @@ import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../../core/
 import { createInitialProjectState } from "../project/projectState.ts";
 import { buildPilePlanExportInputForPlan } from "./pilePlanExport.ts";
 
-const source = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const source = readFileSync("../../sample_project/sample_project.ifcx", "utf8");
 const project = canonicalProjectForTest(source);
 
 describe("pile-plan export for explicit plans", () => {

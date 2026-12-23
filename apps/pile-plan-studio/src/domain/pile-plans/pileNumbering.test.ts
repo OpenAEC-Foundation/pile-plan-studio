@@ -8,7 +8,7 @@ import { captureProjectContent, projectDocumentDraftFromContent } from "../proje
 import { applyPileNumbers, captureNumberingScope } from "./pileNumbering.ts";
 
 function fixture() {
-  const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+  const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
   const state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
   const plan = state.pilePlans.find(p => p.id === state.activePilePlanId)!;
   const active = { ...plan, revitMarksByLoadPoint: new Map([[state.loadPoints[0].id, "OLD"]]) };

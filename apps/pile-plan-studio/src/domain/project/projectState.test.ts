@@ -9,7 +9,7 @@ import {
 } from "../../core/projectTestSupport.ts";
 import { createInitialProjectState, transitionCptSettingsScope } from "./projectState.ts";
 
-const sampleProjectText = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const sampleProjectText = readFileSync("../../sample_project/sample_project.ifcx", "utf8");
 
 function canonicalProject(): IfcppProject {
   const project = canonicalProjectForTest(sampleProjectText);

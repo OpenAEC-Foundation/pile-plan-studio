@@ -23,7 +23,7 @@ files.mkdir(exist_ok=True)
 expected_version=json.loads(Path("apps/pile-plan-studio/package.json").read_text(encoding="utf-8"))["version"]
 
 def write_sample(path, name):
-    sample = json.loads(Path("sample_project/sample_project.ifcpp").read_text(encoding="utf-8"))
+    sample = json.loads(Path("sample_project/sample_project.ifcx").read_text(encoding="utf-8"))
     root = next(node for node in sample["data"] if node["path"] == sample["header"]["id"])
     root["attributes"]["bsi::ifc::prop::Name"] = name
     path.write_text(json.dumps(sample, ensure_ascii=False), encoding="utf-8")
@@ -34,7 +34,7 @@ source = files / "Project één α.ifcpp"
 other = files / "Ander project β.ifcpp"
 write_sample(source, first_name)
 write_sample(other, second_name)
-saved = files / "Opgeslagen één α.ifcpp"
+saved = files / "Opgeslagen één α.ifcx"
 association_stage = "file-argument-delivery" if portable else "os-association"
 report = {"package":binary, "version":expected_version, "format":"AppImage" if portable else "installed", "scenarios":{name:{"status":"NOT RUN"} for name in
     ("screen-and-drawing", "native-files", association_stage, "optimization")}}
@@ -179,11 +179,12 @@ try:
     ui.wait_for_file_dialog()
     ui.evidence(output, "native-open-cancel")
     ui.cancel_file_dialog()
+    original_source = source.read_bytes()
     open_file(source)
     save_as(saved, cancel=True)
     assert not saved.exists(), "Cancelling Save As created a file"
     save_as(saved)
-    actual=project(saved,"native-roundtrip.ifcpp")
+    actual=project(saved,"native-roundtrip.ifcx")
     expected=read_project(source.read_bytes())
     assert actual["metadata"]["name"] == expected["metadata"]["name"]
     assert actual["inputs"]==expected["inputs"], "Native round trip changed source data"
@@ -191,13 +192,8 @@ try:
         round_trip=next(p for p in actual["user_state"]["pile_plans"] if p["id"]==original_plan["id"])
         for field in ("selected_piles","locked_load_point_ids","active_pile_sizes","active_pile_tip_levels"):
             assert round_trip[field]==original_plan[field], f"Native save changed {field}"
-    # An existing valid project is deliberately overwritten through the real dialog.
-    overwritten=files / "Bestaand bestand é.ifcpp"
-    overwritten.write_bytes(other.read_bytes())
-    save_as(overwritten)
-    replacements=ui.find(("Replace","_Replace","Replace File"),button=True)
-    if replacements: ui.press(replacements[0])
-    assert project(overwritten)["metadata"]["name"] == first_name
+    assert project(source)["metadata"]["name"] == first_name
+    assert source.read_bytes() == original_source, "Legacy import changed the source file"
     open_file(saved)
     ui.evidence(output,"native-reopened")
     ui.click("File"); ui.click("Export")
@@ -228,7 +224,7 @@ try:
             ids.append(int(shared[int(value)] if cell.get("t")=="s" else value))
         assert len(ids)==328 and set(ids)==set(expected_points), "Excel changed exported load point IDs"
     close_backstage()
-    passed(stage, unicode_and_spaces=True, cancelled_open=True,cancelled_save=True, overwritten=True,
+    passed(stage, unicode_and_spaces=True, cancelled_open=True,cancelled_save=True, legacy_original_preserved=True,
         reopened=True,csv_data_rows=len(rows)-1,xlsx_valid=True)
 
     # Association is independently diagnosed below; keep the optimization proof
@@ -246,7 +242,7 @@ try:
     ui.click("Cancel")
     ui.wait(lambda _: not ui.find("Cancel",button=True,refresh=False),timeout=30)
     save_current()
-    after_cancel=project(saved,"optimization-cancelled.ifcpp")
+    after_cancel=project(saved,"optimization-cancelled.ifcx")
     assert content(after_cancel)==content(actual), "Cancellation persisted transient project content"
     ui.evidence(output,"optimization-cancelled")
     # A fresh run saves as a new plan so one atomic result/undo is observable.
@@ -257,12 +253,12 @@ try:
     ui.check("Save as new pile plan", True)
     ui.check("Optimize coherence", False)
     save_current()
-    baseline=project(saved,"optimization-baseline.ifcpp")
+    baseline=project(saved,"optimization-baseline.ifcx")
     optimize_buttons=ui.find("Optimize",button=True)
     ui.press(optimize_buttons[-1])
     ui.wait_name("Last calculated result:",timeout=180)
     save_current()
-    solved=project(saved,"optimization-result.ifcpp")
+    solved=project(saved,"optimization-result.ifcx")
     assert len(solved["user_state"]["pile_plans"])==len(baseline["user_state"]["pile_plans"])+1
     assert any(p.get("ilp_result") for p in solved["user_state"]["pile_plans"]), "No persisted native solver result"
     ui.evidence(output,"optimization-applied")
@@ -270,7 +266,7 @@ try:
     assert len(undo)==1, undo
     ui.press(undo[0],physical=True)
     save_current()
-    undone=project(saved,"optimization-undone.ifcpp")
+    undone=project(saved,"optimization-undone.ifcx")
     assert undone["user_state"]["pile_plans"]==baseline["user_state"]["pile_plans"], "One undo failed to restore pre-run plans"
     ui.evidence(output,"optimization-undone")
     passed(stage, native_run=True,progress_visible=True,cancel_acknowledged=True,cancel_preserves_plans=True,

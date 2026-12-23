@@ -7,7 +7,7 @@ import type { PileOptionAnalysisResult } from "../../core/projectTypes.ts";
 import type { calculatePileOptionAnalysisCore } from "../../core/coreClient.ts";
 import { runCptSelectionPreview } from "./cptSelectionPreview.ts";
 
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
 function setup(withDraft = true) {
   let state = createInitialProjectState(project, { initializeDefaultPiles: true }, projectTipLevelKeysForTest(project));
   const id = state.loadPoints[0].id, cpt = state.cpts[0].id;

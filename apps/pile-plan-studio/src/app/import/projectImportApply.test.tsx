@@ -6,7 +6,7 @@ import { createManagedProjectState, projectHistoryReducer } from "../../domain/p
 import { createInitialProjectState } from "../../domain/project/projectState.ts";
 import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../../core/projectTestSupport.ts";
 import { projectFixture } from "../../test/projectFixture.ts";
-import sample from "../../../../../sample_project/sample_project.ifcpp?raw";
+import sample from "../../../../../sample_project/sample_project.ifcx?raw";
 import type { ImportSourceInput } from "../../core/coreImportContract.ts";
 import type { ProjectDocumentOutcome } from "../../core/projectDocumentContract.ts";
 import { SourceImportError } from "../../core/adviceImportContract.ts";

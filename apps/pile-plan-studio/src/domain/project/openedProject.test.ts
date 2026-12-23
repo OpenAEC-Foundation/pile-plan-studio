@@ -11,7 +11,7 @@ import {
 import { prepareOpenedProject, projectFileSchema } from "./openedProject.ts";
 
 const sampleProjectText = readFileSync(
-  new URL("../../../../../sample_project/sample_project.ifcpp", import.meta.url),
+  new URL("../../../../../sample_project/sample_project.ifcx", import.meta.url),
   "utf8",
 );
 

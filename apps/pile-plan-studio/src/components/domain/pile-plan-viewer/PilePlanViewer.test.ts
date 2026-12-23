@@ -92,7 +92,7 @@ describe("PilePlanViewer inputs", () => {
   });
   it("has load points, CPTs, and bounds available for rendering", () => {
     const sampleProjectText = readFileSync(
-      resolve(import.meta.dirname, "../../../../../../sample_project/sample_project.ifcpp"),
+      resolve(import.meta.dirname, "../../../../../../sample_project/sample_project.ifcx"),
       "utf8",
     );
     const state = createTestProjectState(sampleProjectText, { initializeDefaultPiles: true });

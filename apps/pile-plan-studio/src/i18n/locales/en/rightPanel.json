@@ -616,7 +616,7 @@
     "invalidSource": "The source data for this proposal cannot be used.",
     "failed": "The cap proposal could not be calculated.",
     "costsIndicative": "Includes cap proposals · indicative pile costs",
-    "exportUnsupported": "CSV/XLSX export does not yet support pile cap proposals. Save the proposal as IFCPP or export a pile plan without proposals.",
+    "exportUnsupported": "CSV/XLSX export does not yet support pile cap proposals. Save the proposal as IFCX or export a pile plan without proposals.",
     "sourceEditing": "Editing source locations; the proposal updates after this edit is completed.",
     "reset": "Reset pile-cap proposal to original",
     "resetLabel": "Reset"

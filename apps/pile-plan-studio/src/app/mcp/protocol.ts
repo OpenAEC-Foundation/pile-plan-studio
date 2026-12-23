@@ -172,7 +172,7 @@ PILE_TOOL_SCHEMAS.push(
     ...transactionId, validation_id: { type: "string" }, allow_partial_import: { type: "boolean" },
   }, ["transaction_id", "validation_id"], false),
   definition("pile_discard_pile_plan_import", "Discard staged pile-plan CSV without changing the project.", transactionId, ["transaction_id"], false),
-  definition("pile_open_project", "Open an IFCPP project selected in the app's native file dialog. Returns an operation ID immediately; poll pile_get_file_operation_status. Unsaved project changes require the user's decision in the app.", expected, expectedFields, false),
+  definition("pile_open_project", "Open an IFCX project or import a legacy IFCPP project selected in the app's native file dialog. Returns an operation ID immediately; poll pile_get_file_operation_status. Unsaved project changes require the user's decision in the app.", expected, expectedFields, false),
   definition("pile_save_project", "Save the current project to its existing file or show a native Save dialog. Returns an operation ID; poll status. Does not create an Undo step.", expected, expectedFields, false),
   definition("pile_save_project_as", "Show the native Save dialog and save the current project. Returns an operation ID; poll status. Does not create an Undo step.", expected, expectedFields, false),
   definition("pile_export_plan", "Export an explicit pile plan to CSV or XLSX through the app's native Save dialog. Returns an operation ID; poll status. Does not change the project or active plan.", {

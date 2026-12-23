@@ -6,7 +6,7 @@ import type { ExportOptions } from "./exportRevisionContract.ts";
 
 type Point = [number, number];
 type Position = { name: string; position: Point };
-export type CadFormat = "ifccad" | "dwg" | "dxf" | "pdf";
+export type CadFormat = "ifcx" | "dwg" | "dxf" | "pdf";
 export type CadPileType = { size_mm: number; shape: PileCostShape };
 export type CadQuadrantSymbol = CadPileType & { quadrants: number };
 export type CadExportOptions = {
@@ -43,10 +43,12 @@ export type CadDrawing = {
 };
 
 export async function exportCadDrawingCore(drawing: CadDrawing, format: CadFormat): Promise<Uint8Array> {
+  // The core names its IFCX drawing adapter after the IFCCAD profile.
+  const adapter = format === "ifcx" ? "ifccad" : format;
   if (isTauriRuntime()) {
-    return binaryResultToUint8Array(await invokeDesktop<number[]>("export_cad_drawing", { drawing, format }));
+    return binaryResultToUint8Array(await invokeDesktop<number[]>("export_cad_drawing", { drawing, format: adapter }));
   }
 
   await initializeWasm(initWasm);
-  return export_cad_drawing(drawing, format);
+  return export_cad_drawing(drawing, adapter);
 }

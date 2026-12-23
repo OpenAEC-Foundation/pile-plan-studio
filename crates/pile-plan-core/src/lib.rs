@@ -11,6 +11,7 @@ pub use export_columns::{
 };
 mod export_table;
 mod ifcpp;
+pub use ifcpp::ifcx::merge_project_document;
 mod import;
 mod legacy_optimization;
 mod load_point_groups;

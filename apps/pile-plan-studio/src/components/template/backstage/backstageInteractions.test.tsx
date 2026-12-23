@@ -63,8 +63,8 @@ test("the CAD and PDF actions share the chosen drawing settings", async () => {
   render(<Backstage {...props()} onExportCadDrawing={exportDrawing} onOpenCadDrawing={openCadDrawing} />);
   fireEvent.click(screen.getByRole("button", { name: t("exportMenu") }));
   const format = screen.getByRole("combobox", { name: t("exportPanel.cad.format") }) as HTMLSelectElement;
-  expect([...format.options].map(option => option.value)).toEqual(["ifccad", "dwg", "dxf"]);
-  expect(format.value).toBe("ifccad");
+  expect([...format.options].map(option => option.value)).toEqual(["ifcx", "dwg", "dxf"]);
+  expect(format.value).toBe("ifcx");
   fireEvent.change(format, { target: { value: "dxf" } });
   fireEvent.click(screen.getByText(t("exportPanel.cad.drawingSettings")));
   fireEvent.change(screen.getByRole("combobox", { name: t("exportPanel.cad.numbering") }), { target: { value: "location_number" } });

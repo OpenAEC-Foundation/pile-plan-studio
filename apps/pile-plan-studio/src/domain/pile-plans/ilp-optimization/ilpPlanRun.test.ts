@@ -13,7 +13,7 @@ import {createIlpPlanRun,isIlpPlanRunCurrent,displayIlpPlanRun,completeIlpPlanRu
 initSync({module:readFileSync(new URL("../../../core/wasm/pile-plan-wasm/pile_plan_wasm_bg.wasm",import.meta.url))});
 
 function fixture(newPlan:boolean) {
-  const wire=projectDocumentOutcomeFromCore({status:"valid",...read_project_document({contents:readFileSync("../../sample_project/sample_project.ifcpp","utf8")})});
+  const wire=projectDocumentOutcomeFromCore({status:"valid",...read_project_document({contents:readFileSync("../../sample_project/sample_project.ifcx","utf8")})});
   if(wire.status!=="valid")throw new Error("fixture");
   let state=createInitialProjectState(wire.project,{initializeDefaultPiles:false},wire.keys);
   state={...state,...duplicatePilePlan({...state,sourcePilePlanId:state.activePilePlanId,language:"nl"})};

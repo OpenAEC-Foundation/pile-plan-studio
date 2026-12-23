@@ -6,6 +6,7 @@ import initWasm, {
   preview_import_file,
   preview_project_import_files,
   read_project_document,
+  merge_project_document,
   refresh_project_from_files,
   write_project_document,
 } from "./wasm/pile-plan-wasm/pile_plan_wasm.js";
@@ -100,6 +101,12 @@ export async function readProjectDocumentCore(contents: string): Promise<Project
     if (!projectError) throw error;
     return { status: "invalid", error: projectError };
   }
+}
+
+export async function mergeProjectDocumentCore(opened: string, current: string, edited: string): Promise<string> {
+  if (opened === current) return edited;
+  await ensureWasm();
+  return merge_project_document(opened, current, edited);
 }
 
 export async function writeProjectDocumentCore(draft: ProjectDocumentDraft): Promise<string> {

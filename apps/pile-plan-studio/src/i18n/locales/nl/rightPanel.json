@@ -616,7 +616,7 @@
     "invalidSource": "De brongegevens voor dit voorstel zijn niet bruikbaar.",
     "failed": "Het poervoorstel kon niet worden berekend.",
     "costsIndicative": "Incl. poervoorstellen · indicatieve paalkosten",
-    "exportUnsupported": "CSV/XLSX-export ondersteunt poervoorstellen nog niet. Bewaar het voorstel als IFCPP of exporteer een palenplan zonder voorstellen.",
+    "exportUnsupported": "CSV/XLSX-export ondersteunt poervoorstellen nog niet. Bewaar het voorstel als IFCX of exporteer een palenplan zonder voorstellen.",
     "sourceEditing": "Bronlocaties bewerken; het voorstel volgt na het afronden van deze bewerking.",
     "reset": "Poervoorstel herstellen naar origineel",
     "resetLabel": "Reset"
