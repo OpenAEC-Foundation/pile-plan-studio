@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Linux: the AppImage opens again on computers with a recent graphics driver.
+- The Linux AppImage opens again on computers with a recent graphics driver.
   Its window stayed blank there.
 
 ## 2026.49.0
