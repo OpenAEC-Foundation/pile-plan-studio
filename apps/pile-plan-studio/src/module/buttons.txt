@@ -20,7 +20,6 @@ src/app/session/AppSession.tsx: readOnly ? undefined : setDrivingColorVisibility
 src/app/session/AppSession.tsx: (propertiesVisible) => updateWorkspaceLayout({ propertiesVisible }) # personal panel layout
 src/app/session/AppSession.tsx: (group, expanded) => updateWorkspaceLayout( group === "inputSources" ? { inputSourcesExpanded: expanded } : { pilePlansE # personal panel layout
 src/app/session/AppSession.tsx: handleDisplayedStateChange # not yet: connect the remaining panel edits individually
-src/app/session/AppSession.tsx: applyLegendEditor # not yet: combine legend.update and plan.configurations
 src/app/session/AppSession.tsx: handleViewerSelectionChange # not yet: CPT and load point selection drafts
 src/app/session/AppSession.tsx: handleSourceLoadPointSelection # not yet: CPT and load point selection drafts
 src/app/session/AppSession.tsx: handleSourceCptSelection # not yet: CPT and load point selection drafts
@@ -79,17 +78,17 @@ src/components/domain/pile-plan-viewer/PilePlanViewer.tsx # not yet: pointer sel
 src/components/domain/pile-plan-viewer/ViewerFocusButton.tsx # keep focus and viewport resolution in sync with the display
 src/components/domain/pile-plan-viewer/useViewerPointerInteractions.ts # not yet: pointer selections, inspection and filtering in the window
 src/components/domain/pile-plan-viewer/useViewerViewport.ts # keep focus and viewport resolution in sync with the display
-src/components/domain/pile-plans/Legend.tsx # not yet: apply the legend and active configurations as one edit
-src/components/domain/pile-plans/LegendColorPicker.tsx # not yet: apply the legend and active configurations as one edit
-src/components/domain/pile-plans/LegendColorSchemeSelect.tsx # not yet: apply the legend and active configurations as one edit
-src/components/domain/pile-plans/LegendSymbolPicker.tsx # not yet: apply the legend and active configurations as one edit
+src/components/domain/pile-plans/Legend.tsx # gives legend.update when the draft is applied
+src/components/domain/pile-plans/LegendColorPicker.tsx # gives legend.update when the draft is applied
+src/components/domain/pile-plans/LegendColorSchemeSelect.tsx # gives legend.update when the draft is applied
+src/components/domain/pile-plans/LegendSymbolPicker.tsx # gives legend.update when the draft is applied
 src/components/domain/pile-plans/PileNumberingDialog.tsx # keep keyboard events inside this control
 src/components/domain/pile-plans/ilp-optimization/IlpCandidateSelector.tsx # not yet: connect the candidate and limit editors to optimization.settings
 src/components/domain/pile-plans/ilp-optimization/IlpOptimizationSettingsPanel.tsx # not yet: connect the candidate and limit editors to optimization.settings
 src/components/domain/pile-plans/ilp-optimization/IlpPileCountSelector.tsx # not yet: connect the candidate and limit editors to optimization.settings
-src/components/domain/pile-plans/legend-editor/LegendConflictNotice.tsx # not yet: apply the legend and active configurations as one edit
-src/components/domain/pile-plans/legend-editor/LegendEditor.tsx # not yet: apply the legend and active configurations as one edit
-src/components/domain/pile-plans/legend-editor/LegendEditorItemRow.tsx # not yet: apply the legend and active configurations as one edit
+src/components/domain/pile-plans/legend-editor/LegendConflictNotice.tsx # gives legend.update when the draft is applied
+src/components/domain/pile-plans/legend-editor/LegendEditor.tsx # gives legend.update when the draft is applied
+src/components/domain/pile-plans/legend-editor/LegendEditorItemRow.tsx # gives legend.update when the draft is applied
 src/components/domain/project/ProjectInformationDialog.tsx # keep keyboard events inside this control
 src/components/domain/project/SampleProjectTour.tsx # advance or dismiss the interactive tour
 src/components/domain/project/UnsavedChangesDialog.tsx # keep keyboard events inside this control

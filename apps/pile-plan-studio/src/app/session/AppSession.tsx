@@ -46,7 +46,7 @@ import { execute, getState, NotNow, openText, runCommand, subscribe } from "../.
 import { getMarker } from "../../module/module.ts";
 import { useSyncExternalStore } from "react";
 import { useMcpDerivedState } from "../mcp/useMcpDerivedState.ts";
-import { prepareLegendEditorEdit, prepareProjectDocumentEdit,
+import { legendEditorParameters, prepareLegendEditorEdit, prepareProjectDocumentEdit,
   preparePileCostCatalogEdit, preparePileCostCatalogDefaultEdit, prepareMergedPileCostCatalogEdit,
   type PreparedProjectDocumentEdit } from "../project/projectEditOperations.ts";
 import type { CostCatalogAction } from "../../core/settingsEditCoreClient.ts";
@@ -1049,8 +1049,16 @@ export default function AppSession({
     }
   };
 
-  const applyLegendEditor = (draft: LegendEditorDraft, enableTipLevelRegions: boolean) =>
-    applyValidatedProjectEdit((state) => prepareLegendEditorEdit(state, draft, enableTipLevelRegions));
+  const applyLegendEditor = async (draft: LegendEditorDraft, enableTipLevelRegions: boolean) => {
+    if (!isDesktop) return applyValidatedProjectEdit((state) => prepareLegendEditorEdit(state, draft, enableTipLevelRegions));
+    try {
+      await execute("legend.update", legendEditorParameters(projectState, draft, enableTipLevelRegions));
+      return true;
+    } catch {
+      showActionNotice(t("projectEdit.failed"), "error");
+      return false;
+    }
+  };
 
   const applyCostCatalogEdit = (actions: CostCatalogAction[]) =>
     isDesktop && actions.length && actions.length <= 500 ? execute("cost.edit", { actions }).then(() => true) :

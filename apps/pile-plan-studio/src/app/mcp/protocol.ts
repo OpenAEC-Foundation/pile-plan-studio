@@ -223,7 +223,7 @@ export type WriteToolArguments = {
   pile_edit_cost_catalog_bulk: { actions: CostCatalogAction[] };
   pile_set_optimization_settings: { settings: OptimizationPatch };
   pile_set_active_configurations: EditArguments<"active_configurations">;
-  pile_set_legend_settings: EditArguments<"legend_settings">;
+  pile_set_legend_settings: EditArguments<"legend_settings"> & { configurations?: EditArguments<"active_configurations"> };
   pile_set_project_properties: EditArguments<"project_properties">;
   pile_edit_load_points_bulk: EditArguments<"load_points">;
   pile_edit_cpts_bulk: EditArguments<"cpts">;

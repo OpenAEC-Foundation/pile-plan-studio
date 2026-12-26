@@ -35,7 +35,13 @@ test("build, validate, save and reopen the project through commands", async () =
   await change("cpt.selectBatch", { changes: [{ load_point_id: 2, cpt_ids: [1] }] });
   await change("cpt.automatic", { load_point_id: 2 });
   await change("optimization.settings", { settings: { skip_unsolvable_units: true } });
-  await change("legend.update", { legend: projectLegendToDocument(getProject().pileLegend), show_tip_level_regions: true });
+  const legend = projectLegendToDocument(getProject().pileLegend);
+  const beforeLegend = write("ifcx");
+  await assert.rejects(run("legend.update", { legend, show_tip_level_regions: true,
+    configurations: { plan_id, pile_sizes_mm: [999], pile_tip_levels_mm: [-12000] } }));
+  assert.ok(write("ifcx") === beforeLegend);
+  await change("legend.update", { legend, show_tip_level_regions: true,
+    configurations: { plan_id, pile_sizes_mm: [350], pile_tip_levels_mm: [-12000] } });
   await change("driving.status", { load_point_ids: [1], status: "deviation", reason: "Recheck" });
   await change("driving.status", { load_point_ids: [1], status: null });
   await change("group.settings", { automatic: false });
