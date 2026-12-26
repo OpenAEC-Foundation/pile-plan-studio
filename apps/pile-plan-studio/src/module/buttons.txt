@@ -11,9 +11,8 @@ src/app/session/AppSession.tsx: () => void runStartAction(() => openSampleProjec
 src/app/session/AppSession.tsx: () => void runStartAction(() => openSampleProject(true)) # not yet: open the bundled example and tour
 src/app/session/AppSession.tsx: removeRecentProject # manage the recent files list
 src/app/session/AppSession.tsx: (_mode, name, sources, properties) => importNewProject(name, sources, properties) # not yet: import wizard, mapped source refresh and location review
-src/app/session/AppSession.tsx: () => { if (!readOnly) startLockEditing(); } # not yet: connect the lock draft to pile.lockBatch
-src/app/session/AppSession.tsx: applyLockEditing # not yet: connect the lock draft to pile.lockBatch
-src/app/session/AppSession.tsx: unlockAllInDraft # not yet: connect the lock draft to pile.lockBatch
+src/app/session/AppSession.tsx: () => { if (!readOnly) startLockEditing(); } # preview the lock draft before Apply
+src/app/session/AppSession.tsx: unlockAllInDraft # preview the lock draft before Apply
 src/app/session/AppSession.tsx: symbolScaleHistory.begin # begin or end the browser slider gesture
 src/app/session/AppSession.tsx: symbolScaleHistory.end # begin or end the browser slider gesture
 src/app/session/AppSession.tsx: (explorerVisible) => updateWorkspaceLayout({ explorerVisible }) # personal panel layout
@@ -27,7 +26,6 @@ src/app/session/AppSession.tsx: handleSourceLoadPointSelection # not yet: CPT an
 src/app/session/AppSession.tsx: handleSourceCptSelection # not yet: CPT and load point selection drafts
 src/app/session/AppSession.tsx: clearSourceSelection # not yet: CPT and load point selection drafts
 src/app/session/AppSession.tsx: (file) => { setInitialImportSource({ role: importRoleForSource(activeSourceKind), file }); setBackstageOpen(true); } # not yet: import wizard, mapped source refresh and location review
-src/app/session/AppSession.tsx: pileDriving.setLocationStatuses # not yet: pile driving status edits
 src/app/session/AppSession.tsx: (mode, layout) => { const next = patchUserSettings(userSettingsRef.current, { pileOptionColumns: { ...userSettingsRef.cu # personal panel layout
 src/app/session/AppSession.tsx: patch => updateWorkspaceLayout({ ...(patch.rows === undefined ? {} : { selectionOverviewRows: patch.rows }), ...(patch.c # personal panel layout
 src/app/session/AppSession.tsx: propertiesSplitRatio => updateWorkspaceLayout({ propertiesSplitRatio }) # personal panel layout
@@ -55,6 +53,17 @@ src/app/session/AppSession.tsx: (preferences) => commitUserSettings(patchUserSet
 src/app/session/AppSession.tsx: (scale) => { void applyDesktopInterfaceScale(scale); } # screen scale
 src/app/session/AppSession.tsx: () => resolveProjectReplacement(true) # answer the unsaved changes prompt
 src/app/session/AppSession.tsx: async name => { if (await saveDocsProject(name)) setDocsSaveAsOpen(false); else throw new Error(t("supercloud.saveFailed # SuperCloud save dialog
+src/components/template/TitleBar.tsx: event => { if (event.key === " " || event.key === "Enter") event.stopPropagation(); } # keep shortcut in the title bar
+src/components/template/TitleBar.tsx: projectAction # gives file.save or file.saveAs
+src/components/template/TitleBar.tsx: async () => { setUpdating(true); try { await startUpdate(); } catch { window.alert(t("settings:mcp.updateFailed")); } fi # only a person installs an update
+src/components/template/backstage/Backstage.tsx: () => void onSaveProject().then(onClose) # gives file.save or file.saveAs
+src/components/template/backstage/Backstage.tsx: () => void onSaveProjectAs().then(onClose) # gives file.saveAs
+src/components/template/backstage/Backstage.tsx: () => { onClose(); import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close() ); } # close the window
+src/components/template/backstage/Backstage.tsx: () => runExport(onDownloadProject) # browser download dialog
+src/components/template/backstage/Backstage.tsx: quadrant_symbols => { setQuadrantsByPlan(previous => new Map(previous).set(cadPlanId, quadrant_symbols)); closeQuadrants # not yet: configured CAD export and browser CAD tab
+src/components/template/backstage/Backstage.tsx: () => runExport(() => onExportCadDrawing(cadFormat, drawingOptions, cadPlanId)) # not yet: configured CAD export and browser CAD tab
+src/components/template/backstage/Backstage.tsx: () => runExport(() => onExportCadDrawing("pdf", drawingOptions, cadPlanId)) # not yet: configured CAD export and browser CAD tab
+src/components/template/backstage/Backstage.tsx: () => runExport(() => onOpenCadDrawing(drawingOptions, cadPlanId)) # not yet: configured CAD export and browser CAD tab
 src/app/supercloud/DocsSaveAsDialog.tsx # SuperCloud host file chooser
 src/components/domain/exports/CadQuadrantDialog.tsx # not yet: custom quadrant patterns for export.dwg and export.dxf
 src/components/domain/exports/ExportColumnsEditor.tsx # not yet: configurable table and revision export
@@ -97,8 +106,8 @@ src/components/domain/right-panel/MissingCptPopover.tsx # not yet: connect draft
 src/components/domain/right-panel/PanelControls.tsx # not yet: shared panel fields commit through their owning editors
 src/components/domain/right-panel/PileCapChangesPanel.tsx # proposal drafts and comparison display, confirmed edits give cap.edit
 src/components/domain/right-panel/PileCapProposalControl.tsx # proposal drafts and comparison display, confirmed edits give cap.edit
-src/components/domain/right-panel/PileDrivingChecks.tsx # not yet: import driving records, review matches and set statuses
-src/components/domain/right-panel/PileDrivingPanel.tsx # not yet: import driving records, review matches and set statuses
+src/components/domain/right-panel/PileDrivingChecks.tsx # not yet: import driving records, review matches and change check settings
+src/components/domain/right-panel/PileDrivingPanel.tsx # not yet: import driving records, review matches and change check settings
 src/components/domain/right-panel/PileOptionColumns.tsx # local column layout, selection list and panel size
 src/components/domain/right-panel/RightPanel.tsx # not yet: pointer selections, inspection and filtering in the window
 src/components/domain/right-panel/SelectionOverview.tsx # local column layout, selection list and panel size
@@ -112,18 +121,7 @@ src/components/domain/source-data/SourceDataViewer.tsx # not yet: pointer select
 src/components/template/ApplicationTooltip.tsx # local focus, keyboard handling and input preview
 src/components/template/InterfaceScaleNotice.tsx # local focus, keyboard handling and input preview
 src/components/template/NumericValueInput.tsx # local focus, keyboard handling and input preview
-src/components/template/TitleBar.tsx: event => { if (event.key === " " || event.key === "Enter") event.stopPropagation(); } # keep shortcut in the title bar
-src/components/template/TitleBar.tsx: projectAction # gives file.save or file.saveAs
-src/components/template/TitleBar.tsx: async () => { setUpdating(true); try { await startUpdate(); } catch { window.alert(t("settings:mcp.updateFailed")); } fi # only a person installs an update
 src/components/template/backstage/AboutPanel.tsx # window controls and external links
-src/components/template/backstage/Backstage.tsx: () => void onSaveProject().then(onClose) # gives file.save or file.saveAs
-src/components/template/backstage/Backstage.tsx: () => void onSaveProjectAs().then(onClose) # gives file.saveAs
-src/components/template/backstage/Backstage.tsx: () => { onClose(); import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close() ); } # close the window
-src/components/template/backstage/Backstage.tsx: () => runExport(onDownloadProject) # browser download dialog
-src/components/template/backstage/Backstage.tsx: quadrant_symbols => { setQuadrantsByPlan(previous => new Map(previous).set(cadPlanId, quadrant_symbols)); closeQuadrants # not yet: configured CAD export and browser CAD tab
-src/components/template/backstage/Backstage.tsx: () => runExport(() => onExportCadDrawing(cadFormat, drawingOptions, cadPlanId)) # not yet: configured CAD export and browser CAD tab
-src/components/template/backstage/Backstage.tsx: () => runExport(() => onExportCadDrawing("pdf", drawingOptions, cadPlanId)) # not yet: configured CAD export and browser CAD tab
-src/components/template/backstage/Backstage.tsx: () => runExport(() => onOpenCadDrawing(drawingOptions, cadPlanId)) # not yet: configured CAD export and browser CAD tab
 src/components/template/feedback/FeedbackDialog.tsx # personal feedback and screen capture require a person
 src/components/template/ribbon/Ribbon.tsx # ribbon mode and native keyboard handling
 src/components/template/ribbon/RibbonNumericValue.tsx # local focus, keyboard handling and input preview

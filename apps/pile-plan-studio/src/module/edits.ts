@@ -1,3 +1,5 @@
+import { setManualPileDrivingReason, setManualPileDrivingStatuses } from "../domain/pile-driving/pileDrivingStatuses.ts";
+import type { PileDrivingStatus } from "../core/pileDrivingCoreClient.ts";
 import { previewPileNumberingCore } from "../core/exportRevisionCoreClient.ts";
 import { DEFAULT_EXPORT_OPTIONS } from "../core/exportRevisionContract.ts";
 import type { PileNumberingRequest } from "../core/pileNumbering.ts";
@@ -62,4 +64,22 @@ export async function numberPiles(state: ProjectState, params: Params) {
     rule: { ...DEFAULT_EXPORT_OPTIONS.mark.rule, ...params.rule as object },
   });
   return { next: applyPileNumbers(state, scope, preview.changes), preview };
+}
+
+export function drivingStatus(state: ProjectState, params: Params) {
+  const ids = params.load_point_ids as number[];
+  const known = new Set(state.loadPoints.map(point => point.id));
+  if (!ids.length || ids.some(id => !known.has(id))) throw new Error("Choose existing load points.");
+  const old = state.pileDriving ?? { files: [] };
+  let next = old;
+  if (params.status !== undefined) next = setManualPileDrivingStatuses(old, ids, params.status as PileDrivingStatus | null);
+  if (typeof params.reason === "string") {
+    const manual = new Set(next.manual_statuses?.map(entry => entry.load_point_id));
+    if (ids.some(id => !manual.has(id))) throw new Error("Set a manual status before adding a reason.");
+    next = setManualPileDrivingReason(next, ids, params.reason);
+  } else if (params.status === undefined) throw new Error("Choose a status or edit its reason.");
+  if (next === old) return state;
+  const keep = next.files.length || next.shared_match_by || next.shared_table || next.check_settings
+    || next.shared_ignore_csv_leading_zeros !== undefined || next.manual_statuses?.length;
+  return { ...state, pileDriving: keep ? next : undefined };
 }

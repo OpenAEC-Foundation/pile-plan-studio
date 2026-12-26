@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initSync } from "../core/wasm/pile-plan-wasm/pile_plan_wasm.js";
+import { projectLegendToDocument } from "../domain/project/projectContent.ts";
 import { create, getProject, open, run, write } from "./module.ts";
 
 initSync({ module: readFileSync(new URL("../core/wasm/pile-plan-wasm/pile_plan_wasm_bg.wasm", import.meta.url)) });
@@ -26,10 +27,31 @@ test("build, validate, save and reopen the project through commands", async () =
   await change("cpt.edit", { actions: [{ action: "add", item: { id: 1, name: "CPT A", x_mm: 900, y_mm: 0 } }] });
   await change("advice.edit", { actions: [{ action: "add", item: { cpt_id: 1, pile_size_mm: 350, pile_tip_level_m: -12, frd_kn: 700 } }] });
   await change("cost.add", { item: { pile_size_mm: 350, shape: "square", cost_per_m3: 210 } });
+  await change("cost.update", { pile_size_mm: 350, cost_per_m3: 220 });
+  await change("cost.edit", { actions: [{ action: "add", item: { pile_size_mm: 500, shape: "round", cost_per_m3: 200 } }] });
+  await change("cost.remove", { pile_size_mm: 500 });
+  await change("cpt.settings", { settings: { max_distance_m: 30 }, overwrite_manual_selections: false });
+  await change("cpt.settingsBatch", { changes: [{ load_point_id: 1, settings: { max_distance_m: 15 }, overwrite_manual_selections: false }] });
+  await change("cpt.selectBatch", { changes: [{ load_point_id: 2, cpt_ids: [1] }] });
+  await change("cpt.automatic", { load_point_id: 2 });
+  await change("optimization.settings", { settings: { skip_unsolvable_units: true } });
+  await change("legend.update", { legend: projectLegendToDocument(getProject().pileLegend), show_tip_level_regions: true });
+  await change("driving.status", { load_point_ids: [1], status: "deviation", reason: "Recheck" });
+  await change("driving.status", { load_point_ids: [1], status: null });
+  await change("group.settings", { automatic: false });
+  await change("group.join", { load_point_ids: [1, 2] });
+  await change("group.separate", { load_point_id: 1 });
+  await change("group.join", { load_point_ids: [1, 2] });
+  await change("group.separateBatch", { load_point_ids: [1] });
+  await change("group.join", { load_point_ids: [1, 2] });
+  await change("group.reset", {});
   await change("plan.configurations", { plan_id, pile_sizes_mm: [350], pile_tip_levels_mm: [-12000] });
   await change("cpt.select", { load_point_id: 1, cpt_ids: [1] });
   await change("group.join", { load_point_ids: [1, 2] });
   await change("pile.assign", { plan_id, load_point_id: 1, pile_size_mm: 350, pile_tip_level_mm: -12000 });
+  await change("pile.clear", { plan_id, load_point_id: 1 });
+  await change("pile.assignBatch", { plan_id, changes: [{ load_point_id: 1, configuration: { pile_size_mm: 350, pile_tip_level_mm: -12000 } }] });
+  await change("pile.lockBatch", { plan_id, changes: [{ load_point_id: 1, locked: true }] });
   await change("pile.lock", { plan_id, load_point_id: 2, locked: true });
   await change("drawing.update", { showGrid: false, symbolScalePercent: 120, maximum: 0.9 });
   await change("pile.number", { mode: "renumber", start: "01", prefix: "A" });
@@ -39,6 +61,7 @@ test("build, validate, save and reopen the project through commands", async () =
   await change("plan.create", {});
   await change("plan.delete", { plan_id: getProject().activePilePlanId });
   await change("plan.duplicate", { plan_id });
+  await change("plan.activate", { plan_id });
   await change("plan.rename", { plan_id, name: "First" });
   assert.equal(getProject().pilePlans.length, 2);
   assert.equal(getProject().selectedPileConfigurationsByLoadPoint.size, 2);
@@ -62,4 +85,33 @@ test("shared IFCX, complete plan and legacy IFCPP keep their bytes", async () =>
     await open(saved, "ifcx");
     assert.equal(getProject().name, "Renamed");
   }
+});
+
+test("validate source files and a plan in the command session without background tasks", async () => {
+  await create();
+  const begin = await run("source.begin", { mode: "new_project", project_name: "Jetty", pile_head_level_m: -0.5, currency_code: "EUR" });
+  const source = { transaction_id: begin.transaction_id };
+  for (const { role, example } of (await run("source.requirements", {})).roles) {
+    await run("source.append", { ...source, role, file_name: role + ".csv", chunk_index: 0, text: example, final: true });
+  }
+  const validated = await run("source.validate", source);
+  assert.equal(validated.status, "ready", JSON.stringify(validated.error));
+  await run("source.apply", { ...source, validation_id: validated.validation_id });
+  const imported = write("ifcx");
+  await open(imported, "ifcx");
+  assert.equal(getProject().name, "Jetty");
+  assert.equal(getProject().loadPoints.length, 1);
+  const { transaction_id } = await run("planImport.begin", { file_name: "pier.csv", coordinate_tolerance_mm: 0,
+    import_pile_assignments: true, import_cpt_selections: false });
+  await run("planImport.append", { transaction_id, chunk_index: 0, final: true,
+    text: (await run("planImport.requirements", {})).example.replace("1,1000,1500,80", "1,0,0,1200") });
+  await run("planImport.validate", { transaction_id });
+  const preview = await run("planImport.status", { transaction_id });
+  assert.equal(preview.status, "ready", JSON.stringify(preview));
+  await run("planImport.apply", { transaction_id, validation_id: preview.validation_id, allow_partial_import: false });
+  const saved = write("ifcx");
+  await open(saved, "ifcx");
+  assert.equal(getProject().pilePlans.length, 2);
+  assert.equal(getProject().selectedPileConfigurationsByLoadPoint.get(1)?.pile_size_mm, 320);
+  assert.ok(saved === write("ifcx"));
 });

@@ -1,10 +1,10 @@
-import { caps, drawingSettings, freshPlan, numberPiles } from "./edits.ts";
+import { drivingStatus, caps, drawingSettings, freshPlan, numberPiles } from "./edits.ts";
 import commands from "./commands.json" with { type: "json" };
 import type { Params } from "../openaec-kit/session.ts";
 import { projectOpenFilter } from "../domain/project/projectDestination.ts";
 import { newId } from "../openaec-kit/ids.ts";
 import { blank, inspect, read } from "./document.ts";
-import { snapshot } from "./analysis.ts";
+import { finishImport, snapshot } from "./analysis.ts";
 import { exportPlan, preview } from "./outputs.ts";
 import { optimize } from "./optimization.ts";
 import { writeProjectDocumentCore } from "../core/projectCoreClient.ts";
@@ -36,6 +36,7 @@ async function replace(state: ProjectState) {
   project = state;
   marker = { project_instance_id: newId(), project_revision: 0 };
   currentOptimization = undefined;
+  staged = importView = undefined;
   sources.dispose();
   plans.dispose();
   sources = sourceSession();
@@ -70,6 +71,7 @@ export async function commit(state: ProjectState) {
 
 const access = { currentState: getProject, currentMarker: getMarker, canEdit: () => true };
 let staged: ProjectState | undefined;
+let importView: ProjectState | undefined;
 function sourceSession() {
   return createSourceImportSession(createSourceImportOperations({
     ...access, requirements: sourceImportRequirements, defaultPlanName: () => "Base plan",
@@ -83,6 +85,8 @@ function sourceSession() {
 function planSession() {
   return createPilePlanImportSession(createPilePlanImportOperations({
     ...access, requirements: pilePlanImportRequirements, currentGroups: () => groups,
+    // The import checks its staged result before publishing the transaction.
+    currentState: () => staged ?? importView ?? project,
     commit: update => { staged = update(project); },
   }), true);
 }
@@ -100,6 +104,10 @@ export async function run(id: string, params: Params) {
   if (id === "document.preview") return preview(project);
   const command = commands.find(entry => entry.id === id);
   if (!command) throw new Error(`Unknown command ${id}.`);
+  if (id === "driving.status") {
+    await commit(drivingStatus(project, params));
+    return { ...marker };
+  }
   if (id === "drawing.update") {
     await commit(drawingSettings(project, params));
     return { ...marker };
@@ -128,6 +136,7 @@ export async function run(id: string, params: Params) {
     expected_project_instance_id: marker.project_instance_id, expected_project_revision: marker.project_revision, ...params,
   } : params;
   groups = view.groups.groups;
+  importView = id === "planImport.validate" ? view.state : undefined;
   staged = undefined;
   const answer = await routePileTool(view, command.operation, args, async (input, name, values) => {
     const prepared = await prepareMcpWrite(input, name, values, { language: "en" });
@@ -144,7 +153,8 @@ export async function run(id: string, params: Params) {
   (_, name, values) => plans.call(name, values, marker));
   if (staged) {
     if (!view.isCurrent()) throw new Error("The project changed during the command.");
-    await commit(staged);
+    await commit(id === "source.apply" ? await finishImport(staged, marker) : staged);
   }
+  staged = importView = undefined;
   return { ...answer.data, ...marker };
 }

@@ -1106,7 +1106,20 @@ export default function AppSession({
   };
   const cancelLockEditing = () => setProjectState(cancelLoadPointLockEditing);
   const unlockAllInDraft = () => setProjectState(clearLoadPointLockDraft);
-  const applyLockEditing = () => commitProjectState(finishLoadPointLockEditing);
+  const applyLockEditing = async () => {
+    const { loadPointLockDraft: draft, activePilePlanId: plan_id, pilePlans } = projectState;
+    if (!isDesktop || !draft) return commitProjectState(finishLoadPointLockEditing);
+    const previous = new Set(getActiveLockedLoadPointIds(pilePlans, plan_id));
+    const changes = [...new Set([...previous, ...draft])].filter(id => previous.has(id) !== draft.has(id))
+      .map(load_point_id => ({ load_point_id, locked: draft.has(load_point_id) }));
+    if (changes.length > 500) return commitProjectState(finishLoadPointLockEditing);
+    try {
+      if (changes.length) await execute("pile.lockBatch", { plan_id, changes });
+      setProjectState(current => current.loadPointLockDraft !== draft ? current : {
+        ...current, loadPointLockDraft: null, loadPointLockSelectionSnapshot: null,
+      });
+    } catch { showActionNotice(t("projectEdit.failed"), "error"); }
+  };
 
   const renameProjectPilePlan = (pilePlanId: string, name: string) => {
     if (isDesktop) return runCommand("plan.rename", { plan_id: pilePlanId, name });
@@ -2156,7 +2169,9 @@ export default function AppSession({
             pileDriving={rightTaskPanel === "pile-driving" ? <PileDrivingPanel
               planName={drivingPlan?.name}
               pileNumbers={drivingPlan?.revitMarksByLoadPoint}
-              driving={pileDriving}
+              driving={isDesktop ? { ...pileDriving,
+                setLocationStatusReason: (load_point_ids, reason) => runCommand("driving.status", { load_point_ids, reason }),
+              } : pileDriving}
               readOnly={readOnly}
               selectedLoadPointIds={ilp.displayState.selectedLoadPointIds}
               selectionDisabled={drivingSelectionDisabled}
@@ -2164,7 +2179,8 @@ export default function AppSession({
               showStatusColors={showDrivingColors}
               onShowStatusColorsChange={setDrivingColorVisibility}
               locationStatuses={drivingLocationAssessments}
-              onStatusChange={pileDriving.setLocationStatuses}
+              onStatusChange={isDesktop ? (load_point_ids, status) =>
+                runCommand("driving.status", { load_point_ids, status }) : pileDriving.setLocationStatuses}
               onNeighborhoodChange={changeDrivingNeighborhood}
               onSelect={selectAndFocusLoadPoints}
               onClose={() => { setDrivingInspection(null); setRightTaskPanel(null); }}
