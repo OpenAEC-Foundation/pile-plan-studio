@@ -155,6 +155,11 @@ export async function run(id: string, params: Params) {
   if (id === "document.preview") return preview(project);
   const command = commands.find(entry => entry.id === id);
   if (!command) throw new Error(`Unknown command ${id}.`);
+  if ((id.startsWith("export.") || id === "source.apply" || id === "planImport.apply")
+    && ((params.expected_project_instance_id !== undefined && params.expected_project_instance_id !== marker.project_instance_id)
+      || (params.expected_project_revision !== undefined && params.expected_project_revision !== marker.project_revision))) {
+    throw new Error("The project changed. Review the preview again.");
+  }
   if (id === "project.sample") {
     const sample = await import("../../../../sample_project/sample_project.ifcx?raw");
     await commit(await read(sample.default));
@@ -231,7 +236,9 @@ export async function run(id: string, params: Params) {
   if (id.startsWith("export.")) return exportPlan(view.state, id.slice(7), params);
   const operation = id === "source.create" ? "pile_apply_source_import" : command.operation;
   if (!operation) throw new Error(`The session handles ${id}.`);
-  const args = "expected_project_instance_id" in command.params.properties ? {
+  const stagedImport = id === "source.apply" || id === "planImport.apply";
+  const args = stagedImport ? Object.fromEntries(Object.entries(params).filter(([key]) => !key.startsWith("expected_project_")))
+    : "expected_project_instance_id" in command.params.properties ? {
     expected_project_instance_id: marker.project_instance_id, expected_project_revision: marker.project_revision, ...params,
   } : params;
   groups = view.groups.groups;

@@ -68,7 +68,9 @@ export function previewDriving(state: ProjectState) {
 
 export function drivingRecords(state: ProjectState, records: ProjectPileDriving | null): ProjectState {
   const manual = state.pileDriving?.manual_statuses;
-  const next = { ...(records ?? { files: [] }), manual_statuses: manual };
+  const next = { ...(records ?? { files: [] }) };
+  if (manual?.length) next.manual_statuses = manual;
+  else delete next.manual_statuses;
   const hasContent = next.files.length || next.shared_match_by || next.shared_table || next.check_settings
     || next.shared_ignore_csv_leading_zeros !== undefined || manual?.length;
   return { ...state, pileDriving: hasContent ? next : undefined };

@@ -272,6 +272,8 @@ test("mapped import, matching, custom export and driving records use one documen
   assert.equal(write("ifcx"), snapshot);
   const links = [{ old_id: point.id, new_id: match.new_locations[0].id }];
   const decisions = { links, added: [], removed: [] };
+  await assert.rejects(run("source.apply", { sources: loads, decisions, expected_project_revision: 999 }), /changed/);
+  assert.equal(write("ifcx"), snapshot);
   await run("source.apply", { sources: loads, decisions });
   const options = (await import("../core/exportRevisionContract.ts")).DEFAULT_EXPORT_OPTIONS;
   const preview = await run("export.preview", { options: { ...options, columns: [
@@ -294,6 +296,11 @@ test("mapped import, matching, custom export and driving records use one documen
   assert.equal(getProject().pileDriving?.files[0].file_name, "driver.csv");
   const checked = await run("driving.preview", {});
   assert.equal(checked.files.length, 1);
+  await run("driving.status", { load_point_ids: [point.id], status: "deviation", reason: "Recheck" });
   await run("driving.update", { records: null });
+  await open(write("ifcx"), "ifcx");
+  assert.deepEqual(getProject().pileDriving?.files, []);
+  assert.equal(getProject().pileDriving?.manual_statuses?.[0].reason, "Recheck");
+  await run("driving.status", { load_point_ids: [point.id], status: null });
   assert.equal(getProject().pileDriving, undefined);
 });
