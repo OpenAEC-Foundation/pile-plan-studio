@@ -47,6 +47,10 @@ pub struct Command {
     pub needs_app: bool,
     /// It changes the document or writes a file.
     pub changes: bool,
+    /// It makes another document, such as an import of a whole project, beside or in the place of the one in front: the
+    /// session starts an empty document first, and the result is in no file. Without tabs it takes `discard`, as `file.new`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub new_document: bool,
     /// Other English words that people use for it, such as `holiday` for `calendar.update`. Only the search reads them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keywords: Vec<String>,
@@ -54,7 +58,7 @@ pub struct Command {
 
 impl Command {
     pub fn new(id: &str, description: &str) -> Self {
-        Self { id: id.into(), description: description.into(), params: json!({ "type": "object", "properties": {}, "additionalProperties": false }), needs_app: false, changes: false, keywords: Vec::new() }
+        Self { id: id.into(), description: description.into(), params: json!({ "type": "object", "properties": {}, "additionalProperties": false }), needs_app: false, changes: false, new_document: false, keywords: Vec::new() }
     }
 
     /// A parameter with its JSON Schema.
@@ -80,6 +84,11 @@ impl Command {
 
     pub fn changes(mut self) -> Self {
         self.changes = true;
+        self
+    }
+
+    pub fn new_document(mut self) -> Self {
+        (self.changes, self.new_document) = (true, true);
         self
     }
 
