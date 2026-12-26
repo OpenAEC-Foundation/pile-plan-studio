@@ -1441,7 +1441,9 @@ export default function AppSession({
       && projectState.loadPointLockDraft === null && projectState.loadPoints.length > 0
       && projectState.pileOptionsByLoadPointId.size === projectState.loadPoints.length,
     commitProjectState, pilePlanLanguage(),userSettings.preferences.optimizationTimeLimitSeconds);
-  useEffect(() => { ilp.setNewPlanName(null); }, [exportMarker.project_instance_id, ilp.setNewPlanName]);
+  // Undo gives the module the project again under another instance id, but it is the same document on the screen.
+  const documentId = isDesktop ? file.front : exportMarker.project_instance_id;
+  useEffect(() => { ilp.setNewPlanName(null); }, [documentId, ilp.setNewPlanName]);
   const mcpOptimizationRef=useRef(ilp);
   mcpOptimizationRef.current=ilp;
   const showingOptimizationPreview=ilp.displayState!==projectState;
@@ -2058,7 +2060,7 @@ export default function AppSession({
   }
 
   return (
-    <LoadDirectionProvider><LocationMatchingSurfaceContext.Provider value={matchingSurface.value} key={exportMarker.project_instance_id}>
+    <LoadDirectionProvider><LocationMatchingSurfaceContext.Provider value={matchingSurface.value} key={documentId}>
       <ApplicationTooltip/>
       <div className="app-shell"
         ref={appShellRef}
@@ -2294,7 +2296,7 @@ export default function AppSession({
               pileNumbers={drivingPlan?.revitMarksByLoadPoint}
               driving={isDesktop ? { ...pileDriving,
                 setLocationStatusReason: (load_point_ids, reason) => {
-                  if (readOnly || drivingSelectionDisabled || projectStateRef.current !== projectState) return false;
+                  if (readOnly || drivingSelectionDisabled) return false;
                   runCommand("driving.status", { load_point_ids, reason });
                   return true;
                 },
