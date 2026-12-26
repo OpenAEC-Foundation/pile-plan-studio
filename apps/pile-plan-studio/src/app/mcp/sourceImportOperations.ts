@@ -22,7 +22,7 @@ type Dependencies = {
   isDirty: () => boolean;
   defaultPlanName: () => string;
   personalCostDefault: () => PileCostSettings | null;
-  builtInCostDefault: PileCostSettings;
+  builtInCostDefault: PileCostSettings | (() => Promise<PileCostSettings>);
   installRefresh: (state: ProjectState) => void;
   installNewProject: (state: ProjectState) => void;
 };
@@ -97,7 +97,9 @@ export function createSourceImportOperations(
         ...(replacing ? { defaultPilePlanName: dependencies.defaultPlanName() } : {}),
       }, imported.keys);
       if (replacing) {
-        const costs = await core.prepareCosts(state, dependencies.personalCostDefault(), dependencies.builtInCostDefault);
+        const catalog = dependencies.builtInCostDefault;
+        const builtIn = typeof catalog === "function" ? await catalog() : catalog;
+        const costs = await core.prepareCosts(state, dependencies.personalCostDefault(), builtIn);
         requireApply(marker, true);
         dependencies.installNewProject(costs.update(state));
       } else {

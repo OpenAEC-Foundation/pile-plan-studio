@@ -15,7 +15,7 @@ export function prepareOptimizationStart(snapshot:McpSnapshot,args:Record<string
   const ids=args.target_load_point_ids;
   if(ids!==undefined){
     const known=new Set(state.loadPoints.map(point=>point.id));
-    if(!Array.isArray(ids)||!ids.length||ids.length>1000||new Set(ids).size!==ids.length
+    if(!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length
       ||ids.some(id=>!Number.isInteger(id)||!known.has(id)))throw new McpReadError("invalid_target_load_point_ids");
   }
   const seconds=Object.prototype.hasOwnProperty.call(args,"time_limit_seconds")?args.time_limit_seconds:preferenceSeconds;

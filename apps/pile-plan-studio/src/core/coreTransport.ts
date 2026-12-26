@@ -28,9 +28,20 @@ export function initializeWasm(initialize: () => Promise<unknown>): Promise<void
   return pending;
 }
 
+// The headless host uses JSON. Unlike Tauri IPC it serializes typed arrays
+// as objects with numeric keys, including those nested inside a source list.
+function nativeArguments(value: unknown): unknown {
+  if (value instanceof Uint8Array) return Array.from(value);
+  if (Array.isArray(value)) return value.map(nativeArguments);
+  if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, nativeArguments(item)]));
+  }
+  return value;
+}
+
 export async function invokeDesktop<T>(command: string, args: InvokeArgs): Promise<T> {
   if (headless) {
-    const reply = await host.call<{ result: T; error?: unknown }>(command, args);
+    const reply = await host.call<{ result: T; error?: unknown }>(command, nativeArguments(args));
     if ("error" in reply) throw reply.error;
     return reply.result;
   }

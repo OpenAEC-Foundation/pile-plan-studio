@@ -36,3 +36,15 @@ describe("MCP optimization controls",()=>{
     assert.throws(()=>prepareOptimizationStart(snapshot,{plan_id,limit_scope:"invalid"},600),/invalid_limit_scope/);
   });
 });
+
+it("can optimize every selected point in a large plan", () => {
+  const loadPoints = Array.from({ length: 1001 }, (_, index) => ({ ...state.loadPoints[0], id: index + 1 }));
+  const target_load_point_ids = loadPoints.map(point => point.id);
+  const commands = JSON.parse(readFileSync("src/module/commands.json", "utf8"));
+  const start = commands.find((command: { id: string }) => command.id === "optimization.start");
+  assert.equal(start.params.properties.target_load_point_ids.maxItems, undefined);
+  const input = { ...snapshot, state: { ...state, loadPoints } };
+  assert.deepEqual(prepareOptimizationStart(input, { plan_id, target_load_point_ids }, 600).targetLoadPointIds,
+    target_load_point_ids);
+  assert.throws(() => prepareOptimizationStart(input, { plan_id, target_load_point_ids: [1, 1] }, 600));
+});

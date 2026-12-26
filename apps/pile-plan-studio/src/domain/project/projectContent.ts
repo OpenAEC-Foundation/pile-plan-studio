@@ -300,7 +300,7 @@ function legendValueToDocument(item: LegendItems["pileSizes"][number]): IfcppLeg
   };
 }
 
-function analysisInvalidation(
+export function analysisInvalidation(
   before: ProjectContent,
   after: ProjectContent,
 ): AnalysisInvalidation {

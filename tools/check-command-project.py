@@ -109,7 +109,76 @@ def check_shared(cli, folder):
             print(original.name, "refused conflicting edits without altering the file.")
 
 
+def check_legacy(cli, folder):
+    checks = Path(__file__).resolve().parents[1] / "openaec" / "check"
+    sys.path.insert(0, str(checks))
+    from check_tool import Tool, Assistant
+
+    original = checks.parents[1] / "schemas/ifcpp/fixtures/minimal.ifcpp"
+    project = folder / "import.ifcpp"
+    shutil.copy(original, project)
+    change = {"name": "Pier", "pile_head_level_m": -0.5, "currency_code": "EUR"}
+    tool = Tool(cli, folder)
+    code, _, error = tool.run("run", "--in", project, "--cmd", "project.update=" + json.dumps(change),
+                              "--cmd", "file.save")
+    assert code != 0 and project.read_bytes() == original.read_bytes(), (code, error)
+    with Assistant(tool, "--headless", "--read-root", folder, "--write-root", folder) as session:
+        def call(command, **params):
+            return session.call("pile_command_run", commands=[{"command": command, "params": params}])
+
+        assert call("file.open", path=str(project))[0]
+        assert call("project.update", **change)[0]
+        assert not call("file.save")[0]
+        assert not call("file.saveAs", path=str(project), overwrite=True)[0]
+        copy = folder / "copy.ifcx"
+        assert call("file.saveAs", path=str(copy))[0]
+        assert run(cli, ("project.overview", {}), source=copy)[0]["name"] == "Pier"
+        assert project.read_bytes() == original.read_bytes()
+    print("IFCPP stays read-only across CLI and MCP. Save As creates an IFCX copy.")
+
+
+def check_imports(cli, folder):
+    checks = Path(__file__).resolve().parents[1] / "openaec" / "check"
+    sys.path.insert(0, str(checks))
+    from check_tool import Tool, Assistant
+
+    tool = Tool(cli, folder)
+    with Assistant(tool, "--headless", "--read-root", folder, "--write-root", folder) as session:
+        def call(command, **params):
+            good, text = session.call("pile_command_run", commands=[{"command": command, "params": params}])
+            assert good, (command, text)
+            return json.loads(text)["results"][0]
+
+        source = call("source.begin", mode="new_project", project_name="Jetty", pile_head_level_m=-0.5,
+                      currency_code="EUR")["transaction_id"]
+        for role in call("source.requirements")["roles"]:
+            call("source.append", transaction_id=source, role=role["role"], file_name=role["role"] + ".csv",
+                 chunk_index=0, final=True, text=role["example"])
+        preview = call("source.validate", transaction_id=source)
+        assert preview["status"] == "ready", preview
+        call("source.apply", transaction_id=source, validation_id=preview["validation_id"])
+        assert call("project.overview")["load_point_count"] == 1
+        project = call("document.inspect")
+        assert project["settings"]["pile_costs"]["items"]
+        assert project["active_selected_piles"]
+        plan = call("planImport.begin", file_name="pier.csv", coordinate_tolerance_mm=0,
+                    import_pile_assignments=True, import_cpt_selections=False)["transaction_id"]
+        example = call("planImport.requirements")["example"].replace("1,1000,1500,80", "1,0,0,1200")
+        call("planImport.append", transaction_id=plan, chunk_index=0, final=True, text=example)
+        call("planImport.validate", transaction_id=plan)
+        preview = call("planImport.status", transaction_id=plan)
+        assert preview["status"] == "ready", preview
+        call("planImport.apply", transaction_id=plan, validation_id=preview["validation_id"], allow_partial_import=False)
+        path = folder / "imported.ifcx"
+        call("file.saveAs", path=str(path))
+    assert run(cli, ("project.overview", {}), source=path)[0]["plan_count"] == 2
+    print("Native CSV source and plan imports, default prices and automatic assignment passed.")
+
+
 if __name__ == "__main__":
+    for test in (check_legacy, check_imports):
+        with tempfile.TemporaryDirectory() as work:
+            test(Path(sys.argv[1]).resolve(), Path(work))
     with tempfile.TemporaryDirectory() as work:
         check(Path(sys.argv[1]).resolve(), Path(work))
         check_shared(Path(sys.argv[1]).resolve(), Path(work))

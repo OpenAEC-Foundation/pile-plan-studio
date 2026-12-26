@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initSync } from "../core/wasm/pile-plan-wasm/pile_plan_wasm.js";
 import { projectLegendToDocument } from "../domain/project/projectContent.ts";
-import { create, getProject, open, run, write } from "./module.ts";
+import { create, getProject, open, run, setImportCosts, write } from "./module.ts";
 
 initSync({ module: readFileSync(new URL("../core/wasm/pile-plan-wasm/pile_plan_wasm_bg.wasm", import.meta.url)) });
 const example = (path: string) => readFileSync(new URL("../../../../" + path, import.meta.url), "utf8");
@@ -84,8 +84,13 @@ test("shared IFCX, complete plan and legacy IFCPP keep their bytes", async () =>
   for (const path of ["openaec/check/shared.ifcx", "schemas/ifcpp/fixtures/schema-9-complete.ifcpp", "schemas/ifcpp/fixtures/minimal.ifcpp"]) {
     const text = example(path);
     await open(text, path.split(".").pop()!);
+    if (path.endsWith(".ifcpp")) {
+      assert.equal(write("ifcpp"), text); // The shared session reads the baseline during open.
+      assert.throws(() => write("ifcpp"), /read-only/);
+    }
     assert.ok(write("ifcx") === text, path);
     await run("project.update", { name: "Renamed", pile_head_level_m: -0.5, currency_code: "EUR" });
+    assert.throws(() => write("ifcpp"), /read-only/);
     const saved = write("ifcx");
     if (path.includes("shared")) assert.ok(saved.includes("9007199254740993123"));
     await open(saved, "ifcx");
@@ -93,7 +98,12 @@ test("shared IFCX, complete plan and legacy IFCPP keep their bytes", async () =>
   }
 });
 
-test("validate source files and a plan in the command session without background tasks", async () => {
+test("validate source files and a plan in the command session without background tasks", async (t) => {
+  await open(example("sample_project/sample_project.ifcx"), "ifcx");
+  const builtIn = getProject().pileCostSettings;
+  const own = { pile_size_mm: 320, shape: "square" as const, cost_per_m3: 123 };
+  setImportCosts({ builtIn, personal: () => ({ schema_version: 2, items: [own] }) });
+  t.after(() => setImportCosts(undefined));
   await create();
   const begin = await run("source.begin", { mode: "new_project", project_name: "Jetty", pile_head_level_m: -0.5, currency_code: "EUR" });
   const source = { transaction_id: begin.transaction_id };
@@ -106,6 +116,9 @@ test("validate source files and a plan in the command session without background
   const imported = write("ifcx");
   await open(imported, "ifcx");
   assert.equal(getProject().name, "Jetty");
+  assert.ok(getProject().pileCostSettings.items.length >= builtIn.items.length);
+  assert.deepEqual(getProject().pileCostSettings.items.find(item => item.pile_size_mm === 320), own);
+  assert.equal(getProject().selectedPileConfigurationsByLoadPoint.get(1)?.pile_size_mm, 320);
   assert.equal(getProject().loadPoints.length, 1);
   const { transaction_id } = await run("planImport.begin", { file_name: "pier.csv", coordinate_tolerance_mm: 0,
     import_pile_assignments: true, import_cpt_selections: false });
@@ -120,4 +133,88 @@ test("validate source files and a plan in the command session without background
   assert.equal(getProject().pilePlans.length, 2);
   assert.equal(getProject().selectedPileConfigurationsByLoadPoint.get(1)?.pile_size_mm, 320);
   assert.ok(saved === write("ifcx"));
+});
+
+async function twoPoints() {
+  await create();
+  await run("project.update", { name: "Quay", pile_head_level_m: -0.5, currency_code: "EUR" });
+  await run("loadPoint.edit", { actions: [1, 2].map(id => ({
+    action: "add", item: { id, name: "P" + id, x_mm: id * 2000, y_mm: 100, design_load_kn: 200 },
+  })) });
+  await run("cpt.edit", { actions: [1, 2].map(id => ({
+    action: "add", item: { id, name: "C" + id, x_mm: id * 2000, y_mm: 0 },
+  })) });
+  await run("advice.edit", { actions: [1, 2].map(id => ({
+    action: "add", item: { cpt_id: id, pile_size_mm: 350, pile_tip_level_m: -12, frd_kn: id === 1 ? 300 : 700 },
+  })) });
+  await run("group.settings", { automatic: false });
+  return getProject().activePilePlanId;
+}
+
+test("group commands invalidate cached capacities before the screen and solver use them", async () => {
+  const { snapshot } = await import("./analysis.ts");
+  const { attachRuntime, getMarker } = await import("./module.ts");
+  await twoPoints();
+  await run("advice.edit", { actions: [{ action: "add", item: { cpt_id: 2, pile_size_mm: 350, pile_tip_level_m: -12, pile_count: 2, frd_kn: 300 } }] });
+  const analyzed = (await snapshot(getProject(), getMarker(), "pile.options")).state;
+  assert.equal(analyzed.pileOptionsByLoadPointId.get(2)?.[0].governing_frd_kn, 700);
+  attachRuntime(analyzed);
+  await run("group.join", { load_point_ids: [1, 2] });
+  const grouped = getProject();
+  const fresh = (await snapshot(grouped, getMarker(), "pile.options")).state;
+  assert.equal(fresh.pileOptionsByLoadPointId.get(2)?.[0].governing_frd_kn, 300);
+  assert.equal(grouped.pileOptionsByLoadPointId.has(2), false);
+  assert.notEqual(grouped.analysisRequest, analyzed.analysisRequest);
+  assert.equal(grouped.analysisRequest.loadPointIds, null);
+  attachRuntime(fresh);
+  await run("drawing.update", { showGrid: false });
+  assert.equal(getProject().pileOptionsByLoadPointId.get(2)?.[0].governing_frd_kn, 300);
+  await run("cpt.select", { load_point_id: 1, cpt_ids: [2] });
+  assert.equal(getProject().pileOptionsByLoadPointId.has(1), false);
+  await run("group.separate", { load_point_id: 2 });
+  assert.equal(getProject().analysisRequest.loadPointIds, null);
+  assert.equal(getProject().pileOptionsByLoadPointId.size, 0);
+  attachRuntime((await snapshot(getProject(), getMarker(), "pile.options")).state);
+  await run("advice.edit", { actions: [{ action: "add", item: { cpt_id: 2, pile_size_mm: 320, pile_tip_level_m: -12, frd_kn: 400 } }] });
+  assert.equal(getProject().pileOptionsByLoadPointId.size, 0);
+});
+
+async function proposedPlan() {
+  const plan_id = await twoPoints();
+  await run("cost.add", { item: { pile_size_mm: 350, shape: "square", cost_per_m3: 220 } });
+  await run("plan.configurations", { plan_id, pile_sizes_mm: [350], pile_tip_levels_mm: [-12000] });
+  await run("group.join", { load_point_ids: [1, 2] });
+  const configuration = { pile_size_mm: 350, pile_tip_level_mm: -12000 };
+  await run("pile.assign", { plan_id, load_point_id: 1, ...configuration });
+  const ordinary = await run("plan.costs", { plan_id });
+  await run("plan.duplicate", { plan_id });
+  const other = getProject().activePilePlanId;
+  const cap = await run("cap.edit", { proposal: { load_point_ids: [1, 2], pile_count: 3, quarter_turns: 0, configuration } });
+  assert.equal(cap.pile_count, 3);
+  assert.ok(cap.total_cost > ordinary.known_subtotal);
+  return { plan_id, other, cap, ordinary };
+}
+
+test("costs and comparison include proposed piles, also on an inactive plan", async () => {
+  const { plan_id, other, cap, ordinary } = await proposedPlan();
+  await run("plan.activate", { plan_id });
+  const costs = await run("plan.costs", { plan_id: other });
+  const comparison = await run("plan.compare", { plan_a_id: plan_id, plan_b_id: other });
+  assert.equal(costs.complete, true);
+  assert.deepEqual([costs.known_subtotal, comparison.plan_b.known_subtotal, comparison.cost_difference],
+    [cap.total_cost, cap.total_cost, cap.total_cost - ordinary.known_subtotal]);
+  await run("plan.activate", { plan_id: other });
+  const unpriced = await run("cap.edit", {
+    proposal: { load_point_ids: [1, 2], pile_count: 3, quarter_turns: 0, configuration: null },
+  });
+  assert.ok(unpriced.missing_cost_count > 0);
+  assert.equal((await run("plan.costs", { plan_id: other })).complete, false);
+  assert.equal((await run("plan.compare", { plan_a_id: plan_id, plan_b_id: other })).cost_difference, null);
+});
+
+test("no drawing export can silently drop a proposed pile cap", async () => {
+  const { other } = await proposedPlan();
+  for (const kind of ["ifcx", "dwg", "dxf", "pdf"]) {
+    await assert.rejects(run("export." + kind, { plan_id: other, path: "result." + kind }), /contains pile cap proposals/);
+  }
 });

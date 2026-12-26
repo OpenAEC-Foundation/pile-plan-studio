@@ -1,7 +1,7 @@
 import { drivingStatus, caps, drawingSettings, freshPlan, numberPiles } from "./edits.ts";
 import commands from "./commands.json" with { type: "json" };
 import type { Params } from "../openaec-kit/session.ts";
-import { projectOpenFilter } from "../domain/project/projectDestination.ts";
+import { projectOpenFilter, projectSaveFilter } from "../domain/project/projectDestination.ts";
 import { newId } from "../openaec-kit/ids.ts";
 import { blank, inspect, read } from "./document.ts";
 import { finishImport, snapshot } from "./analysis.ts";
@@ -9,6 +9,9 @@ import { exportPlan, preview } from "./outputs.ts";
 import { optimize } from "./optimization.ts";
 import { writeProjectDocumentCore } from "../core/projectCoreClient.ts";
 import { sourceImportRequirements, pilePlanImportRequirements } from "../core/importRequirementsClient.ts";
+import { analysisInvalidation, captureProjectContent } from "../domain/project/projectContent.ts";
+import { applyAnalysisInvalidation } from "../domain/project/history/projectHistoryReducer.ts";
+import type { PileCostSettings } from "../core/projectTypes.ts";
 import type { ProjectState } from "../domain/project/projectState.ts";
 import { projectDraftFromState, projectStateSignature } from "../app/project/projectLifecycleController.ts";
 import { routePileTool, type McpSnapshot } from "../app/mcp/protocol.ts";
@@ -25,6 +28,9 @@ export const separate = ["openaec::project::metadata", "openaec::opps::planView"
 let project: ProjectState;
 let marker = { project_instance_id: "", project_revision: 0 };
 let serialized: string;
+// Both shared sessions request the source-format baseline once during open,
+// before asking for the IFCX undo snapshot. A legacy source is never a destination.
+let openingKind: string | undefined;
 let fresh = false;
 let currentOptimization: McpSnapshot["currentOptimization"];
 let groups: McpSnapshot["groups"]["groups"] = [];
@@ -36,6 +42,7 @@ const encode = (state: ProjectState) => writeProjectDocumentCore(projectDraftFro
 async function replace(state: ProjectState) {
   const text = await encode(state);
   fresh = false;
+  openingKind = undefined;
   serialized = text;
   project = state;
   marker = { project_instance_id: newId(), project_revision: 0 };
@@ -55,9 +62,14 @@ function checkKind(kind: string) {
 export async function open(text: string, kind: string) {
   checkKind(kind);
   await replace(await read(text));
+  openingKind = kind;
 }
 export function write(kind: string) {
-  checkKind(kind);
+  const baseline = kind === openingKind;
+  openingKind = undefined;
+  if (!baseline && !projectSaveFilter.extensions.includes(kind)) {
+    throw new Error("The imported file is read-only. Use Save As with a new IFCX path.");
+  }
   return serialized;
 }
 
@@ -67,8 +79,12 @@ export async function commit(state: ProjectState) {
   if (before !== project) throw new Error("The project changed. Read it again before editing.");
   if (text === serialized) return;
   fresh = false;
+  openingKind = undefined;
   serialized = text;
-  project = state;
+  // A command bypasses the screen's history reducer. Use the same input
+  // comparison as undo and redo before publishing any cached analysis.
+  const scope = analysisInvalidation(captureProjectContent(before), captureProjectContent(state));
+  project = applyAnalysisInvalidation(state, scope);
   marker = { ...marker, project_revision: marker.project_revision + 1 };
   currentOptimization = undefined;
 }
@@ -76,12 +92,25 @@ export async function commit(state: ProjectState) {
 const access = { currentState: getProject, currentMarker: getMarker, canEdit: () => true };
 let staged: ProjectState | undefined;
 let importView: ProjectState | undefined;
+let desktopCosts: { builtIn: PileCostSettings; personal: () => PileCostSettings | null } | undefined;
+export function setImportCosts(costs: typeof desktopCosts) {
+  desktopCosts = costs;
+}
+
+// The desktop already loaded the bundled project. A headless import reads
+// the same catalogue only when creating a project from source tables.
+async function builtInCosts() {
+  if (desktopCosts) return desktopCosts.builtIn;
+  const sample = await import("../../../../sample_project/sample_project.ifcx?raw");
+  return (await read(sample.default)).pileCostSettings;
+}
+
 function sourceSession() {
   return createSourceImportSession(createSourceImportOperations({
     ...access, requirements: sourceImportRequirements, defaultPlanName: () => "Base plan",
     // Import into a new document only. Never replace the identity of an open file.
     isDirty: () => !fresh,
-    personalCostDefault: () => null, builtInCostDefault: { schema_version: 2, items: [] },
+    personalCostDefault: () => desktopCosts?.personal() ?? null, builtInCostDefault: builtInCosts,
     installRefresh: state => { staged = state; },
     installNewProject: state => { staged = state; },
   }), true);

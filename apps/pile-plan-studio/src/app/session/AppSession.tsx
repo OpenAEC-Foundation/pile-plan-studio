@@ -1,6 +1,6 @@
 import { openCadStudioTab } from "../exports/openCadStudioTab.ts";
 import { exportCadDrawingCore, type CadExportOptions, type CadFormat } from "../../core/cadExportCoreClient.ts";
-import { prepareCadDrawing } from "../exports/prepareCadDrawing.ts";
+import { PileCapDrawingError, prepareCadDrawing } from "../exports/prepareCadDrawing.ts";
 import { cadPileTypes } from "../../domain/exports/cadQuadrants.ts";
 import { useRecentFiles } from "../../hooks/useRecentFiles.ts";
 import { PRODUCT_INFO } from "../../productInfo.ts";
@@ -43,7 +43,7 @@ import {useIlpOptimization} from "../optimization/useIlpOptimization.ts";
 import { createProjectMarker } from "../mcp/projectMarker.ts";
 import { connectScreen, commitPanel } from "./desktopCommands.ts";
 import { execute, getState, NotNow, openText, runCommand, subscribe } from "../../openaec-kit/session.ts";
-import { getMarker } from "../../module/module.ts";
+import { getMarker, setImportCosts } from "../../module/module.ts";
 import { useSyncExternalStore } from "react";
 import { useMcpDerivedState } from "../mcp/useMcpDerivedState.ts";
 import { legendEditorParameters, prepareLegendEditorEdit, prepareProjectDocumentEdit,
@@ -128,7 +128,7 @@ import {
 } from "../../domain/pile-plans/pilePlanImport.ts";
 import type { PilePlanImportPatch } from "../../core/pilePlanImportContract.ts";
 import { mergeDefaultPileChoices } from "../../domain/pile-plans/defaultPileChoices.ts";
-import { summarizePilePlanCosts } from "../../domain/pile-plans/projectCostSummary.ts";
+import { proposalCostSummary, summarizePilePlanCosts } from "../../domain/pile-plans/projectCostSummary.ts";
 import {
   deletePilePlan,
   duplicatePilePlan,
@@ -852,7 +852,7 @@ export default function AppSession({
   const saveProject = () => guardSave(async () => {
     if (PLATFORM_BUILD) return saveDocsProject();
     if (!isDesktop) return downloadProject();
-    if (!projectPath) return saveProjectAs();
+    if (!projectPath || !isProjectDestination(projectPath)) return saveProjectAs();
     await execute("file.save");
     return !getState().unsaved;
   });
@@ -895,7 +895,6 @@ export default function AppSession({
   const generateCadFile = async (format: CadFormat, options: CadExportOptions, planId: string) => {
     const plan = resolvePilePlanForExport(projectState, planId);
     if (!plan) throw new Error(t("exportTools.projectChanged"));
-    if (plan.pileCapProposals?.length) throw new Error(t("backstage:exportPanel.cad.proposals"));
     let bytes: Uint8Array;
     try {
       const drawing = await prepareCadDrawing(projectState, plan, {
@@ -912,6 +911,7 @@ export default function AppSession({
       }, i18n.resolvedLanguage ?? i18n.language, userSettings.preferences.pilePlanExportOptions.mark, options);
       bytes = await exportCadDrawingCore(drawing, format);
     } catch (error) {
+      if (error instanceof PileCapDrawingError) throw new Error(t("backstage:exportPanel.cad.proposals"));
       if (error instanceof Error && error.message === "cad_regions_unavailable") {
         throw new Error(t("backstage:exportPanel.cad.regionsUnavailable"));
       }
@@ -1485,7 +1485,7 @@ export default function AppSession({
       if(plan.pileCapProposals?.length)summaries.set(plan.id,{...(summaries.get(plan.id)??{totalCost:0,missingCount:0}),includesProposals:true,proposalPending:!pileCaps.error,proposalError:pileCaps.error});
     }
     for(const plan of pileCaps.result?.plans??[]){
-      if(plan.proposals.length)summaries.set(plan.plan_id,{totalCost:plan.total_cost,missingCount:plan.missing_cost_count,includesProposals:true,pileCount:plan.pile_count});
+      if(plan.proposals.length)summaries.set(plan.plan_id,proposalCostSummary(plan));
     }
     return summaries;
   },[basePilePlanCostSummaries,pileCaps.result,pileCaps.error,ilp.previewPlanId,ilp.displayState.pilePlans]);
@@ -1851,7 +1851,7 @@ export default function AppSession({
           dispatchProject({ type: "runtime", update: state });
         }
         if (file.path && file.path !== projectPathRef.current) rememberDesktopProject(file.path, state.fileSchema?.version ?? null);
-        setProjectPath(file.path);
+        setProjectPath(file.path && isProjectDestination(file.path) ? file.path : null);
         isDirtyRef.current = file.unsaved;
         setIsDirty(file.unsaved);
       });
@@ -1859,6 +1859,7 @@ export default function AppSession({
   };
   useEffect(() => {
     if (!isDesktop || !userSettingsReady) return;
+    setImportCosts({ builtIn: builtInPileCosts, personal: () => getCostImportDefault(userSettingsRef.current) });
     const connection = connectScreen({
       focus: (...args) => desktopScreen.current!.focus(...args),
       currentState: () => desktopScreen.current!.currentState(),
@@ -1870,7 +1871,10 @@ export default function AppSession({
       publish: (...args) => desktopScreen.current!.publish(...args),
     });
     connection.catch(reportProjectOpenFailureRef.current).finally(() => setConnected(true));
-    return () => { void connection.then(stop => stop()).catch(() => {}); };
+    return () => {
+      setImportCosts(undefined);
+      void connection.then(stop => stop()).catch(() => {});
+    };
   }, [isDesktop, userSettingsReady]);
 
   useEffect(() => {
