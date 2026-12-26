@@ -128,6 +128,8 @@ import {
   applyPilePlanImportAsNewPlan,
   pilePlanNameFromFileName,
 } from "../../domain/pile-plans/pilePlanImport.ts";
+import { validatePlanAssignments } from "../mcp/pilePlanImportOperations.ts";
+import { requireCurrentGroups } from "../mcp/projectSettingsSources.ts";
 import type { PilePlanImportPatch } from "../../core/pilePlanImportContract.ts";
 import { mergeDefaultPileChoices } from "../../domain/pile-plans/defaultPileChoices.ts";
 import { proposalCostSummary, summarizePilePlanCosts } from "../../domain/pile-plans/projectCostSummary.ts";
@@ -962,7 +964,7 @@ export default function AppSession({
 
   const exportCadDrawing = async (format: CadFormat, options: CadExportOptions, planId: string): Promise<void> => {
     if (isDesktop) {
-      const params = { ...reviewedProject(), plan_id: planId, options, labels: cadLabels(), language: i18n.resolvedLanguage ?? i18n.language,
+      const params = { ...reviewedProject(getMarker()), plan_id: planId, options, labels: cadLabels(), language: i18n.resolvedLanguage ?? i18n.language,
         mark: userSettings.preferences.pilePlanExportOptions.mark };
       if (format !== "ifcx") {
         await execute("export." + format, params);
@@ -985,7 +987,7 @@ export default function AppSession({
 
   const exportPilePlan = async (format: "xlsx" | "csv", pileSizeFormat: PileSizeExportFormat = "numeric", options?: ExportOptions): Promise<void> => {
     if (isDesktop) {
-      await execute("export." + format, { ...reviewedProject(), plan_id: exportPlanId, size_format: pileSizeFormat, options });
+      await execute("export." + format, { ...reviewedProject(getMarker()), plan_id: exportPlanId, size_format: pileSizeFormat, options });
       return;
     }
     const input = buildPilePlanExportInputForPlan(projectState, exportPlanId, pileSizeFormat, !!options);
@@ -1010,7 +1012,7 @@ export default function AppSession({
     const currentContext = () => JSON.stringify([mcpProjectMarkerRef.current!.observe(projectStateRef.current), exportPlanIdRef.current]);
     if (currentContext() !== capturedContext) throw new Error(t("exportTools.projectChanged"));
     if (isDesktop) {
-      await execute("export." + format, { ...reviewedProject(), plan_id: exportPlanId, ...revisionParams(request) });
+      await execute("export." + format, { ...reviewedProject(getMarker()), plan_id: exportPlanId, ...revisionParams(request) });
       return;
     }
     const bytes = await exportRevitRevisionCore(format, request);
@@ -1149,11 +1151,15 @@ export default function AppSession({
     handleProjectStateChange({ ...projectState, ...clearReactViewerSelection(projectState) });
   };
 
-  const importPilePlan = (patch: PilePlanImportPatch, fileName: string, file?: PlanFile) => {
+  const importPilePlan = async (patch: PilePlanImportPatch, fileName: string, file?: PlanFile) => {
     if (isDesktop) {
       if (!file) throw new Error(t("projectEdit.projectChanged"));
-      return runCommand("planImport.apply", { ...file, allow_partial_import: true });
+      await execute("planImport.apply", { ...file, allow_partial_import: true });
+      return;
     }
+    const signature = projectStateSignature(projectState);
+    await validatePlanAssignments(projectState, patch, () => requireCurrentGroups(loadPointGroups));
+    if (signature !== projectStateSignature(projectStateRef.current)) throw new Error(t("projectEdit.projectChanged"));
     commitProjectState((current) => applyPilePlanImportAsNewPlan(
       current,
       patch,
@@ -2458,7 +2464,7 @@ export default function AppSession({
             if (selection && selection.contextKey !== JSON.stringify(mcpProjectMarkerRef.current!.observe(projectStateRef.current))) {
               throw new Error(t("projectEdit.projectChanged"));
             }
-            return await execute("source.apply", { ...reviewedProject(), sources: mappedFiles(sources), decisions: selection?.decisions }) as ImportSummary;
+            return await execute("source.apply", { ...reviewedProject(getMarker()), sources: mappedFiles(sources), decisions: selection?.decisions }) as ImportSummary;
           }
           return applyProjectRefresh({
             context: () => JSON.stringify(mcpProjectMarkerRef.current!.observe(projectStateRef.current)),

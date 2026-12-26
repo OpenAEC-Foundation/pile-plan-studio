@@ -38,10 +38,12 @@ export default function PilePlanImportPanel({
   loadPoints: LoadPoint[];
   cpts: Cpt[];
   availablePileConfigurations: PileConfigurationKey[];
-  onImportPilePlan: (patch: PilePlanImportPatch, fileName: string, file?: import("../../../app/session/commandInputs.ts").PlanFile) => void;
+  onImportPilePlan: (patch: PilePlanImportPatch, fileName: string, file?: import("../../../app/session/commandInputs.ts").PlanFile) => void | Promise<void>;
 }) {
   const { t } = useTranslation("backstage");
   const {t:common}=useTranslation("common");
+  const [applying, setApplying] = useState(false);
+  const [refusal, setRefusal] = useState("");
   const [matchingOpen,setMatchingOpen]=useState(false);
   const pileColumnsHelpId=useId();
   const importWarningId = useId();
@@ -63,7 +65,8 @@ export default function PilePlanImportPanel({
   };
 
   const result = draft.previewState.status === "ready" ? draft.previewState.preview : null;
-  const canImport = canApplyPilePlanImport(draft);
+  const canImport = !applying && canApplyPilePlanImport(draft);
+  useEffect(() => setRefusal(""), [result]);
   const missingPileColumns = canImport && result?.supportsPileAssignments === false;
   const shown=result??draft.lastPreview;
   const cptImportAvailable = canImportCptSelections(draft);
@@ -177,13 +180,25 @@ export default function PilePlanImportPanel({
           <span id={importWarningId}>{t("pilePlanImport.missingPileColumnsWarning")}</span>
         </Banner>
       </div>}
+      {refusal && <Banner tone="error" word="">{refusal}</Banner>}
       <Button kind="primary"
         className="project-import-submit"
         disabled={!canImport}
         aria-describedby={missingPileColumns ? importWarningId : undefined}
-        onClick={() => {
-          if (result && draft.file && canImport) {
-            onImportPilePlan(result.patch, draft.file.name, fileFor(result));
+        onClick={async () => {
+          if (!result || !draft.file || !canImport) return;
+          setApplying(true);
+          try {
+            const file = fileFor(result);
+            if (file) await onImportPilePlan(result.patch, draft.file.name, file);
+            else await onImportPilePlan(result.patch, draft.file.name);
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            setRefusal(reason === "locked_load_points" ? t("pilePlanImport.locked")
+              : reason === "group_assignment_expansion_required" ? t("pilePlanImport.group")
+              : reason);
+          } finally {
+            setApplying(false);
           }
         }}
       >

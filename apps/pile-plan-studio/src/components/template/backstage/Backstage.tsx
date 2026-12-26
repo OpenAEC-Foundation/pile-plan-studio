@@ -92,7 +92,7 @@ interface BackstageProps extends ExportFeatureProps {
   activePilePlanName: string;
   activePilePlanId: string;
   getCadPileTypes?: (planId: string) => readonly CadPileType[];
-  onImportPilePlan: (patch: PilePlanImportPatch, fileName: string, file?: import("../../../app/session/commandInputs.ts").PlanFile) => void;
+  onImportPilePlan: (patch: PilePlanImportPatch, fileName: string, file?: import("../../../app/session/commandInputs.ts").PlanFile) => void | Promise<void>;
   onDownloadProject: () => Promise<void>;
   onExportCadDrawing?: (format: CadFormat, options: CadExportOptions, planId: string) => Promise<void>;
   onOpenCadDrawing?: (options: CadExportOptions, planId: string) => Promise<void>;
@@ -240,8 +240,8 @@ export default function Backstage({ open, suspended = false, onClose, onOpenSett
               loadPoints={loadPoints}
               cpts={cpts}
               availablePileConfigurations={availablePileConfigurations}
-              onImportPilePlan={(patch, fileName, file) => {
-                onImportPilePlan(patch, fileName, file);
+              onImportPilePlan={async (patch, fileName, file) => {
+                await onImportPilePlan(patch, fileName, file);
                 onClose();
               }}
             />

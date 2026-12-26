@@ -1,4 +1,4 @@
-import { getMarker } from "../../module/module.ts";
+import type { ProjectMarkerValue } from "../mcp/projectMarker.ts";
 import type { ImportSourceInput } from "../../core/coreImportContract.ts";
 import type { PilePlanImportRequest } from "../../core/pilePlanImportContract.ts";
 import type { RevitRevisionInput } from "../../core/exportRevisionContract.ts";
@@ -11,8 +11,7 @@ export const mappedFiles = (sources: ImportSourceInput[]) =>
 export function mappedPlanFile({ fileName, format, profile, options, bytes }: PilePlanImportRequest) {
   return { fileName, format, profile, options, bytes: Array.from(bytes) };
 }
-export function reviewedProject() {
-  const { project_instance_id, project_revision } = getMarker();
+export function reviewedProject({ project_instance_id, project_revision }: ProjectMarkerValue) {
   return { expected_project_instance_id: project_instance_id, expected_project_revision: project_revision };
 }
 

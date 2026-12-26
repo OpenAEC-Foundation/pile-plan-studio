@@ -19,8 +19,9 @@ export function usePilePlanImportPreview(context: PilePlanImportContext,
         if (!isTauriRuntime()) return previewPilePlanImportCore(request);
         const file = mappedPlanFile(request);
         const { execute } = await import("../../openaec-kit/session.ts");
+        const { getMarker } = await import("../../module/module.ts");
         const preview = await execute("planImport.validate", { file }) as PilePlanImportPreview;
-        files.current.set(preview, { file, ...reviewedProject() });
+        files.current.set(preview, { file, ...reviewedProject(getMarker()) });
         return preview;
       },
       currentContext: () => latest.current.context,

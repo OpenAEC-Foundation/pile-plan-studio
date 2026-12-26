@@ -223,7 +223,7 @@ export async function run(id: string, params: Params) {
   view.isCurrent = () => before === project;
   view.currentOptimization = currentOptimization;
   if ((id === "planImport.validate" || id === "planImport.apply") && params.file) {
-    const result = await mappedPlan(view.state, params, id === "planImport.apply");
+    const result = await mappedPlan(view.state, view.groups.groups, params, id === "planImport.apply");
     if (!result.next) return result.preview;
     await commit(result.next);
     return { plan_id: project.activePilePlanId, ...marker };

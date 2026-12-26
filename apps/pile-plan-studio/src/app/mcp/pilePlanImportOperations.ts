@@ -1,3 +1,4 @@
+import type { PilePlanImportPatch } from "../../core/pilePlanImportContract.ts";
 import { previewPilePlanImportCore } from "../../core/pilePlanCoreClient.ts";
 import { applyLoadPointGroupAssignmentBatchCore } from "../../core/coreClient.ts";
 import { samePileConfiguration } from "../../core/pileConfigurationKey.ts";
@@ -20,6 +21,32 @@ type Dependencies = {
   commit: (update: (current: ProjectState) => ProjectState) => void;
 };
 const coreClients = { preview: previewPilePlanImportCore, applyBatch: applyLoadPointGroupAssignmentBatchCore };
+
+/** An import must never alter locked piles or implicitly change a group member absent from its patch. */
+export async function validatePlanAssignments(
+  before: ProjectState,
+  patch: PilePlanImportPatch,
+  currentGroups: Dependencies["currentGroups"],
+  applyBatch = coreClients.applyBatch,
+) {
+  const pileChanges = patch.changes.flatMap((change) => change.pile.action === "preserve" ? [] : [{
+    load_point_id: change.load_point_id,
+    configuration: change.pile.action === "set" ? change.pile.value : null,
+  }]);
+  if (pileChanges.length > 0) {
+    const result = await applyBatch({ changes: pileChanges,
+      groups: currentGroups(),
+      currentAssignments: before.selectedPileConfigurationsByLoadPoint,
+      lockedLoadPointIds: getActiveLockedLoadPointIds(before.pilePlans, before.activePilePlanId) });
+    if (result.status === "blocked") throw new McpReadError(result.reason, result.load_point_ids);
+    const requested = new Map(pileChanges.map((change) => [change.load_point_id, change.configuration]));
+    if (result.changes.some((change) => !requested.has(change.load_point_id)
+      || !samePileConfiguration(requested.get(change.load_point_id) ?? undefined,
+        change.configuration ?? undefined))) {
+      throw new McpReadError("group_assignment_expansion_required");
+    }
+  }
+}
 
 /** Reuse Rust preview and group/lock validation before one atomic session commit. */
 export function createPilePlanImportOperations(
@@ -49,23 +76,7 @@ export function createPilePlanImportOperations(
       if (currentMarker.project_instance_id !== marker.project_instance_id
         || currentMarker.project_revision !== marker.project_revision) throw new McpReadError("project_changed");
       const before = dependencies.currentState();
-      const pileChanges = preview.patch.changes.flatMap((change) => change.pile.action === "preserve" ? [] : [{
-        load_point_id: change.load_point_id,
-        configuration: change.pile.action === "set" ? change.pile.value : null,
-      }]);
-      if (pileChanges.length > 0) {
-        const result = await clients.applyBatch({ changes: pileChanges,
-          groups: dependencies.currentGroups(),
-          currentAssignments: before.selectedPileConfigurationsByLoadPoint,
-          lockedLoadPointIds: getActiveLockedLoadPointIds(before.pilePlans, before.activePilePlanId) });
-        if (result.status === "blocked") throw new McpReadError(result.reason, result.load_point_ids);
-        const requested = new Map(pileChanges.map((change) => [change.load_point_id, change.configuration]));
-        if (result.changes.some((change) => !requested.has(change.load_point_id)
-          || !samePileConfiguration(requested.get(change.load_point_id) ?? undefined,
-            change.configuration ?? undefined))) {
-          throw new McpReadError("group_assignment_expansion_required");
-        }
-      }
+      await validatePlanAssignments(before, preview.patch, dependencies.currentGroups, clients.applyBatch);
       const beforeSignature = projectStateSignature(before);
       const next = applyPilePlanImportAsNewPlan(before, preview.patch, planName);
       if (!dependencies.canEdit()) {

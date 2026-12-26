@@ -305,6 +305,32 @@ test("mapped import, matching, custom export and driving records use one documen
   assert.equal(getProject().pileDriving, undefined);
 });
 
+for (const locked of [true, false]) {
+  const refusal = locked ? "locked_load_points" : "group_assignment_expansion_required";
+  test("mapped plan refuses " + refusal + " without changing the saved project", async () => {
+    await create();
+    const plan_id = getProject().activePilePlanId;
+    await run("loadPoint.edit", { actions: [1, 2].map(id => ({
+      action: "add", item: { id, name: "Point " + id, x_mm: id * 1000, y_mm: 1500, design_load_kn: 80 },
+    })) });
+    await run("cpt.edit", { actions: [{ action: "add", item: { id: 1, name: "A", x_mm: 1100, y_mm: 1500 } }] });
+    await run("advice.edit", { actions: [320, 350].map(pile_size_mm => ({
+      action: "add", item: { cpt_id: 1, pile_size_mm, pile_tip_level_m: -18.5, frd_kn: 700 },
+    })) });
+    await run("group.settings", { automatic: !locked, max_edge_distance_m: 2 });
+    await run("pile.assign", { plan_id, load_point_id: 1, pile_size_mm: 320, pile_tip_level_mm: -18500 });
+    if (locked) await run("pile.lock", { plan_id, load_point_id: 1, locked: true });
+    else assert.equal(getProject().selectedPileConfigurationsByLoadPoint.get(2)?.pile_size_mm, 320);
+    const csv = (await run("planImport.requirements", {})).example.replace(",320,", ",350,");
+    const file = { fileName: "Pier.csv", format: "csv", profile: "standard-table",
+      bytes: [...new TextEncoder().encode(csv)],
+      options: { importPileAssignments: true, importCptSelections: false, coordinateToleranceMm: 0 } };
+    const before = write("ifcx");
+    await assert.rejects(run("planImport.apply", { file, allow_partial_import: true }), new RegExp(refusal));
+    assert.equal(write("ifcx"), before);
+  });
+}
+
 test("510 configurations can be selected and retained when changing another setting", async () => {
   await create();
   await run("cpt.edit", { actions: [{ action: "add", item: { id: 1, name: "A", x_mm: 0, y_mm: 0 } }] });

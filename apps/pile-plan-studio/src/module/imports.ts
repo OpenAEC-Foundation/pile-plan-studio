@@ -1,3 +1,5 @@
+import { validatePlanAssignments } from "../app/mcp/pilePlanImportOperations.ts";
+import type { LoadPointGroup } from "../core/loadPointGroupContract.ts";
 import { getImportSummary } from "../core/projectFile.ts";
 import type { ImportSourceInput } from "../core/coreImportContract.ts";
 import type { LocationDecisions } from "../core/exportRevisionContract.ts";
@@ -43,7 +45,7 @@ export async function mappedSources(id: string, params: Params, document: string
   return { outcome, answer: getImportSummary(outcome.project) };
 }
 
-export async function mappedPlan(state: ProjectState, params: Params, apply: boolean) {
+export async function mappedPlan(state: ProjectState, groups: LoadPointGroup[], params: Params, apply: boolean) {
   if (params.transaction_id || params.validation_id) throw new Error("Choose either a mapped file or a staged import.");
   const file = params.file as PilePlanImportRequest;
   const preview = await previewPilePlanImportCore({
@@ -56,5 +58,6 @@ export async function mappedPlan(state: ProjectState, params: Params, apply: boo
   if ((preview.summary.skippedRows || preview.summary.conflicts) && !params.allow_partial_import) {
     throw new Error("partial_import_requires_acceptance");
   }
+  await validatePlanAssignments(state, preview.patch, () => groups);
   return { preview, next: applyPilePlanImportAsNewPlan(state, preview.patch, pilePlanNameFromFileName(file.fileName)) };
 }
