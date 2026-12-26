@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { classifyAppShortcut } from "../../domain/workspace/appShortcuts.ts";
 import { DEFAULT_INTERFACE_SCALE, stepInterfaceScale } from "../../domain/settings/interfaceScale.ts";
@@ -12,6 +13,21 @@ type Dependencies = {
   applyScale: (scale: number) => void;
 };
 
+// A cost field validates asynchronously, including when a pointer gesture
+// already blurred it before the Save or Close request arrived.
+const pending = new Set<Promise<unknown>>();
+export function trackFieldEdit<T>(edit: Promise<T>) {
+  pending.add(edit);
+  const done = () => pending.delete(edit);
+  void edit.then(done, done);
+  return edit;
+}
+
+export async function finishPendingFields() {
+  finishField();
+  while (pending.size) await Promise.all(pending);
+}
+
 // A canvas may prevent the native focus change. Queue the field's blur
 // edit before the next action, even for Save and the native window close.
 export function finishField(event?: PointerEvent) {
@@ -19,7 +35,11 @@ export function finishField(event?: PointerEvent) {
   if (!(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)) return;
   if (event && (event.button !== 0 || event.target === active)) return;
   if (event?.target instanceof Node && active.closest(".oa-number-input")?.contains(event.target)) return;
-  if (!active.matches("input[type=checkbox], input[type=radio], input[type=range], input[type=file]")) active.blur();
+  if (!active.matches("input[type=checkbox], input[type=radio], input[type=range], input[type=file]")) {
+    // Blur consumes the draft. Publish React state before reading a save
+    // callback or letting another command inspect the project.
+    flushSync(() => active.blur());
+  }
 }
 
 export function createAppShortcutHandler(dependencies: Dependencies) {

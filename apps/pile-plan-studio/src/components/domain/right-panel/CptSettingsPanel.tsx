@@ -1,4 +1,5 @@
-import { runCommand } from "../../../openaec-kit/session.ts";
+import { execute } from "../../../openaec-kit/session.ts";
+import { trackFieldEdit } from "../../../app/session/sessionShortcuts.ts";
 import { isTauriRuntime } from "../../../core/coreTransport.ts";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,7 +9,7 @@ import { applyCptSelectionSettingsPatch, clearManualCptSelection, getCptSelectio
 import { DraftNumberField, SettingsGroup } from "./PanelControls.tsx";
 import CptAlgorithmChoice from "./CptAlgorithmChoice.tsx";
 import { startCptSelectionEdit } from "./CptPanel.tsx";
-import { Button, Checkbox, IconButton, OpenAECProvider, Panel, Radio } from "../../../openaec/react/src/index";
+import { Banner, Button, Checkbox, IconButton, OpenAECProvider, Panel, Radio } from "../../../openaec/react/src/index";
 import spriteUrl from "../../../openaec/studioSprite.ts";
 import "../../../openaec/openaec-components.css";
 import "./cptSettings.css";
@@ -18,6 +19,7 @@ export type CptSettingsPanelProps = { state: ProjectState; onStateChange: (state
 export default function CptSettingsPanel({ state, onStateChange, onClose }: CptSettingsPanelProps) {
   const { t } = useTranslation("rightPanel");
   const scopeName = useId();
+  const [error, setError] = useState("");
   const [overwriteManualSelections, setOverwriteManualSelections] = useState(false);
   const selectedLoadPoints = getSelectedLoadPoints(state);
   const settingsScope = selectedLoadPoints.length === 0 ? "all" : state.cptSettingsScope;
@@ -30,10 +32,12 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
       ...(patch.maxAngleDegrees !== undefined && { max_angle_degrees: patch.maxAngleDegrees }),
     };
     const edit = { settings, overwrite_manual_selections: overwriteManualSelections };
-    if (settingsScope === "all") runCommand("cpt.settings", edit);
-    else runCommand("cpt.settingsBatch", {
-      changes: selectedLoadPoints.map(({ id }) => ({ load_point_id: id, ...edit })),
-    });
+    setError("");
+    const command = settingsScope === "all" ? execute("cpt.settings", edit)
+      : execute("cpt.settingsBatch", {
+        changes: selectedLoadPoints.map(({ id }) => ({ load_point_id: id, ...edit })),
+      });
+    void trackFieldEdit(command).catch(reason => setError(reason instanceof Error ? reason.message : String(reason)));
   }
   const settings = getCptSelectionSettingsAggregate(state);
   const settingsLoadPoints = selectedLoadPoints;
@@ -55,6 +59,7 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
     <Panel className="oa-app cpt-settings-panel cpt-settings-blueprint" title={t("cptSettings.title")}
       actions={<IconButton small icon="ui.close" label={t("actions.close")} onClick={onClose} />}>
       <div className="cpt-settings-scroll">
+        {error && <Banner tone="error" word="">{error}</Banner>}
         <p className="cpt-settings-subtitle oa-secondary">{settingsSubtitle}</p>
         <SettingsGroup title={t("cptSettings.applyTo")} variant="blueprint">
           <div className="cpt-scope-options" role="radiogroup" aria-label={t("cptSettings.applyTo")}>

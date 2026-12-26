@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { act, fireEvent, render } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { DraftNumberField } from "../../components/domain/right-panel/PanelControls.tsx";
-import { finishField, createAppShortcutHandler, dispatchHistoryShortcut, releasePointerActivatedControlFocus } from "./sessionShortcuts.ts";
+import { execute, mayClose, startSession } from "../../openaec-kit/session.ts";
+import { finishPendingFields, trackFieldEdit, finishField, createAppShortcutHandler, dispatchHistoryShortcut, releasePointerActivatedControlFocus } from "./sessionShortcuts.ts";
 
 test("save shortcut uses the current action and suppresses concurrent saves until completion", async () => {
   let resolve!: () => void;
@@ -107,4 +109,81 @@ test("stepping inside an edited distance stays one commit and bad native input c
     document.removeEventListener("pointerdown", finishField, true);
     screen.unmount();
   }
+});
+
+test("browser Ctrl+S serializes the distance committed by the focused field", async () => {
+  let snapshot = "";
+  let save!: () => Promise<void>;
+  function Panel() {
+    const [distance, setDistance] = useState(1.2);
+    save = async () => { snapshot = JSON.stringify({ distance }); };
+    return <DraftNumberField variant="blueprint" ariaLabel="Distance" label="Distance"
+      value={distance} emptyValue={0} step={0.1} min={0} suffix="m" onCommit={setDistance} />;
+  }
+  const screen = render(<Panel />);
+  const handler = createAppShortcutHandler({ isDesktop: false, saveInFlight: { current: false },
+    save: () => save, open: () => null, currentScale: () => 100, applyScale: vi.fn() });
+  window.addEventListener("keydown", handler, true);
+  try {
+    const field = screen.getByRole("spinbutton");
+    field.focus();
+    fireEvent.change(field, { target: { value: "7.5" } });
+    fireEvent.keyDown(field, { key: "s", ctrlKey: true });
+    await act(async () => {});
+    expect(JSON.parse(snapshot)).toEqual({ distance: 7.5 });
+  } finally {
+    window.removeEventListener("keydown", handler, true);
+  }
+});
+
+test("Save waits for asynchronous validation even if a pointer has already blurred the cost field", async () => {
+  let release!: () => void;
+  let cost = 100;
+  const validation = new Promise<void>(resolve => { release = resolve; });
+  const view = render(<input defaultValue="200" onBlur={event => {
+    const next = Number(event.currentTarget.value);
+    trackFieldEdit(validation.then(() => { cost = next; }));
+  }} />);
+  const field = view.getByRole("textbox");
+  field.focus();
+  field.blur();
+  const snapshots: number[] = [];
+  const save = finishPendingFields().then(() => snapshots.push(cost));
+  await Promise.resolve();
+  expect(snapshots).toEqual([]);
+  release();
+  await save;
+  expect(snapshots).toEqual([200]);
+});
+
+test.each(["assistant", "close"])("%s waits for one field command, including on a second before call", async action => {
+  const changes: string[] = [];
+  let distance = "1.2";
+  const mayDrop = vi.fn(async () => false);
+  await startSession({
+    commands: ["test.write", "test.read"].map(id => ({
+      id, description: id, changes: id === "test.write", needsApp: false,
+      params: { type: "object", properties: { distance: { type: "string" } }, additionalProperties: false },
+    })),
+    module: {
+      create() {}, open(text) { distance = text; }, write: () => distance,
+      async run(id, params) {
+        if (id === "test.write") {
+          await Promise.resolve();
+          distance = String(params.distance);
+          changes.push(distance);
+        }
+        return distance;
+      },
+    },
+    before: finishPendingFields, mayDrop, say: vi.fn(),
+  });
+  const screen = render(<input defaultValue="7.5" onBlur={event => trackFieldEdit(execute("test.write", { distance: event.currentTarget.value }))} />);
+  screen.getByRole("textbox").focus();
+  if (action === "assistant") expect(await execute("test.read", {}, "assistant")).toBe("7.5");
+  else {
+    expect(await mayClose()).toBe(false);
+    expect(mayDrop).toHaveBeenCalledOnce();
+  }
+  expect(changes).toEqual(["7.5"]);
 });

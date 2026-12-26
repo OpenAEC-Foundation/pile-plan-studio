@@ -165,7 +165,7 @@ import {
   createBrowserRecoveryWriter,
   type BrowserRecoveryStore,
 } from "../../domain/project/recovery/browserRecoveryStore.ts";
-import { finishField, createAppShortcutHandler, dispatchHistoryShortcut, releasePointerActivatedControlFocus } from "./sessionShortcuts.ts";
+import { finishField, finishPendingFields, trackFieldEdit, createAppShortcutHandler, dispatchHistoryShortcut, releasePointerActivatedControlFocus } from "./sessionShortcuts.ts";
 import { DEFAULT_INTERFACE_SCALE, normalizeInterfaceScale, stepInterfaceScale } from "../../domain/settings/interfaceScale.ts";
 import { applyDesktopInterfaceScale } from "../../domain/settings/interfaceScaleRuntime.ts";
 import {
@@ -389,6 +389,10 @@ export default function AppSession({
     projectState.loadPoints,
     setProjectState,
   ]);
+  function submitField(command: Promise<unknown>) {
+    void trackFieldEdit(command).catch(error => showActionNotice(error instanceof Error ? error.message : String(error), "error"));
+  }
+
   const panelEdit = useCallback((update: SetStateAction<ProjectState>, typing = false) => {
     const before = projectStateRef.current;
     const next = normalizeProjectContentState(typeof update === "function" ? update(before) : update);
@@ -402,10 +406,10 @@ export default function AppSession({
       const previous = before.loadPointGroupingSettings;
       const { automatic, maxEdgeDistanceM } = next.loadPointGroupingSettings;
       if (automatic !== previous.automatic || maxEdgeDistanceM !== previous.maxEdgeDistanceM) {
-        return runCommand("group.settings", {
+        return submitField(execute("group.settings", {
           ...(automatic !== previous.automatic && { automatic }),
           ...(maxEdgeDistanceM !== previous.maxEdgeDistanceM && { max_edge_distance_m: maxEdgeDistanceM }),
-        });
+        }));
       }
     }
     if (before.showLoadPointGroups !== next.showLoadPointGroups) {
@@ -420,7 +424,7 @@ export default function AppSession({
         settings.transition_weights = Object.fromEntries(Object.entries(next.ilpOptimizationSettings.transition_weights)
           .filter(([key, value]) => previousWeights[key as keyof typeof previousWeights] !== value));
       }
-      if (Object.keys(settings).length) return runCommand("optimization.settings", { settings });
+      if (Object.keys(settings).length) return submitField(execute("optimization.settings", { settings }));
     }
     const identity = getMarker().project_instance_id;
     commitPanel(current => {
@@ -781,19 +785,21 @@ export default function AppSession({
       source.current = { path, contents };
     } finally { writing.current = false; }
   };
-  const serializeProject = () => writeProjectDocumentCore(persistedProjectDraft);
 
   const rememberBrowserSave = (key: string | null, name: string, contents: string, opened?: string) =>
     recentProjects.rememberBrowser(opened ? key : null, name, contents, projectFileSchema(contents).version ?? undefined,
       key && opened ? { opened, merge: mergeProjectDocumentCore } : undefined);
 
   const downloadProject = async (): Promise<boolean> => {
+    const captured = projectStateRef.current;
+    const { draft: persistedProjectDraft, signature } = selectPersistence(captured);
+    const serializeProject = () => writeProjectDocumentCore(persistedProjectDraft);
     const recentKeyAtStart = browserRecentPathRef.current;
     const opened = source.current?.contents;
-    const savedInstance = mcpProjectMarkerRef.current!.observe(projectState).project_instance_id;
+    const savedInstance = mcpProjectMarkerRef.current!.observe(captured).project_instance_id;
     const sameInstance = () => mcpProjectMarkerRef.current!.observe(projectStateRef.current).project_instance_id === savedInstance;
     const options = {
-      fileName: projectFileName(projectState.name),
+      fileName: projectFileName(captured.name),
       mimeType: "application/json",
       extensions: [".ifcx"],
       reconcile: async (target: File, generated: Blob) => {
@@ -813,8 +819,8 @@ export default function AppSession({
     if (!saved) return false;
     if (sameInstance()) {
       source.current = { path: null, contents };
-      updateSavedProjectSignature(persistedProjectSignature);
-      setIsDirty(selectPersistence(projectStateRef.current).signature !== persistedProjectSignature);
+      updateSavedProjectSignature(signature);
+      setIsDirty(selectPersistence(projectStateRef.current).signature !== signature);
     }
     if (!isDesktop) {
       try {
@@ -859,7 +865,7 @@ export default function AppSession({
   };
 
   const guardSave = async (save: () => Promise<boolean>) => {
-    try { finishField(); return await save(); }
+    try { await finishPendingFields(); return await save(); }
     catch (error) { if (!(error instanceof NotNow)) saveError(error); return false; }
   };
 
@@ -1095,9 +1101,9 @@ export default function AppSession({
         showActionNotice(t("projectEdit.projectChanged"), "error");
         return false;
       }
-      if (prepared.changed) commitProjectState((current) => (
+      if (prepared.changed) flushSync(() => commitProjectState((current) => (
         projectStateSignature(current) === signature ? prepared.update(current) : current
-      ));
+      )));
       return true;
     } catch (error) {
       if (!reportFailure) throw error;
@@ -1117,9 +1123,10 @@ export default function AppSession({
     }
   };
 
-  const applyCostCatalogEdit = (actions: CostCatalogAction[]) =>
+  const applyCostCatalogEdit = (actions: CostCatalogAction[]) => trackFieldEdit(
     isDesktop && actions.length && actions.length <= 500 ? execute("cost.edit", { actions }).then(() => true) :
-    applyValidatedProjectEdit((state) => preparePileCostCatalogEdit(state, actions), false);
+      applyValidatedProjectEdit((state) => preparePileCostCatalogEdit(state, actions), false),
+  );
 
   const loadCostCatalogDefault = (catalog: PileCostSettings) =>
     isDesktop ? execute("cost.load", { items: catalog.items }).then(() => true, () => {
@@ -1198,7 +1205,8 @@ export default function AppSession({
   };
 
   const renameProjectPilePlan = (pilePlanId: string, name: string) => {
-    if (isDesktop) return runCommand("plan.rename", { plan_id: pilePlanId, name });
+    if (!name.trim()) return;
+    if (isDesktop) return submitField(execute("plan.rename", { plan_id: pilePlanId, name }));
     commitProjectState((current) => {
       const synchronized = synchronizeActivePilePlan(
         current.pilePlans,
@@ -2271,7 +2279,7 @@ export default function AppSession({
               driving={isDesktop ? { ...pileDriving,
                 setLocationStatusReason: (load_point_ids, reason) => {
                   if (readOnly || drivingSelectionDisabled || projectStateRef.current !== projectState) return false;
-                  runCommand("driving.status", { load_point_ids, reason });
+                  submitField(execute("driving.status", { load_point_ids, reason }));
                   return true;
                 },
               } : pileDriving}
