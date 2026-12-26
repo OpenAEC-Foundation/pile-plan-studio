@@ -67,6 +67,28 @@ pub fn call(name: &str, input: &str) -> Result<String, String> {
     // The settings store has a fixed location. No operation accepts a file path.
     let response = match name {
         "pile_cost_defaults" => pile_cost_defaults()?,
+        "preview_project_import_files" => {
+            json!({"result": crate::preview_project_import_files(arg!("request"))})
+        }
+        "preview_load_point_group_edit" => {
+            json!({"result": crate::preview_load_point_group_edit(arg!("request"))})
+        }
+        "preview_pile_driving_files" => reply(crate::preview_pile_driving_files(arg!("request"))),
+        "prepare_load_point_refresh" => reply(crate::prepare_load_point_refresh(arg!("request"))),
+        "preview_configured_pile_plan_export" => {
+            reply(crate::preview_configured_pile_plan_export(arg!("request")))
+        }
+        "export_configured_pile_plan_csv" => {
+            reply(crate::export_configured_pile_plan_csv(arg!("request")))
+        }
+        "export_configured_pile_plan_xlsx" => {
+            reply(crate::export_configured_pile_plan_xlsx(arg!("request")))
+        }
+        "inspect_pile_table" => reply(crate::inspect_pile_table(arg!("request"))),
+        "preview_revit_revision" => reply(crate::preview_revit_revision(arg!("request"))),
+        "export_revit_revision_csv" => reply(crate::export_revit_revision_csv(arg!("request"))),
+        "export_revit_revision_xlsx" => reply(crate::export_revit_revision_xlsx(arg!("request"))),
+        "reconcile_locations" => reply(crate::reconcile_locations(arg!("request"))),
         "preview_pile_numbering" => reply(crate::preview_pile_numbering(arg!("request"))),
         "evaluate_pile_cap_proposals" => reply(crate::evaluate_pile_cap_proposals(arg!("request"))),
         "read_project_document" => reply(crate::read_project_document(arg!("request"))),

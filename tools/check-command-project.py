@@ -203,6 +203,45 @@ def check_imports(cli, folder):
         call("planImport.apply", transaction_id=plan, validation_id=preview["validation_id"], allow_partial_import=False)
         path = folder / "imported.ifcx"
         call("file.saveAs", path=str(path))
+        # Use the same mapped files as the wizard, without a second UI/import session.
+        call("project.sample")
+        assert call("project.overview")["load_point_count"] > 0
+        sources = [dict(role=r["role"], fileName=r["role"] + ".csv", format="csv",
+                        profile="standard-table", profileOptions={"coordinateSheet": None, "reactionSheet": None},
+                        bytes=list(r["example"].encode())) for r in call("source.requirements")["roles"]]
+        call("source.preview", sources=sources)
+        call("source.create", sources=sources, project_name="Quay", pile_head_level_m=-0.5,
+             currency_code="EUR", discard=True)
+        points = [s for s in sources if s["role"] == "load-points"]
+        matched = call("source.match", sources=points, tolerance_mm=1)
+        assert matched["matching"]["complete"], matched
+        call("source.apply", sources=points, decisions={"links": [{"old_id": 1, "new_id": 1}],
+                                                      "added": [], "removed": []})
+        call("cost.load", items=[own])
+        file = dict(fileName="Pier.csv", format="csv", profile="standard-table", bytes=list(example.encode()),
+                    options=dict(importPileAssignments=True, importCptSelections=False, coordinateToleranceMm=0))
+        assert call("planImport.validate", file=file)["canApply"]
+        call("planImport.apply", file=file, allow_partial_import=False)
+        assert call("project.overview")["plan_count"] == 2
+        options = dict(mark=dict(enabled=False, start=1, rule=dict(axis="y", x_direction="ascending",
+                       y_direction="descending", tolerance_mm=1)), tip_code=dict(enabled=False, sequence="letters",
+                       direction="descending"), columns=[dict(key="id", field="load_point_id", header="Point", enabled=True)])
+        assert call("export.preview", options=options)["table"]["headers"] == ["Point"]
+        output = folder / "configured.csv"
+        call("export.csv", path=str(output), options=options)
+        assert "Point" in output.read_text(encoding="utf-8-sig")
+        call("driving.update", records={"files": [dict(id="log1", file_name="driver.csv",
+             format="csv", data_base64="UGlsZSxCbG93cwoxLDIwCg==")], "shared_match_by": "location-id"})
+        assert len(call("driving.preview")["files"]) == 1
+        mapped = folder / "mapped.ifcx"
+        call("file.saveAs", path=str(mapped))
+        call("group.settings", automatic=True, max_edge_distance_m=3.25)
+        assert call("document.inspect")["unsaved"]
+        call("edit.undo")
+        assert not call("document.inspect")["unsaved"]
+        call("file.open", path=str(mapped))
+        assert len(call("driving.preview")["files"]) == 1
+    print("Sample, mapped imports, reviewed links, custom CSV, driving records and single-step undo passed.")
     assert run(cli, ("project.overview", {}), source=path)[0]["plan_count"] == 2
     print("Failed CSV import restored the open document. New import was unsaved without a path. blank.ifcx was unchanged.")
     print("Saved personal price 123 per m³ and automatic 320 mm assignment passed. Imported plan reopened.")

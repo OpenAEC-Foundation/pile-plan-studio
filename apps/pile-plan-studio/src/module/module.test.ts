@@ -249,3 +249,51 @@ test("no drawing export can silently drop a proposed pile cap", async () => {
     await assert.rejects(run("export." + kind, { plan_id: other, path: "result." + kind }), /contains pile cap proposals/);
   }
 });
+
+test("mapped import, matching, custom export and driving records use one document", async t => {
+  await open(example("sample_project/sample_project.ifcx"), "ifcx");
+  setImportCosts({ builtIn: getProject().pileCostSettings, personal: () => null });
+  t.after(() => setImportCosts(undefined));
+  await create();
+  const sources = (await run("source.requirements", {})).roles.map(({ role, example }: { role: string; example: string }) => ({
+    role, fileName: role + ".csv", format: "csv", profile: "standard-table",
+    profileOptions: { coordinateSheet: null, reactionSheet: null }, bytes: [...new TextEncoder().encode(example)],
+  }));
+  const before = write("ifcx");
+  await run("source.preview", { sources });
+  assert.equal(write("ifcx"), before);
+  await create();
+  await run("source.create", { project_name: "Mapped", currency_code: "EUR", pile_head_level_m: -0.5, sources });
+  const point = getProject().loadPoints[0];
+  const snapshot = write("ifcx");
+  const loads = sources.filter(({ role }: { role: string }) => role === "load-points");
+  const match = await run("source.match", { sources: loads, tolerance_mm: 1 });
+  assert.equal(match.matching.complete, true);
+  assert.equal(write("ifcx"), snapshot);
+  const links = [{ old_id: point.id, new_id: match.new_locations[0].id }];
+  const decisions = { links, added: [], removed: [] };
+  await run("source.apply", { sources: loads, decisions });
+  const options = (await import("../core/exportRevisionContract.ts")).DEFAULT_EXPORT_OPTIONS;
+  const preview = await run("export.preview", { options: { ...options, columns: [
+    { field: "load_point_id", key: "id", header: "Point", enabled: true },
+  ] } });
+  assert.deepEqual(preview.table.headers, ["Point"]);
+  assert.equal(preview.table.rows.length, 1);
+  const csv = (await run("planImport.requirements", {})).example.replace("1,1000,1500,80", "1,0,0,1200");
+  const file = { fileName: "Pier.csv", format: "csv", profile: "standard-table",
+    bytes: [...new TextEncoder().encode(csv)],
+    options: { importPileAssignments: true, importCptSelections: false, coordinateToleranceMm: 0 } };
+  const reviewed = await run("planImport.validate", { file });
+  assert.equal(reviewed.canApply, true);
+  await run("planImport.apply", { file, allow_partial_import: false });
+  assert.equal(getProject().pilePlans.length, 2);
+  const records = { files: [{ file_name: "driver.csv", id: "driving-1", format: "csv",
+    data_base64: btoa("Pile,Blows\n1,20\n") }], shared_match_by: "location-id" };
+  await run("driving.update", { records });
+  await open(write("ifcx"), "ifcx");
+  assert.equal(getProject().pileDriving?.files[0].file_name, "driver.csv");
+  const checked = await run("driving.preview", {});
+  assert.equal(checked.files.length, 1);
+  await run("driving.update", { records: null });
+  assert.equal(getProject().pileDriving, undefined);
+});

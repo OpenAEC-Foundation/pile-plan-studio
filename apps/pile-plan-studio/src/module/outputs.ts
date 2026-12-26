@@ -4,35 +4,49 @@ import type { Params } from "../openaec-kit/session.ts";
 import type { ProjectState } from "../domain/project/projectState.ts";
 import { exportPilePlanCsvCore, exportPilePlanXlsxCore } from "../core/pilePlanCoreClient.ts";
 import { exportCadDrawingCore, type CadExportOptions, type CadFormat } from "../core/cadExportCoreClient.ts";
-import { DEFAULT_EXPORT_OPTIONS } from "../core/exportRevisionContract.ts";
+import { exportConfiguredPilePlanCore, exportRevitRevisionCore, previewPilePlanExportCore, previewRevitRevisionCore } from "../core/exportRevisionCoreClient.ts";
+import type { PileSizeExportFormat } from "../core/projectTypes.ts";
+import { DEFAULT_EXPORT_OPTIONS, type ExportOptions, type RevitRevisionInput } from "../core/exportRevisionContract.ts";
 import { prepareCadDrawing } from "../app/exports/prepareCadDrawing.ts";
 import { buildPilePlanExportInputForPlan, resolvePilePlanForExport } from "../domain/pile-plans/pilePlanExport.ts";
 
 export async function exportPlan(state: ProjectState, format: string, params: Params) {
   const path = String(params.path);
-  if (!path.toLowerCase().endsWith("." + format)) throw new Error("Choose a filename matching the export format.");
+  const download = format === "ifcx" && params.return_bytes === true && !params.path;
+  if (!download && format !== "preview" && !path.toLowerCase().endsWith("." + format)) throw new Error("Choose a filename matching the export format.");
   // A drawing is an independent IFCX file. Never replace a shared project.
-  if (format === "ifcx" && (!isProjectDestination(path) || params.overwrite === true)) {
+  if (!download && format === "ifcx" && (!isProjectDestination(path) || params.overwrite === true)) {
     throw new Error("Choose a new .ifcx file for the drawing.");
   }
   const id = String(params.plan_id ?? state.activePilePlanId);
   const plan = resolvePilePlanForExport(state, id);
   if (!plan) throw new Error("Unknown pile plan. Use plan.list to find its id.");
   let bytes: Uint8Array;
-  if (format === "csv" || format === "xlsx") {
-    const input = buildPilePlanExportInputForPlan(state, id);
-    bytes = await (format === "csv" ? exportPilePlanCsvCore : exportPilePlanXlsxCore)(input);
+  if (format === "csv" || format === "xlsx" || format === "preview") {
+    const options = params.options as ExportOptions | undefined;
+    const input = buildPilePlanExportInputForPlan(state, id, params.size_format as PileSizeExportFormat | undefined,
+      !!options || !!params.revision || format === "preview");
+    if (params.revision) {
+      const revision = { ...(params.revision as RevitRevisionInput), newPlan: input };
+      if (format === "preview") return previewRevitRevisionCore(revision);
+      bytes = await exportRevitRevisionCore(format, revision);
+    } else {
+      if (format === "preview") return previewPilePlanExportCore(input, options ?? DEFAULT_EXPORT_OPTIONS);
+      bytes = options ? await exportConfiguredPilePlanCore(format, input, options)
+        : await (format === "csv" ? exportPilePlanCsvCore : exportPilePlanXlsxCore)(input);
+    }
   } else {
-    const drawing = await prepareCadDrawing(state, plan, {
+    const drawing = await prepareCadDrawing(state, plan, params.labels as Parameters<typeof prepareCadDrawing>[2] ?? {
       piles_label: "Piles", regions_label: "Tip levels", unassigned_label: "Unassigned",
       legend: { title: "Legend", mark: "Mark", size: "Size", count: "Count", cpts: "CPTs" },
-    }, "en", DEFAULT_EXPORT_OPTIONS.mark, {
+    }, String(params.language ?? "en"), params.mark as ExportOptions["mark"] ?? DEFAULT_EXPORT_OPTIONS.mark, params.options as CadExportOptions ?? {
       numbering: "location_number", include_cpts: params.include_cpts !== false,
       symbols: "viewer", number_size: "automatic",
       region_display: (params.region_display ?? "filled") as CadExportOptions["region_display"],
     });
     bytes = await exportCadDrawingCore(drawing, format as CadFormat);
   }
+  if (download) return { data: Array.from(bytes) };
   return { path: await host.writeBytes(path, format, bytes, params.overwrite === true), bytes: bytes.length };
 }
 
