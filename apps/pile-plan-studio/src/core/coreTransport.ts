@@ -1,12 +1,19 @@
-import { invoke, type InvokeArgs } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { invokeCompressedAnalysis, supportsCompressedAnalysis } from "./compressedAnalysisTransport.ts";
+import type { InvokeArgs } from "@tauri-apps/api/core";
+import { host } from "../openaec-kit/host.ts";
+
+// The command bundle has the native kernel but no Tauri webview or event loop.
+const headless = "openaecHost" in globalThis;
+type Desktop = { invoke: typeof invokeDesktop; listen: typeof listenDesktop };
+let desktop: Desktop;
+export function setDesktopTransport(transport: Desktop) {
+  desktop = transport;
+}
 
 const wasmInitializations = new WeakMap<() => Promise<unknown>, Promise<void>>();
 
 export function isTauriRuntime(): boolean {
   // WebView2 can inject the host application's Tauri globals into its iframes.
-  return typeof window !== "undefined" && window.top === window && "__TAURI_INTERNALS__" in window;
+  return headless || typeof window !== "undefined" && window.top === window && "__TAURI_INTERNALS__" in window;
 }
 
 export function initializeWasm(initialize: () => Promise<unknown>): Promise<void> {
@@ -22,10 +29,14 @@ export function initializeWasm(initialize: () => Promise<unknown>): Promise<void
 }
 
 export async function invokeDesktop<T>(command: string, args: InvokeArgs): Promise<T> {
-  return supportsCompressedAnalysis(command)
-    ? invokeCompressedAnalysis<T>(command, args) : invoke<T>(command, args);
+  if (headless) {
+    const reply = await host.call<{ result: T; error?: unknown }>(command, args);
+    if ("error" in reply) throw reply.error;
+    return reply.result;
+  }
+  return desktop.invoke<T>(command, args);
 }
 
 export function listenDesktop(event: string, handler: () => void): Promise<() => void> {
-  return listen(event, handler);
+  return desktop.listen(event, handler);
 }

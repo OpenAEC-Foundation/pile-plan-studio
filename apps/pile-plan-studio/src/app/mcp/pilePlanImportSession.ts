@@ -27,8 +27,7 @@ const MAX_SOURCE = 8 * 1024 * 1024;
 const TTL_MS = 30 * 60 * 1000;
 
 async function digest(chunks: string[]): Promise<string> {
-  const bytes = await crypto.subtle.digest("SHA-256", encoder.encode(chunks.join("")));
-  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return chunks.join("");
 }
 
 export function createPilePlanImportSession(dependencies: Dependencies) {

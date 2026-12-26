@@ -1,4 +1,8 @@
+[lib]
+name = "pile_plan_studio"
+
 [package]
+default-run = "pile-plan-studio"
 name = "pile-plan-studio"
 version = "2026.49.0"
 edition = "2021"
@@ -8,6 +12,11 @@ license = "LGPL-3.0-or-later"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+openaec-command = { path = "../../../openaec/crates/openaec-command" }
+openaec-file = { path = "../../../openaec/crates/openaec-file" }
+openaec-session = { path = "../../../openaec/crates/openaec-session", features = ["js"] }
+base64 = "0.22"
+tauri-plugin-updater = "2"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"

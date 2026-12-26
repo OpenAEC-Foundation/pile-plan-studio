@@ -74,8 +74,7 @@ export function createSourceImportSession(dependencies: Dependencies) {
   }
   async function contentDigest(transaction: Transaction): Promise<string> {
     const content = [...transaction.sources].map(([role, source]) => [role, source.name, source.chunks,source.options]);
-    const digest = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(content)));
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return JSON.stringify(content);
   }
   async function call(name: SourceImportToolName, args: Record<string, unknown>, marker: ProjectMarkerValue): Promise<ToolPayload> {
     if (name === "pile_get_import_requirements") return { ...marker, data: await dependencies.requirements() as Record<string, unknown> };
