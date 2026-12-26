@@ -1,5 +1,4 @@
-import {pileCapProposalDraft} from "../derived-state/pileCapProposalController.ts";
-import {ilpCandidateCatalog,ilpCandidates} from "../../domain/pile-plans/ilp-optimization/ilpCandidates.ts";
+import {prepareRun} from "../../module/optimization.ts";
 import {generatedPilePlanName} from "../../domain/pile-plans/pilePlanManagement.ts";
 import {useEffect,useMemo,useRef,useState,type Dispatch,type SetStateAction} from "react";
 import type {ProjectState} from "../../domain/project/projectState.ts";
@@ -8,9 +7,9 @@ import {createIlpOptimizationClient} from "../../core/ilpOptimizationClient.ts";
 import {IlpOptimizationController,type IlpRunState} from "./ilpOptimizationController.ts";
 import {enableSkippingUnsolvableTargets} from "../../domain/pile-plans/ilp-optimization/ilpResultApplication.ts";
 import type {IlpOptimizationOutcome} from "../../core/ilpOptimizationTypes.ts";
-import {resolveOptimizationRunOptions,type OptimizationStartOptions} from "./optimizationRunOptions.ts";
+import {type OptimizationStartOptions} from "./optimizationRunOptions.ts";
 
-import {createIlpPlanRun,isIlpPlanRunCurrent,displayIlpPlanRun,completeIlpPlanRun,isIlpResultStale,type IlpPlanRun} from "../../domain/pile-plans/ilp-optimization/ilpPlanRun.ts";
+import {isIlpPlanRunCurrent,displayIlpPlanRun,completeIlpPlanRun,isIlpResultStale,type IlpPlanRun} from "../../domain/pile-plans/ilp-optimization/ilpPlanRun.ts";
 
 type StateUpdate=Dispatch<SetStateAction<ProjectState>>;
 export type OptimizationStartReceipt={runId:string;sourcePlanId:string;destinationPlanId:string;destinationPlanName:string;targetCount:number;timeLimitSeconds:number|null};
@@ -44,19 +43,12 @@ export function useIlpOptimization(state:ProjectState,groups:LoadPointGroup[],re
     if(controller.current?.state.running)throw new Error("optimization_already_running");
     if(!ready || (state.ilpOptimizationSettings.candidate_source==="custom" && !state.ilpOptimizationSettings.custom_configurations?.length))throw new Error("optimization_not_ready");
     const active=state.pilePlans.find(p=>p.id===state.activePilePlanId);if(!active)throw new Error("optimization_not_ready");
-    const resolved=resolveOptimizationRunOptions(state,options);
-    const candidates=ilpCandidates(state.ilpOptimizationSettings,ilpCandidateCatalog(state.pileOptionsByLoadPointId),active);
-    session.current=createIlpPlanRun(state,language,options.localOnly,resolved.newPlanName,resolved.createNewPlan,
-      resolved.limitScope,resolved.includeBoundaryTransitions);
-    const runId=crypto.randomUUID();
+    const {run,request}=prepareRun(state,groups,options,language);
+    session.current=run;
+    const {runId,input:resolved}=request;
     runMeta.current={runId,timeLimitSeconds:options.timeLimitSeconds,targetLoadPointIds:resolved.targetLoadPointIds};
     viewingTarget.current=true;
-    void controller.current?.start({runId,timeLimitMs:resolved.timeLimitMs,localOnly:options.localOnly,input:{
-      pileCapContext:pileCapProposalDraft(state),loadPoints:state.loadPoints,groups,optionsByLoadPoint:state.pileOptionsByLoadPointId,
-      targetLoadPointIds:resolved.targetLoadPointIds,lockedLoadPointIds:active.lockedLoadPointIds,currentAssignments:state.selectedPileConfigurationsByLoadPoint,
-      candidateConfigurations:candidates,pileHeadLevelM:state.pileHeadLevelM,costSettings:state.pileCostSettings,
-      settings:session.current.settings,limitScope:resolved.limitScope,includeBoundaryTransitions:resolved.includeBoundaryTransitions,
-    }},isCurrent,apply);
+    void controller.current?.start(request,isCurrent,apply);
     return {runId,sourcePlanId:session.current.sourceId,destinationPlanId:session.current.target.id,
       destinationPlanName:session.current.target.name,targetCount:resolved.targetLoadPointIds.length,timeLimitSeconds:options.timeLimitSeconds};
   };

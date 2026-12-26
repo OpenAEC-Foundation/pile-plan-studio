@@ -9,5 +9,5 @@ it("provides the MCP connection copy in Dutch and English", () => {
   assert.equal(typeof nl.mcp.description, "string");
   assert.equal(typeof nl.mcp.allowEdits, "string");
   assert.equal(typeof en.mcp.allowEdits, "string");
-  assert.equal(typeof en.mcp.copyToken, "string");
+  assert.equal(typeof en.mcp.connect, "string");
 });

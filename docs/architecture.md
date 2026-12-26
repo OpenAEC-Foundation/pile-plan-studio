@@ -127,56 +127,26 @@ semantics. No IFCPP schema bump is required.
 Behavior tests cover request preparation and preview timing; source inspections
 remain for view conventions.
 
-## Desktop MCP connection
+## Desktop commands
 
-MCP project writes are narrowed against their published schemas into a typed
-operation before dispatch to the write adapters. The operation name determines
-the argument type; bulk proposals reuse the core transport models. Rust still
-validates engineering rules, and the session dispatcher enforces editing
-permission and the current project instance and revision.
+The CLI, MCP server, API and desktop read `src/module/commands.json`.
+`module.ts` holds the active project and serializes through the existing
+pile-plan-core document reader and writer. The session keeps the original
+file, undo history, unsaved state and folder permissions. See the
+[document inventory](command-document.md) and [connection guide](mcp.md).
 
-`app/mcp/connectionController.ts` owns connection status, startup cancellation,
-and disposal of the import/file sessions belonging to each connection.
-`useMcpConnection.ts` publishes that lifecycle to React. A replacement listener
-waits for the previous stop and any cancelled startup to complete, so delayed
-native cleanup cannot stop the replacement connection.
+In the window, `app/session/desktopCommands.ts` publishes immutable changes to
+React and handles focus and live optimization. Panels awaiting conversion
+submit local callbacks to the same queue. These callbacks are private to the
+window. Without a window the CLI runs the bundled TypeScript in the shared
+session engine. Its Rust adapter in `src-tauri/src/tool.rs` accepts only
+calculation and data conversion requests. File access goes through the host.
+The optimizer returns its final outcome synchronously in that environment.
 
-The desktop app can expose the open project to a local MCP client after the
-user enables the AI connection in Settings. Tauri owns the fixed loopback HTTP
-listener, per-session bearer token, request limits, and request correlation.
-Its accept loop dispatches bounded concurrent requests so one slow core call
-does not hold later MCP calls at the TCP listener.
-The webview's `app/mcp/` code owns MCP tool discovery and uses the current
-`AppSession` project state. It calls the existing Rust core clients for current
-cost calculations and group assessment. Editing requires a separate session
-toggle. Write calls carry an expected project instance and revision, use the
-same project operations and Rust group assignment rules as the interface,
-and commit through project history. Bulk writes are validated as a whole by
-the Rust core, then committed once, so all changed locations share one Undo
-entry. No separate copy of the project is opened.
-
-`app/mcp/projectSession.ts` builds the project-facing session for each connection:
-source imports, file operations, pile-plan imports, dispatcher, and read snapshots.
-It reads live project/settings/derived-state getters and captures the current
-project instance and revision for snapshot freshness checks. Each import/file
-adapter shares the active-session and editing-permission check. Disposing this
-session clears both import transaction stores and invalidates its file operations.
-`AppSession` supplies the existing atomic installation callbacks, including
-refresh history, replacement paths, save signatures, navigation, and dirty state.
-
-`app/mcp/sessionDispatcher.ts` connects protocol requests to live session state,
-validated writes, optimizer controls, and the import/file sessions. `AppSession`
-supplies current-state getters and atomic history or navigation callbacks. The
-dispatcher rechecks edit permission and snapshot freshness after write validation
-and verifies installed content before returning success.
-
-MCP reads do not enter undo history or dirty state. The browser build has no
-listener. See [MCP connection](mcp.md) for user-facing connection steps and
-settings edit contracts. Automatic CPT rule edits, grouping settings and project
-cost-catalog edits use focused Rust evaluators via the same WASM/native core
-wrappers; accepted MCP batches commit one immutable project change and Undo
-entry. Manual CPT overwrite is explicit, group settings never reconcile pile
-assignments, and used pile-size cost rows cannot be removed.
+SuperCloud retains its embedded protocol and host permissions. Its schemas
+come from the command catalogue, with required project markers and separate
+file operations. `app/mcp/projectSession.ts` owns that session's lifetime.
+Both paths use the same Rust validators for atomic changes.
 
 The cost editor and MCP tools share `preparePileCostCatalogEdit` in
 `app/project/projectEditOperations.ts`. Loading cost defaults and merging

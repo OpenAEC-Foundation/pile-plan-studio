@@ -1,12 +1,11 @@
-import { pileConfigurationToken } from "../../core/pileConfigurationKey.ts";
+import { planCosts } from "./planCosts.ts";
 import type { calculatePileCostCore } from "../../core/analysisCoreClient.ts";
 import type { IlpPlanResult, IlpSolution } from "../../core/ilpOptimizationTypes.ts";
 import type { ProjectState } from "../../domain/project/projectState.ts";
 import { isIlpResultStale, type IlpPlanRun } from "../../domain/pile-plans/ilp-optimization/ilpPlanRun.ts";
-import { summarizeProjectCosts } from "../../domain/pile-plans/projectCostSummary.ts";
 import type { IlpRunState } from "../optimization/ilpOptimizationController.ts";
 import type { ProjectMarkerValue } from "./projectMarker.ts";
-import { McpReadError, assignmentsForPlan, page, pageArgs, planForRead, type ToolPayload } from "./readModel.ts";
+import { assignmentsForPlan, page, pageArgs, planForRead, type ToolPayload } from "./readModel.ts";
 import { comparePilePlans } from "./planComparison.ts";
 
 export type PlanAssessmentToolName =
@@ -130,22 +129,7 @@ export async function readPlanAssessment(
       result: plan.ilpResult ? savedResult(plan.ilpResult, args) : null,
     } };
   }
-  if (!snapshot.calculateCost) throw new McpReadError("cost_unavailable");
-  const unique = new Map([...assignments.values()].map((configuration) => [
-    pileConfigurationToken(configuration), configuration,
-  ]));
-  const byToken = new Map<string, number | null>();
-  for (const [token, configuration] of unique) {
-    byToken.set(token, await snapshot.calculateCost({
-      pileSizeMm: configuration.pile_size_mm,
-      pileTipLevelM: configuration.pile_tip_level_mm / 1000,
-      pileHeadLevelM: state.pileHeadLevelM ?? 0,
-      settings: state.pileCostSettings,
-    }));
-  }
-  if (snapshot.isCurrent && !snapshot.isCurrent()) throw new McpReadError("project_changed");
-  const costs = [...assignments.values()].map((configuration) => byToken.get(pileConfigurationToken(configuration)));
-  const summary = summarizeProjectCosts(costs);
+  const [summary] = await planCosts(snapshot, [plan]);
   return { ...marker, data: {
     plan_id: plan.id,
     currency_code: state.currencyCode,

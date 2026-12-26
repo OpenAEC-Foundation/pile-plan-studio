@@ -1,6 +1,6 @@
 import type { UserLanguage, UserSettings } from "../../domain/settings/userSettings.ts";
 import type { UserSettingsStore } from "../../domain/settings/userSettingsStore.ts";
-import type { McpSession } from "../mcp/connectionController.ts";
+import type { McpSession } from "../mcp/protocol.ts";
 import type { SiteHost } from "./docsSession.ts";
 import type { createSiteMcpTools } from "./siteMcpTools.ts";
 

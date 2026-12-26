@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePileNumberingPreview } from "../../../app/project/usePileNumberingPreview.ts";
 import { DEFAULT_EXPORT_OPTIONS } from "../../../core/exportRevisionContract.ts";
-import type { PileNumberChange, PileNumberingMode } from "../../../core/pileNumbering.ts";
+import type { PileNumberChange, PileNumberingMode, PileNumberingRequest } from "../../../core/pileNumbering.ts";
 import type { NumberingScope } from "../../../domain/pile-plans/pileNumbering.ts";
 import { Button, Dialog, OpenAECProvider, Select, TextField } from "../../../openaec/react/src/index";
 import spriteUrl from "../../../openaec/studioSprite.ts";
@@ -13,7 +13,7 @@ type Props = {
   scope: NumberingScope;
   current: boolean;
   onClose: () => void;
-  onApply: (changes: PileNumberChange[]) => void;
+  onApply: (changes: PileNumberChange[], request: PileNumberingRequest) => void;
 };
 
 export default function PileNumberingDialog({ scope, current, onClose, onApply }: Props) {
@@ -41,7 +41,7 @@ export default function PileNumberingDialog({ scope, current, onClose, onApply }
     <div className="oa-app pile-numbering" onKeyDown={event => event.stopPropagation()}>
       <Dialog open title={t("pileNumbering.title")} onClose={onClose} actions={<>
         <Button onClick={onClose}>{t("cancel")}</Button>
-        <Button kind="primary" disabled={!changes?.length} onClick={() => changes?.length && onApply(changes)}>
+        <Button kind="primary" disabled={!changes?.length} onClick={() => changes?.length && request && onApply(changes, request)}>
           {t(clearing ? "pileNumbering.clearAction" : "pileNumbering.assign")}
         </Button>
       </>}>

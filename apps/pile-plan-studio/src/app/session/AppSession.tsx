@@ -1,6 +1,6 @@
 import { openCadStudioTab } from "../exports/openCadStudioTab.ts";
 import { exportCadDrawingCore, type CadExportOptions, type CadFormat } from "../../core/cadExportCoreClient.ts";
-import { prepareCadDrawing } from "../exports/prepareCadDrawing.ts";
+import { PileCapDrawingError, prepareCadDrawing } from "../exports/prepareCadDrawing.ts";
 import { cadPileTypes } from "../../domain/exports/cadQuadrants.ts";
 import { useRecentFiles } from "../../hooks/useRecentFiles.ts";
 import { PRODUCT_INFO } from "../../productInfo.ts";
@@ -18,7 +18,7 @@ import type { PileDrivingRecord, PileDrivingStatus } from "../../core/pileDrivin
 import { previewProjectImportCore } from "../../core/projectCoreClient.ts";
 import { useManualCptSelectionEdit } from "../project/useManualCptSelectionEdit.ts";
 import { synchronizeManualCptSelection, toggleManualCpt } from "../../domain/cpt-selection/cptSettingsModel.ts";
-import type { McpSession } from "../mcp/connectionController.ts";
+import type { McpSession } from "../mcp/protocol.ts";
 import type { ProjectMcpSessionDependencies } from "../mcp/projectSession.ts";
 import { decodeProject, isProjectDestination, projectOpenFilter, projectSaveFilter } from "../../domain/project/projectDestination.ts";
 import { mergeProjectDocumentCore } from "../../core/projectCoreClient.ts";
@@ -41,9 +41,12 @@ import PileNumberingDialog from "../../components/domain/pile-plans/PileNumberin
 import { applyPileNumbers, captureNumberingScope, numberingScopeIsCurrent, type NumberingScope } from "../../domain/pile-plans/pileNumbering.ts";
 import {useIlpOptimization} from "../optimization/useIlpOptimization.ts";
 import { createProjectMarker } from "../mcp/projectMarker.ts";
-import { useMcpConnection } from "../mcp/useMcpConnection.ts";
+import { connectScreen, commitPanel } from "./desktopCommands.ts";
+import { execute, getState, NotNow, openText, runCommand, subscribe } from "../../openaec-kit/session.ts";
+import { getMarker, setImportCosts } from "../../module/module.ts";
+import { useSyncExternalStore } from "react";
 import { useMcpDerivedState } from "../mcp/useMcpDerivedState.ts";
-import { prepareLegendEditorEdit, prepareProjectDocumentEdit,
+import { legendEditorParameters, prepareLegendEditorEdit, prepareProjectDocumentEdit,
   preparePileCostCatalogEdit, preparePileCostCatalogDefaultEdit, prepareMergedPileCostCatalogEdit,
   type PreparedProjectDocumentEdit } from "../project/projectEditOperations.ts";
 import type { CostCatalogAction } from "../../core/settingsEditCoreClient.ts";
@@ -125,7 +128,7 @@ import {
 } from "../../domain/pile-plans/pilePlanImport.ts";
 import type { PilePlanImportPatch } from "../../core/pilePlanImportContract.ts";
 import { mergeDefaultPileChoices } from "../../domain/pile-plans/defaultPileChoices.ts";
-import { summarizePilePlanCosts } from "../../domain/pile-plans/projectCostSummary.ts";
+import { proposalCostSummary, summarizePilePlanCosts } from "../../domain/pile-plans/projectCostSummary.ts";
 import {
   deletePilePlan,
   duplicatePilePlan,
@@ -150,7 +153,7 @@ import {
   createProjectPersistenceSelector,
   projectStateSignature,
 } from "../project/projectLifecycleController.ts";
-import { createPileOptionAnalysisController } from "../derived-state/pileOptionAnalysisController.ts";
+import { analysisLoadPoints, createPileOptionAnalysisController } from "../derived-state/pileOptionAnalysisController.ts";
 import { describeHistoryAction, describeHistoryResult } from "../../domain/project/history/historyMessage.ts";
 import type { HistoryAction } from "../../domain/project/history/historyAction.ts";
 import { createBrowserRecoveryRecord } from "../../domain/project/recovery/browserRecovery.ts";
@@ -282,6 +285,9 @@ export default function AppSession({
     };
   }, []);
 
+  const isDesktop = isDesktopRuntime();
+  const file = useSyncExternalStore(subscribe, getState);
+  const [connected, setConnected] = useState(!isDesktop);
   const [managedProject, dispatchProject] = useReducer(
     projectHistoryReducer,
     initialProject,
@@ -379,6 +385,24 @@ export default function AppSession({
     projectState.loadPoints,
     setProjectState,
   ]);
+  const panelEdit = useCallback((update: SetStateAction<ProjectState>, typing = false) => {
+    const before = projectStateRef.current;
+    const next = normalizeProjectContentState(typeof update === "function" ? update(before) : update);
+    if (next === before) return;
+    if (projectContentEquals(captureProjectContent(before), captureProjectContent(next))
+      && before.activePilePlanId === next.activePilePlanId) {
+      dispatchProject({ type: "runtime", update: next });
+      return;
+    }
+    const identity = getMarker().project_instance_id;
+    commitPanel(current => {
+      if (identity !== getMarker().project_instance_id) throw new Error(t("projectEdit.projectChanged"));
+      if (current === before) return next;
+      if (typeof update === "function") return normalizeProjectContentState(update(current));
+      if (selectPersistence(current).signature !== selectPersistence(before).signature) throw new Error(t("projectEdit.projectChanged"));
+      return next;
+    }, typing);
+  }, [selectPersistence, t]);
   const commitProjectState = useCallback((
     update: SetStateAction<ProjectState>,
     action?: HistoryAction,
@@ -390,8 +414,9 @@ export default function AppSession({
       } });
       return;
     }
+    if (isDesktop) return panelEdit(update);
     dispatchProject({ type: "commit", update, action });
-  }, [docsSession]);
+  }, [docsSession, isDesktop, panelEdit]);
   const { pending: cptEditPending, save: saveCptSelection, applyMethod: applyCptSelectionMethod } = useManualCptSelectionEdit({
     currentState: () => projectStateRef.current,
     commit: update => commitProjectState(update),
@@ -399,8 +424,9 @@ export default function AppSession({
     failed: () => showActionNotice(t("rightPanel:cpts.saveFailed"), "error"),
   });
   const amendProjectState = useCallback((update: SetStateAction<ProjectState>) => {
+    if (isDesktop) return panelEdit(update, true);
     if (!docsSession.file?.readOnly) dispatchProject({ type: "amend", update });
-  }, [docsSession]);
+  }, [docsSession, isDesktop, panelEdit]);
   const [symbolScaleHistory] = useState(() => createSymbolScaleHistory({
     commit: commitProjectState,
     amend: amendProjectState,
@@ -558,7 +584,7 @@ export default function AppSession({
   const openDesktopProjectPathRef = useRef<((path: string) => Promise<void>) | null>(null);
   const reportProjectOpenFailureRef = useRef<(error: unknown) => void>(() => {});
   const saveShortcutInFlightRef = useRef(false);
-  const isDesktop = isDesktopRuntime();
+
   const { workspaceLayout } = userSettings.preferences;
   const { showGroupConflicts } = projectState;
   const tourActive = sampleOpen && tourOpen && !startPage;
@@ -603,8 +629,13 @@ export default function AppSession({
     });
   }, []);
   const projectFileCommands = getProjectFileCommands(isDesktop, PLATFORM_BUILD);
-  const canUndo = managedProject.history.past.length > 0;
-  const canRedo = managedProject.history.future.length > 0;
+  const canUndo = isDesktop ? file.canUndo : managedProject.history.past.length > 0;
+  const canRedo = isDesktop ? file.canRedo : managedProject.history.future.length > 0;
+  const historyStep = (type: "undo" | "redo") => {
+    if (!isDesktop) dispatchProject({ type });
+    else if (type === "undo") runCommand("edit.undo");
+    else runCommand("edit.redo");
+  };
   const undoEntry = managedProject.history.past[managedProject.history.past.length - 1];
   const redoEntry = managedProject.history.future[managedProject.history.future.length - 1];
   const historyTranslate = useCallback((key: string, options?: Record<string, unknown>) => (
@@ -622,6 +653,7 @@ export default function AppSession({
   );
   const {draft: persistedProjectDraft, signature: persistedProjectSignature} = selectPersistence(projectState);
   useEffect(() => {
+    if (isDesktop) { setIsDirty(file.unsaved); return; }
     if (readOnly) {
       setIsDirty(false);
       return;
@@ -632,7 +664,7 @@ export default function AppSession({
     }
     recoveredDirtySignatureRef.current = null;
     setIsDirty(persistedProjectSignature !== savedProjectSignature);
-  }, [persistedProjectSignature, readOnly, savedProjectSignature]);
+  }, [isDesktop, file.unsaved, persistedProjectSignature, readOnly, savedProjectSignature]);
 
   const recoveryWriter = useMemo(() => recoveryStore ? createBrowserRecoveryWriter({
     store: recoveryStore,
@@ -692,7 +724,7 @@ export default function AppSession({
   useEffect(() => {
     const handleHistoryShortcut = (event: KeyboardEvent) => {
       if (matchingSurface.active || startPage) return;
-      dispatchHistoryShortcut(event, type => dispatchProject({ type }));
+      dispatchHistoryShortcut(event, historyStep);
     };
     window.addEventListener("keydown", handleHistoryShortcut);
     return () => window.removeEventListener("keydown", handleHistoryShortcut);
@@ -797,27 +829,9 @@ export default function AppSession({
     }
   };
 
-  const saveToDesktop = async (path: string): Promise<boolean> => {
-    const captured = projectState;
-    const marker = mcpProjectMarkerRef.current!.observe(captured);
-    const contents = await serializeProject();
-    if (marker.project_instance_id !== mcpProjectMarkerRef.current!.observe(projectStateRef.current).project_instance_id) {
-      return false;
-    }
-    await writeDesktop(path, contents);
-    setProjectPath(path);
-    rememberDesktopProject(path, projectFileSchema(contents).version);
-    const signature = projectStateSignature(captured);
-    updateSavedProjectSignature(signature);
-    const dirty = projectStateSignature(projectStateRef.current) !== signature;
-    isDirtyRef.current = dirty;
-    setIsDirty(dirty);
-    return !dirty;
-  };
-
   const guardSave = async (save: () => Promise<boolean>) => {
     try { return await save(); }
-    catch (error) { saveError(error); return false; }
+    catch (error) { if (!(error instanceof NotNow)) saveError(error); return false; }
   };
 
   const saveProjectAs = () => guardSave(async () => {
@@ -827,19 +841,20 @@ export default function AppSession({
     }
     if (!isDesktop) return downloadProject();
     const { save } = await import("@tauri-apps/plugin-dialog");
-    const path = await save({
-      defaultPath: projectPath ?? projectFileName(projectState.name),
-      filters: [projectSaveFilter],
-    });
+    const path = await save({ defaultPath: projectPath && isProjectDestination(projectPath)
+      ? projectPath : projectFileName(projectState.name), filters: [projectSaveFilter] });
     if (!path) return false;
-    return saveToDesktop(path);
+    if (!isProjectDestination(path)) throw new Error(t("projectDestinationError"));
+    await execute("file.saveAs", { path });
+    return !getState().unsaved;
   });
 
   const saveProject = () => guardSave(async () => {
     if (PLATFORM_BUILD) return saveDocsProject();
     if (!isDesktop) return downloadProject();
-    if (!projectPath) return saveProjectAs();
-    return saveToDesktop(projectPath);
+    if (!projectPath || !isProjectDestination(projectPath)) return saveProjectAs();
+    await execute("file.save");
+    return !getState().unsaved;
   });
 
   projectActionRef.current = hasOpenedProject ? saveProject : null;
@@ -880,7 +895,6 @@ export default function AppSession({
   const generateCadFile = async (format: CadFormat, options: CadExportOptions, planId: string) => {
     const plan = resolvePilePlanForExport(projectState, planId);
     if (!plan) throw new Error(t("exportTools.projectChanged"));
-    if (plan.pileCapProposals?.length) throw new Error(t("backstage:exportPanel.cad.proposals"));
     let bytes: Uint8Array;
     try {
       const drawing = await prepareCadDrawing(projectState, plan, {
@@ -897,6 +911,7 @@ export default function AppSession({
       }, i18n.resolvedLanguage ?? i18n.language, userSettings.preferences.pilePlanExportOptions.mark, options);
       bytes = await exportCadDrawingCore(drawing, format);
     } catch (error) {
+      if (error instanceof PileCapDrawingError) throw new Error(t("backstage:exportPanel.cad.proposals"));
       if (error instanceof Error && error.message === "cad_regions_unavailable") {
         throw new Error(t("backstage:exportPanel.cad.regionsUnavailable"));
       }
@@ -1034,10 +1049,19 @@ export default function AppSession({
     }
   };
 
-  const applyLegendEditor = (draft: LegendEditorDraft, enableTipLevelRegions: boolean) =>
-    applyValidatedProjectEdit((state) => prepareLegendEditorEdit(state, draft, enableTipLevelRegions));
+  const applyLegendEditor = async (draft: LegendEditorDraft, enableTipLevelRegions: boolean) => {
+    if (!isDesktop) return applyValidatedProjectEdit((state) => prepareLegendEditorEdit(state, draft, enableTipLevelRegions));
+    try {
+      await execute("legend.update", legendEditorParameters(projectState, draft, enableTipLevelRegions));
+      return true;
+    } catch {
+      showActionNotice(t("projectEdit.failed"), "error");
+      return false;
+    }
+  };
 
   const applyCostCatalogEdit = (actions: CostCatalogAction[]) =>
+    isDesktop && actions.length && actions.length <= 500 ? execute("cost.edit", { actions }).then(() => true) :
     applyValidatedProjectEdit((state) => preparePileCostCatalogEdit(state, actions), false);
 
   const loadCostCatalogDefault = (catalog: PileCostSettings) =>
@@ -1080,6 +1104,7 @@ export default function AppSession({
   const activatePilePlan = (pilePlanId: string) => {
     setActiveSourceKind(null);
     invalidatePileAssignmentRequests();
+    if (isDesktop) return runCommand("plan.activate", { plan_id: pilePlanId });
     setProjectState((current) => activatePilePlanState(current, pilePlanId));
   };
 
@@ -1089,9 +1114,23 @@ export default function AppSession({
   };
   const cancelLockEditing = () => setProjectState(cancelLoadPointLockEditing);
   const unlockAllInDraft = () => setProjectState(clearLoadPointLockDraft);
-  const applyLockEditing = () => commitProjectState(finishLoadPointLockEditing);
+  const applyLockEditing = async () => {
+    const { loadPointLockDraft: draft, activePilePlanId: plan_id, pilePlans } = projectState;
+    if (!isDesktop || !draft) return commitProjectState(finishLoadPointLockEditing);
+    const previous = new Set(getActiveLockedLoadPointIds(pilePlans, plan_id));
+    const changes = [...new Set([...previous, ...draft])].filter(id => previous.has(id) !== draft.has(id))
+      .map(load_point_id => ({ load_point_id, locked: draft.has(load_point_id) }));
+    if (changes.length > 500) return commitProjectState(finishLoadPointLockEditing);
+    try {
+      if (changes.length) await execute("pile.lockBatch", { plan_id, changes });
+      setProjectState(current => current.loadPointLockDraft !== draft ? current : {
+        ...current, loadPointLockDraft: null, loadPointLockSelectionSnapshot: null,
+      });
+    } catch { showActionNotice(t("projectEdit.failed"), "error"); }
+  };
 
   const renameProjectPilePlan = (pilePlanId: string, name: string) => {
+    if (isDesktop) return runCommand("plan.rename", { plan_id: pilePlanId, name });
     commitProjectState((current) => {
       const synchronized = synchronizeActivePilePlan(
         current.pilePlans,
@@ -1107,6 +1146,7 @@ export default function AppSession({
   };
 
   const duplicateProjectPilePlan = (pilePlanId: string) => {
+    if (isDesktop) return runCommand("plan.duplicate", { plan_id: pilePlanId });
     commitProjectState((current) => {
       return {
         ...current,
@@ -1120,6 +1160,7 @@ export default function AppSession({
   };
 
   const deleteProjectPilePlan = (pilePlanId: string) => {
+    if (isDesktop) return runCommand("plan.delete", { plan_id: pilePlanId });
     commitProjectState((current) => {
       if (current.pilePlans.length <= 1) return current;
       return { ...current, ...deletePilePlan({ ...current, pilePlanId }) };
@@ -1191,16 +1232,11 @@ export default function AppSession({
   useEffect(() => {
     if (!hasOpenedProject) return;
     const analysisRequest = projectState.analysisRequest;
-    const requestedIds = analysisRequest.loadPointIds;
-    const analysisLoadPoints = requestedIds === null
-      ? projectState.loadPoints
-      : projectState.loadPoints.filter((loadPoint) => requestedIds.includes(loadPoint.id));
-
     void analysisPipeline.run({
       bearingCapacities: projectState.bearingCapacities,
       cpts: projectState.cpts,
       globalSettings: projectState.globalCptSelectionSettings,
-      loadPoints: analysisLoadPoints,
+      loadPoints: analysisLoadPoints(projectState),
       manualCptIdsByLoadPoint: projectState.manualCptIdsByLoadPoint,
       settingsByLoadPoint: projectState.cptSelectionSettingsByLoadPoint,
       includeCptFrdRows: projectState.cptFrdRowsByCptId.size === 0,
@@ -1280,7 +1316,8 @@ export default function AppSession({
       if (defaultSelectionKeepsDirtyRef.current) {
         amendProjectState(applyChoices);
       } else {
-        setProjectState(applyChoices);
+        if (isDesktop) commitProjectState(applyChoices);
+        else setProjectState(applyChoices);
       }
     }).catch((error: unknown) => {
       console.error("Failed to choose default pile options", error);
@@ -1422,11 +1459,6 @@ export default function AppSession({
     return installSiteMcp(isActive => createMcpSessionRef.current(isActive));
   }, []);
 
-  const { status: mcpStatus, connection: mcpConnection, error: mcpError, setEnabled: setMcpEnabled } =
-    useMcpConnection(isDesktop, createMcpSession, () => {
-      mcpWriteEnabledRef.current = false;
-      setMcpWriteEnabled(false);
-    });
   const pileCaps = usePileCapProposals(ilp.displayState, update=>commitProjectState(update),
     ()=>showActionNotice(t("rightPanel:pileCap.failed"),"error"));
   const basePilePlanCostSummaries = useMemo(() => summarizePilePlanCosts(
@@ -1448,7 +1480,7 @@ export default function AppSession({
       if(plan.pileCapProposals?.length)summaries.set(plan.id,{...(summaries.get(plan.id)??{totalCost:0,missingCount:0}),includesProposals:true,proposalPending:!pileCaps.error,proposalError:pileCaps.error});
     }
     for(const plan of pileCaps.result?.plans??[]){
-      if(plan.proposals.length)summaries.set(plan.plan_id,{totalCost:plan.total_cost,missingCount:plan.missing_cost_count,includesProposals:true,pileCount:plan.pile_count});
+      if(plan.proposals.length)summaries.set(plan.plan_id,proposalCostSummary(plan));
     }
     return summaries;
   },[basePilePlanCostSummaries,pileCaps.result,pileCaps.error,ilp.previewPlanId,ilp.displayState.pilePlans]);
@@ -1460,8 +1492,25 @@ export default function AppSession({
   const drivingPlan = projectState.pilePlans.find(plan => plan.id === ilp.displayState.activePilePlanId);
   const drivingPanelVisible = rightTaskPanel === "pile-driving" && workspaceLayout.propertiesVisible;
   const { showDrivingColors } = projectState;
-  const setDrivingColorVisibility = (showDrivingColors: boolean) =>
-    commitProjectState(current => ({ ...current, showDrivingColors }));
+  const updateDrawing = (patch: Partial<Pick<ProjectState, "showGrid" | "showDrivingColors" |
+    "showGroupConflicts" | "filledTipLevelRegions" | "foregroundLayer" | "showTipLevelRegions" |
+    "showLoadPointGroups" | "viewerUtilizationSettings" | "symbolScalePercent">>) => {
+    if (readOnly) return;
+    if (isDesktop) {
+      const { viewerUtilizationSettings, ...other } = patch;
+      runCommand("drawing.update", { ...other, ...viewerUtilizationSettings });
+    } else commitProjectState(current => ({ ...current, ...patch }));
+  };
+  const setDrivingColorVisibility = (showDrivingColors: boolean) => updateDrawing({ showDrivingColors });
+  const startSearch = (local: boolean) => {
+    if (!isDesktop) return local ? ilp.startLocal() : ilp.start();
+    runCommand("optimization.start", {
+      plan_id: projectState.activePilePlanId, local_only: local,
+      ...(projectState.ilpOptimizationTargetScope === "all" ? {} : { target_load_point_ids: projectState.selectedLoadPointIds }),
+      create_new_plan: projectState.ilpOptimizationCreatesPilePlan,
+      ...(projectState.ilpOptimizationCreatesPilePlan && ilp.newPlanName.trim() ? { new_plan_name: ilp.newPlanName } : {}),
+    });
+  };
   const drivingSelectionDisabled = cptEditPending || projectState.loadPointLockDraft !== null;
   const canNumber = !readOnly && !ilp.running && !drivingSelectionDisabled && !projectState.cptSelectionEditDraft
     && !pileAssignmentPending && projectState.loadPoints.length > 0;
@@ -1513,7 +1562,11 @@ export default function AppSession({
     && ilp.displayState.selectedLoadPointIds.length === 1
     && ilp.displayState.selectedLoadPointIds[0] === neighborhoodRecord.matching.load_point_id
     ? comparisonIds : undefined;
-  const selectAndFocusLoadPoints = (ids: number[], fitLoadPointIds?: readonly number[]) => {
+  const selectAndFocusLoadPoints = (ids: number[], fit?: readonly number[]) => {
+    if (!isDesktop || projectState.cptSelectionEditDraft || !ids.length) return focus(ids, fit);
+    runCommand("view.focus", { load_point_ids: ids, ...(fit?.length && { fit }) });
+  };
+  const focus = (ids: number[], fitLoadPointIds?: readonly number[]) => {
     setActiveSourceKind(null);
     setViewerFocusRequest({
       loadPointIds: [...ids], fitLoadPointIds,
@@ -1616,29 +1669,19 @@ export default function AppSession({
       return;
     }
     if (!await confirmProjectReplacement()) return;
-    installOpenedProject(createInitialProjectState(sample.project, {
+    const sampleState = createInitialProjectState(sample.project, {
       initializeDefaultPiles: true,
       defaultPilePlanName: pilePlanLanguage() === "nl" ? "Basisplan" : "Base plan",
-    }, sample.keys), null);
+    }, sample.keys);
+    if (isDesktop) await openText(await writeProjectDocumentCore(projectDraftFromState(sampleState)), "ifcx");
+    else installOpenedProject(sampleState, null);
     showOpenedProject(true, tour);
     showStatusMessage(t("recovery.sampleOpened"));
   };
 
   const openDesktopProjectPath = async (path: string) => {
-    if (!await confirmProjectReplacement()) return;
-    try {
-      const text = await invokeDesktop<string>("read_project_file", { path });
-      const project = await prepareOpenedProject(
-        text,
-        { initializeDefaultPiles: false },
-        {
-          readProjectDocument: readProjectDocumentCore,
-        },
-      );
-      installOpenedProject(project, path, null, text);
-    } catch (error) {
-      showActionNotice(describeProjectOpenError(error, t), "error");
-    }
+    try { await execute("file.open", { path }); }
+    catch (error) { if (!(error instanceof NotNow)) showActionNotice(describeProjectOpenError(error, t), "error"); }
   };
   openDesktopProjectPathRef.current = openDesktopProjectPath;
   reportProjectOpenFailureRef.current = error => showActionNotice(describeProjectOpenError(error, t), "error");
@@ -1717,7 +1760,10 @@ export default function AppSession({
       throw new Error(t("projectEdit.projectChanged"));
     }
     defaultSelectionKeepsDirtyRef.current = false;
-    replaceProjectState(costs.update(importedState));
+    if (isDesktop) {
+      await openText(await writeProjectDocumentCore(projectDraftFromState(costs.update(importedState))), "ifcx");
+      setProjectState(current => ({ ...current, defaultPileSelectionPending: true }));
+    } else replaceProjectState(costs.update(importedState));
     source.current = null;
     setProjectPath(null);
     setBrowserRecentPath(null);
@@ -1778,8 +1824,56 @@ export default function AppSession({
   };
   openProjectActionRef.current = chooseProject;
 
+  const desktopScreen = useRef<Parameters<typeof connectScreen>[0]>(null);
+  desktopScreen.current = {
+    focus,
+    currentState: () => projectStateRef.current,
+    derivedState: () => mcpDerivedRef.current,
+    optimization: () => mcpOptimizationRef.current,
+    defaultTimeLimit: () => userSettingsRef.current.preferences.optimizationTimeLimitSeconds,
+    mayDrop: confirmProjectReplacement,
+    say: (message, wrong, about) => showActionNotice(
+      about ? t(`projectEdit.${about}`, { message, defaultValue: message }) : message,
+      wrong ? "error" : "neutral",
+    ),
+    publish: (state, file, replaced) => {
+      flushSync(() => {
+        if (replaced) {
+          installOpenedProject(state, file.path);
+        } else if (state !== projectStateRef.current) {
+          // A script can make the first edit while the start page is visible.
+          if (!hasOpenedProject) showOpenedProject();
+          dispatchProject({ type: "runtime", update: state });
+        }
+        if (file.path && file.path !== projectPathRef.current) rememberDesktopProject(file.path, state.fileSchema?.version ?? null);
+        setProjectPath(file.path && isProjectDestination(file.path) ? file.path : null);
+        isDirtyRef.current = file.unsaved;
+        setIsDirty(file.unsaved);
+      });
+    },
+  };
   useEffect(() => {
-    if (!userSettingsReady) return;
+    if (!isDesktop || !userSettingsReady) return;
+    setImportCosts({ builtIn: builtInPileCosts, personal: () => getCostImportDefault(userSettingsRef.current) });
+    const connection = connectScreen({
+      focus: (...args) => desktopScreen.current!.focus(...args),
+      currentState: () => desktopScreen.current!.currentState(),
+      derivedState: () => desktopScreen.current!.derivedState(),
+      optimization: () => desktopScreen.current!.optimization(),
+      defaultTimeLimit: () => desktopScreen.current!.defaultTimeLimit(),
+      mayDrop: () => desktopScreen.current!.mayDrop(),
+      say: (...args) => desktopScreen.current!.say(...args),
+      publish: (...args) => desktopScreen.current!.publish(...args),
+    });
+    connection.catch(reportProjectOpenFailureRef.current).finally(() => setConnected(true));
+    return () => {
+      setImportCosts(undefined);
+      void connection.then(stop => stop()).catch(() => {});
+    };
+  }, [isDesktop, userSettingsReady]);
+
+  useEffect(() => {
+    if (!userSettingsReady || !connected) return;
     let disposed = false;
     let stopListening: (() => void) | null = null;
     let pendingDrain = Promise.resolve(false);
@@ -1802,7 +1896,7 @@ export default function AppSession({
       return pendingDrain;
     };
     const openLastProject = async () => {
-      if (!startAtHome || PLATFORM_BUILD || !userSettingsRef.current.preferences.openLastProjectOnStartup) return;
+      if ((isDesktop && (getState().path || getState().unsaved)) || !startAtHome || PLATFORM_BUILD || !userSettingsRef.current.preferences.openLastProjectOnStartup) return;
       await loadRecentProjects();
       if (isDesktop && !disposed && await drainPendingProjectPaths()) return;
       if (disposed) return;
@@ -1841,7 +1935,7 @@ export default function AppSession({
       disposed = true;
       stopListening?.();
     };
-  }, [getRecentProjects, isDesktop, loadRecentProjects, startAtHome, userSettingsReady]);
+  }, [connected, getRecentProjects, isDesktop, loadRecentProjects, startAtHome, userSettingsReady]);
 
   if (!userSettingsReady) {
     return <div className="app-startup-surface" role="status" />;
@@ -1870,8 +1964,8 @@ export default function AppSession({
           canRedo={matchingSurface.active ? matchingSurface.history?.canRedo??false : canRedo}
           undoLabel={matchingSurface.active ? t("matchingEditor.undo") : undoLabel}
           redoLabel={matchingSurface.active ? t("matchingEditor.redo") : redoLabel}
-          onUndo={() => matchingSurface.active ? matchingSurface.history?.undo() : dispatchProject({ type: "undo" })}
-          onRedo={() => matchingSurface.active ? matchingSurface.history?.redo() : dispatchProject({ type: "redo" })}
+          onUndo={() => matchingSurface.active ? matchingSurface.history?.undo() : historyStep("undo")}
+          onRedo={() => matchingSurface.active ? matchingSurface.history?.redo() : historyStep("redo")}
           onSettingsClick={() => setSettingsOpen(true)}
           onFeedbackClick={() => setFeedbackOpen(true)}
           interfaceScaleControl={isDesktop ? (
@@ -1948,37 +2042,24 @@ export default function AppSession({
           showTipLevelRegions={projectState.showTipLevelRegions}
           filledTipLevelRegions={projectState.filledTipLevelRegions}
           onFilledTipLevelRegionsChange={readOnly ? undefined : filledTipLevelRegions =>
-            commitProjectState(current => ({ ...current, filledTipLevelRegions }))}
+            updateDrawing({ filledTipLevelRegions })}
           showLoadPointGroups={projectState.showLoadPointGroups}
           showGroupConflicts={showGroupConflicts}
           showDrivingColors={showDrivingColors}
           explorerVisible={workspaceLayout.explorerVisible}
           propertiesVisible={propertiesVisible}
           onSymbolScaleChangeStart={symbolScaleHistory.begin}
-          onSymbolScaleChange={symbolScaleHistory.change}
+          onSymbolScaleChange={isDesktop ? symbolScalePercent => updateDrawing({ symbolScalePercent }) : symbolScaleHistory.change}
           onSymbolScaleChangeEnd={symbolScaleHistory.end}
-          onViewerUtilizationRangeChange={(minimum, maximum) => handleProjectStateChange({
-            ...projectState,
+          onViewerUtilizationRangeChange={(minimum, maximum) => updateDrawing({
             viewerUtilizationSettings: { minimum, maximum },
           })}
-          onForegroundLayerChange={(foregroundLayer) => handleProjectStateChange({
-            ...projectState,
-            foregroundLayer,
-          })}
-          onGridVisibilityChange={(showGrid) => handleProjectStateChange({
-            ...projectState,
-            showGrid,
-          })}
-          onTipLevelRegionVisibilityChange={(showTipLevelRegions) => handleProjectStateChange({
-            ...projectState,
-            showTipLevelRegions,
-          })}
-          onLoadPointGroupVisibilityChange={(showLoadPointGroups) => handleProjectStateChange({
-            ...projectState,
-            showLoadPointGroups,
-          })}
+          onForegroundLayerChange={(foregroundLayer) => updateDrawing({ foregroundLayer })}
+          onGridVisibilityChange={(showGrid) => updateDrawing({ showGrid })}
+          onTipLevelRegionVisibilityChange={(showTipLevelRegions) => updateDrawing({ showTipLevelRegions })}
+          onLoadPointGroupVisibilityChange={(showLoadPointGroups) => updateDrawing({ showLoadPointGroups })}
           onGroupConflictVisibilityChange={readOnly ? undefined : showGroupConflicts =>
-            commitProjectState(current => ({ ...current, showGroupConflicts }))}
+            updateDrawing({ showGroupConflicts })}
           onExplorerVisibilityChange={(explorerVisible) => updateWorkspaceLayout({ explorerVisible })}
           onDrivingColorVisibilityChange={readOnly ? undefined : setDrivingColorVisibility}
           onPropertiesVisibilityChange={(propertiesVisible) => updateWorkspaceLayout({ propertiesVisible })}
@@ -2018,7 +2099,7 @@ export default function AppSession({
             pilePlansExpanded={workspaceLayout.pilePlansExpanded}
             projectName={projectState.name}
             onActivate={id => { if (ilp.viewPlan(id)) setActiveSourceKind(null); else activatePilePlan(id); }}
-            onCreate={() => void createFreshPilePlan()}
+            onCreate={() => isDesktop ? runCommand("plan.create") : void createFreshPilePlan()}
             onDelete={deleteProjectPilePlan}
             onDuplicate={duplicateProjectPilePlan}
             onExpansionChange={(group, expanded) => updateWorkspaceLayout(
@@ -2098,7 +2179,13 @@ export default function AppSession({
             pileDriving={rightTaskPanel === "pile-driving" ? <PileDrivingPanel
               planName={drivingPlan?.name}
               pileNumbers={drivingPlan?.revitMarksByLoadPoint}
-              driving={pileDriving}
+              driving={isDesktop ? { ...pileDriving,
+                setLocationStatusReason: (load_point_ids, reason) => {
+                  if (readOnly || drivingSelectionDisabled || projectStateRef.current !== projectState) return false;
+                  runCommand("driving.status", { load_point_ids, reason });
+                  return true;
+                },
+              } : pileDriving}
               readOnly={readOnly}
               selectedLoadPointIds={ilp.displayState.selectedLoadPointIds}
               selectionDisabled={drivingSelectionDisabled}
@@ -2106,15 +2193,22 @@ export default function AppSession({
               showStatusColors={showDrivingColors}
               onShowStatusColorsChange={setDrivingColorVisibility}
               locationStatuses={drivingLocationAssessments}
-              onStatusChange={pileDriving.setLocationStatuses}
+              onStatusChange={isDesktop ? (load_point_ids, status) =>
+                runCommand("driving.status", { load_point_ids, status }) : pileDriving.setLocationStatuses}
               onNeighborhoodChange={changeDrivingNeighborhood}
               onSelect={selectAndFocusLoadPoints}
               onClose={() => { setDrivingInspection(null); setRightTaskPanel(null); }}
             /> : undefined}
             pileCapResult={pileCaps.result} pileCapPending={pileCaps.pending||ilp.running} pileCapError={pileCaps.error}
-            onEditPileCap={(proposal,remove)=>{if(!ilp.running&&!projectState.cptSelectionEditDraft&&!projectState.loadPointLockDraft)void pileCaps.edit(proposal,remove);}}
+            onEditPileCap={(proposal, remove) => {
+              if (ilp.running || projectState.cptSelectionEditDraft || projectState.loadPointLockDraft) return;
+              if (isDesktop) runCommand("cap.edit", { proposal, remove: !!remove });
+              else void pileCaps.edit(proposal, remove);
+            }}
             onResetAllPileCaps={() => {
-              if (!ilp.running && !projectState.cptSelectionEditDraft && !projectState.loadPointLockDraft) void pileCaps.resetAll();
+              if (ilp.running || projectState.cptSelectionEditDraft || projectState.loadPointLockDraft) return;
+              if (isDesktop) runCommand("cap.reset");
+              else void pileCaps.resetAll();
             }}
             columnLayouts={userSettings.preferences.pileOptionColumns}
             onColumnLayoutChange={(mode, layout) => {
@@ -2140,7 +2234,9 @@ export default function AppSession({
                 ilpSections: { ...userSettingsRef.current.preferences.ilpSections, [section]: !userSettingsRef.current.preferences.ilpSections[section] },
               }))}
               state={projectState} onChange={handleProjectStateChange}
-              onRun={ilp.start} onRunLocal={ilp.startLocal} onStop={ilp.stop} onCancel={ilp.cancel}
+              onRun={() => startSearch(false)} onRunLocal={() => startSearch(true)}
+              onStop={() => isDesktop ? runCommand("optimization.stop", { run_id: ilp.getCurrentRunId() }) : ilp.stop()}
+              onCancel={() => isDesktop ? runCommand("optimization.cancel", { run_id: ilp.getCurrentRunId() }) : ilp.cancel()}
               timeLimitSeconds={userSettings.preferences.optimizationTimeLimitSeconds}
               onTimeLimitChange={seconds=>commitUserSettings(patchUserSettings(userSettingsRef.current,{optimizationTimeLimitSeconds:seconds}))}
               hasBestSolution={!!ilp.progress?.best_solution} onClose={() => setRightTaskPanel(null)}
@@ -2174,14 +2270,26 @@ export default function AppSession({
             groupAssignmentAssessment={displayedGroupAssignmentAssessment}
             groupEditPending={groupEditPending || loadPointGroups.pending}
             onPreviewLoadPointGroupEdit={previewGroupEdit}
-            onApplyLoadPointGroupEdit={applyGroupEdit}
+            onApplyLoadPointGroupEdit={async (action, ids = projectState.selectedLoadPointIds) => {
+              if (!isDesktop || ids.length > 1000) return applyGroupEdit(action, ids);
+              if (action === "group") runCommand("group.join", { load_point_ids: ids });
+              else if (action === "ungroup") runCommand("group.separate", { load_point_id: ids[0] });
+              else runCommand("group.reset");
+            }}
             technicalAssignment={technicalAssignment}
             onStateChange={handleDisplayedStateChange}
             onSelectLoadPoints={selectAndFocusLoadPoints}
             pileAssignmentPending={readOnly || ilp.running || pileAssignmentPending
               || !hasCompletedLoadPointGroups
               || (projectState.loadPoints.length > 0 && loadPointGroups.groups.length === 0)}
-            onApplyPileConfiguration={applyGroupedPileConfiguration}
+            onApplyPileConfiguration={async (ids, configuration) => {
+              if (!isDesktop || ids.length > 500) return applyGroupedPileConfiguration(ids, configuration);
+              if (!ids.length) return;
+              const plan_id = projectState.activePilePlanId;
+              if (ids.length > 1) runCommand("pile.assignBatch", { plan_id, changes: ids.map(load_point_id => ({ load_point_id, configuration })) });
+              else if (configuration) runCommand("pile.assign", { plan_id, load_point_id: ids[0], ...configuration });
+              else runCommand("pile.clear", { plan_id, load_point_id: ids[0] });
+            }}
             taskPanel={rightTaskPanel}
             onCloseTaskPanel={() => setRightTaskPanel(null)}
             onEditCosts={applyCostCatalogEdit}
@@ -2313,15 +2421,10 @@ export default function AppSession({
         openLastProjectOnStartup={PLATFORM_BUILD ? undefined : userSettings.preferences.openLastProjectOnStartup}
         onPreferencesChange={(preferences) => commitUserSettings(patchUserSettings(userSettings, preferences))}
         isDesktop={isDesktop}
-        projectAvailable={hasOpenedProject}
         interfaceScalePercent={interfaceScalePercent}
         onInterfaceScalePreview={(scale) => { void applyDesktopInterfaceScale(scale); }}
         siteAssistant={PLATFORM_BUILD && !!siteHost}
         siteAssistantReadOnly={readOnly}
-        mcpStatus={mcpStatus}
-        mcpConnection={mcpConnection}
-        mcpError={mcpError}
-        onMcpToggle={(enabled) => { void setMcpEnabled(enabled); }}
         mcpWriteEnabled={mcpWriteEnabled && !readOnly}
         onMcpWriteToggle={(enabled) => {
           mcpWriteEnabledRef.current = enabled;
@@ -2331,9 +2434,12 @@ export default function AppSession({
         {numbering && <PileNumberingDialog scope={numbering}
           current={canNumber && numberingScopeIsCurrent(projectState, numbering)}
           onClose={() => setNumbering(null)}
-          onApply={changes => {
+          onApply={(changes, request) => {
             if (!canNumber || !numberingScopeIsCurrent(projectStateRef.current, numbering)) return;
-            commitProjectState(current => applyPileNumbers(current, numbering, changes), {
+            if (isDesktop) {
+              const { mode, start, prefix, suffix, selection, rule } = request;
+              runCommand("pile.number", { mode, start, prefix, suffix, rule, ...(selection && { selection }) });
+            } else commitProjectState(current => applyPileNumbers(current, numbering, changes), {
               kind: "pile-numbers", count: changes.length, pilePlanName: numbering.plan.name,
             });
             setNumbering(null);
@@ -2345,7 +2451,10 @@ export default function AppSession({
           pileHeadLevelM={projectState.pileHeadLevelM}
           currencyCode={projectState.currencyCode}
           onClose={() => setProjectInformationOpen(false)}
-          onSave={({ projectName, pileHeadLevelM, currencyCode }) => applyValidatedProjectEdit((state) =>
+          onSave={({ projectName, pileHeadLevelM, currencyCode }) => isDesktop
+            ? execute("project.update", { name: projectName, pile_head_level_m: pileHeadLevelM, currency_code: currencyCode })
+              .then(() => true, () => { showActionNotice(t("projectEdit.failed"), "error"); return false; })
+            : applyValidatedProjectEdit((state) =>
             prepareProjectDocumentEdit(state, {
               kind: "project_properties", name: projectName,
               pile_head_level_m: pileHeadLevelM, currency_code: currencyCode,

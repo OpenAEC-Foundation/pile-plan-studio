@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { lookForUpdate, startUpdate, type Newer } from "../../openaec-kit/update.ts";
+import { useState, useEffect, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { IS_ALPHA_RELEASE, PRODUCT_INFO } from "../../productInfo.ts";
 import { Button, IconButton, OpenAECProvider, Status } from "../../openaec/react/src/index";
@@ -34,6 +35,9 @@ export default function TitleBar({
   onUndo, onRedo, onNewProject, onOpenProject, onSettingsClick, onFeedbackClick, interfaceScaleControl,
 }: TitleBarProps) {
   const { t } = useTranslation();
+  const [update, setUpdate] = useState<Newer | null>(null);
+  const [updating, setUpdating] = useState(false);
+  useEffect(() => { void lookForUpdate().then(setUpdate).catch(() => {}); }, []);
   const projectActionLabel = t(projectActionKind === "save" ? "save" : "saveProjectDownload");
   const newProjectLabel = t("startScreen.newProject");
   const openProjectLabel = t("startScreen.openProject");
@@ -65,6 +69,12 @@ export default function TitleBar({
         </div>
       </div>
       <div className="titlebar-title">
+        {update && <Button compact disabled={updating} onClick={async () => {
+          setUpdating(true);
+          try { await startUpdate(); }
+          catch { window.alert(t("settings:mcp.updateFailed")); }
+          finally { setUpdating(false); }
+        }}>{t("settings:mcp.update", { version: update.latest })}</Button>}
         <span className="titlebar-name">{t("appName")}</span>
         <span className="titlebar-version" data-tooltip={t("engineeringDisclaimer")}
           aria-label={`v${PRODUCT_INFO.version}. ${t("engineeringDisclaimer")}`} tabIndex={0}>v{PRODUCT_INFO.version}</span>

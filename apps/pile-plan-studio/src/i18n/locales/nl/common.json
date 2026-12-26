@@ -112,6 +112,10 @@
   "undo": "Ongedaan maken",
   "redo": "Opnieuw",
   "projectEdit": {
+    "merged": "De wijzigingen van iemand anders zijn ook bewaard. Open het project opnieuw om ze te zien.",
+    "clash": "{{message}} Iemand anders heeft hetzelfde onderdeel gewijzigd. Er is niets opgeslagen. Sla een kopie op voordat je het project opnieuw opent.",
+    "tab": "Er is nu een ander project open. Er is niets gewijzigd.",
+    "unsaved": "Sla het huidige project op voordat je doorgaat.",
     "projectChanged": "Het project is intussen gewijzigd. Controleer de gegevens en probeer opnieuw.",
     "failed": "De projectwijziging kon niet worden toegepast. Controleer de gegevens en probeer opnieuw."
   },

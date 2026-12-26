@@ -152,7 +152,7 @@ function applyUpdate(current: ProjectState, update: ProjectStateUpdate): Project
   return typeof update === "function" ? update(current) : update;
 }
 
-function applyAnalysisInvalidation(
+export function applyAnalysisInvalidation(
   state: ProjectState,
   scope: AnalysisInvalidation,
 ): ProjectState {

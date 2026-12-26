@@ -55,7 +55,7 @@ explore the [bundled sample project](sample_project/README.md), open an existing
 | [Project data and imports](docs/project-data.md) | Supported columns and profiles, RFEM, source refresh, and importing an existing pile plan |
 | [Driving records](docs/driving-records.md) | Import, matching, checks, and manual status |
 | [Table export](docs/table-export.md) | Excel and CSV output, pile numbering, and change tables |
-| [Desktop AI connection (MCP)](docs/mcp.md) | Connect a local AI client to the open project in the Windows desktop app |
+| [Desktop AI connection (MCP)](docs/mcp.md) | Use the CLI, MCP or local API with or without the desktop window |
 | [Release notes](RELEASE_NOTES.md) | Changes by release |
 
 ## Development
