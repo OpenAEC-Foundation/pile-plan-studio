@@ -5,7 +5,7 @@ import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../../core/
 import { createInitialProjectState } from "../../domain/project/projectState.ts";
 import { createSessionMcpDispatcher } from "./sessionDispatcher.ts";
 
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
 const initial = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
 const marker = { project_instance_id: "test", project_revision: 1 };
 function setup(failAfterPrepare = false, ignoreInstall = false, staleSnapshot = false) {

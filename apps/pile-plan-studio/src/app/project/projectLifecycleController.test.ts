@@ -7,7 +7,7 @@ import { createInitialProjectState } from "../../domain/project/projectState.ts"
 import { captureProjectContent, normalizeProjectContentState, projectDocumentDraftFromContent } from "../../domain/project/projectContent.ts";
 import { createProjectPersistenceSelector, openedProjectLifecycleState, projectStateSignature } from "./projectLifecycleController.ts";
 
-const sampleProjectText = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const sampleProjectText = readFileSync("../../sample_project/sample_project.ifcx", "utf8");
 
 describe("project lifecycle controller", () => {
   it("reuses persistence work for transient updates and invalidates content, active plan and undo", () => {

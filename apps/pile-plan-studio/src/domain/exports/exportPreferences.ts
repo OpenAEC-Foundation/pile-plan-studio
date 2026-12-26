@@ -7,12 +7,16 @@ function direction(value:unknown,fallback:NumberingDirection):NumberingDirection
 export function normalizeExportOptions(value:unknown):ExportOptions{
   const root=record(value),mark=record(root.mark),rule=record(mark.rule),code=record(root.tip_code);
   const start=mark.start,tolerance=rule.tolerance_mm;
+  const format=record(mark.revision_format);
   return {
     ...(root.include_proposals === true ? {include_proposals:true} : {}),
     ...(typeof root.proposal_code === "string" ? {proposal_code:root.proposal_code} : {}),
     ...(Array.isArray(root.columns)?{columns:root.include_proposals===true?normalizeExportColumns(root.columns):withoutProposalExportColumns(normalizeExportColumns(root.columns)??[])}:{}),
     ...(root.change_codes?{change_codes:normalizeChangeCodes(root.change_codes)}:{}),
     mark:{...(mark.revision_mode==="renumber"?{revision_mode:"renumber" as const}:{}),enabled:mark.enabled===true,start:typeof start==="number"&&Number.isInteger(start)&&start>=1&&start<=4294967295?start:1,
+      ...(typeof format.prefix==="string"&&typeof format.suffix==="string"&&typeof format.width==="number"
+        &&Number.isInteger(format.width)&&format.width>=1&&format.width<=10
+        ?{revision_format:{prefix:format.prefix,suffix:format.suffix,width:format.width}}:{}),
       rule:{axis:rule.axis==="x"?"x":"y",x_direction:direction(rule.x_direction,"ascending"),y_direction:direction(rule.y_direction,"descending"),
         tolerance_mm:typeof tolerance==="number"&&Number.isFinite(tolerance)&&tolerance>=0?tolerance:DEFAULT_EXPORT_OPTIONS.mark.rule.tolerance_mm}},
     tip_code:{enabled:code.enabled===true,sequence:code.sequence==="numbers"?"numbers":"letters",direction:direction(code.direction,"descending")},

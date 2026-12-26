@@ -105,3 +105,18 @@ test("deselecting every available import category names the unchecked choices", 
   await screen.findByText(t("pilePlanImport.chooseCategory", "backstage"));
   expect(screen.queryByText(t("pilePlanImport.invalid", "backstage"))).toBeNull();
 });
+
+test.each([
+  ["locked_load_points", "pilePlanImport.locked"],
+  ["group_assignment_expansion_required", "pilePlanImport.group"],
+])("a rejected plan keeps the preview available and explains %s", async (reason, key) => {
+  const apply = vi.fn().mockRejectedValue(new Error(reason));
+  const { container } = render(<PilePlanImportPanel loadPoints={[]} cpts={[]} availablePileConfigurations={[]} onImportPilePlan={apply} />);
+  fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file()] } });
+  const button = screen.getByRole("button", { name: t("pilePlanImport.import", "backstage") }) as HTMLButtonElement;
+  await waitFor(() => expect(button.disabled).toBe(false));
+  fireEvent.click(button);
+  expect((await screen.findByRole("alert")).textContent).toContain(t(key, "backstage"));
+  expect(button.disabled).toBe(false);
+  expect(apply).toHaveBeenCalledOnce();
+});

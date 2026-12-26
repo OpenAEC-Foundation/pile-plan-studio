@@ -6,7 +6,9 @@ export function importDiagnosticText(
   diagnostic: ImportDiagnostic,
   t: Translate,
 ): string {
-  const locations = diagnostic.loadPointNames.length > 0
+  const locations = diagnostic.code === "advice-orphan-values" && diagnostic.advice?.value
+    ? diagnostic.advice.value
+    : diagnostic.loadPointNames.length > 0
     ? diagnostic.loadPointNames
       .map((name, index) => `${name} (${diagnostic.nodeIds[index] ?? "?"})`)
       .join(", ")

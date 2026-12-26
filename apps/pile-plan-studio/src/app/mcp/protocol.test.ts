@@ -8,7 +8,7 @@ import { prepareMcpWrite } from "./writeModel.ts";
 import { McpReadError } from "./readModel.ts";
 import { createSourceImportSession } from "./sourceImportSession.ts";
 
-const source = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const source = readFileSync("../../sample_project/sample_project.ifcx", "utf8");
 const project = canonicalProjectForTest(source);
 const state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
 const snapshot = {

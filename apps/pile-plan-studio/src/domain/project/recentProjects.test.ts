@@ -18,6 +18,10 @@ describe("recent project metadata",()=>{
   const files=normalizeRecentFiles([null,{path:12},...Array.from({length:12},(_,i)=>({path:`C:/P/${i}.ifcpp`,name:`${i}.ifcpp`,timestamp:20-i,type:"unknown"}))]);
   assert.equal(files.length,10);assert.equal(files[0].type,"project");assert.equal(files[0].name,"0.ifcpp");
  });
+ it("keeps the schema version that a project was opened or saved with",()=>{
+  const files=normalizeRecentFiles([{path:"C:/P/A.ifcpp",timestamp:2,schemaVersion:"2026.52.1"},{path:"C:/P/B.ifcpp",timestamp:1,schemaVersion:3}]);
+  assert.deepEqual(files.map(file=>file.schemaVersion),["2026.52.1",undefined]);
+ });
  it("moves a Windows file to the front without duplicating it and preserves Unix case",()=>{
   const old=normalizeRecentFiles([{path:"C:\\P\\A.ifcpp",name:"A.ifcpp",timestamp:1,type:"project"},{path:"/p/A.ifcpp",name:"A.ifcpp",timestamp:1,type:"project"}]);
   const next=withRecentFile(old,{path:"c:/p/a.ifcpp",name:"a.ifcpp",timestamp:2,type:"project"});

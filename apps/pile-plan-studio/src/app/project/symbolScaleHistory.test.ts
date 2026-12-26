@@ -7,7 +7,7 @@ import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../../core/
 import { createInitialProjectState } from "../../domain/project/projectState.ts";
 
 function fixture() {
-  const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+  const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
   let managed = createManagedProjectState(createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project)));
   const controller = createSymbolScaleHistory({
     commit: update => { managed = projectHistoryReducer(managed, { type: "commit", update }); },

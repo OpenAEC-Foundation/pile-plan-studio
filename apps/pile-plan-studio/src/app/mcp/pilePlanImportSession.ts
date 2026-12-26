@@ -11,7 +11,7 @@ type Options = { importPileAssignments: boolean; importCptSelections: boolean; c
 type Transaction = { id: string; marker: ProjectMarkerValue; fileName: string; planName: string;
   options: Options; chunks: string[]; bytes: number; final: boolean; createdAt: number;
   status: "staging" | "processing" | "ready" | "failed"; generation: number;
-  preview?: PilePlanImportPreview; validationId?: string; digest?: string; error?: string; applying: boolean };
+  preview?: PilePlanImportPreview; validationId?: string; contentKey?: string; error?: string; applying: boolean };
 type Dependencies = {
   requirements: () => Promise<Record<string, unknown>>;
   validate: (input: { bytes: Uint8Array; fileName: string; planName: string;
@@ -26,12 +26,11 @@ const MAX_CHUNK = 128 * 1024;
 const MAX_SOURCE = 8 * 1024 * 1024;
 const TTL_MS = 30 * 60 * 1000;
 
-async function digest(chunks: string[]): Promise<string> {
-  const bytes = await crypto.subtle.digest("SHA-256", encoder.encode(chunks.join("")));
-  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+async function contentKey(chunks: string[]): Promise<string> {
+  return chunks.join("");
 }
 
-export function createPilePlanImportSession(dependencies: Dependencies) {
+export function createPilePlanImportSession(dependencies: Dependencies, waitForValidation = false) {
   const transactions = new Map<string, Transaction>();
   const now = dependencies.now ?? Date.now;
   let disposed = false;
@@ -124,13 +123,13 @@ export function createPilePlanImportSession(dependencies: Dependencies) {
       transaction.status = "processing";
       transaction.error = undefined;
       const generation = transaction.generation;
-      void Promise.resolve().then(async () => {
-        const contentDigest = await digest(transaction.chunks);
+      const validation = Promise.resolve().then(async () => {
+        const contentSnapshot = await contentKey(transaction.chunks);
         const preview = await dependencies.validate({ bytes: encoder.encode(transaction.chunks.join("")),
           fileName: transaction.fileName, planName: transaction.planName, options: transaction.options, marker });
         if (disposed || !transactions.has(transaction.id) || transaction.generation !== generation) return;
         transaction.preview = preview;
-        transaction.digest = contentDigest;
+        transaction.contentKey = contentSnapshot;
         transaction.validationId = crypto.randomUUID();
         transaction.status = preview.canApply ? "ready" : "failed";
       }).catch((reason: unknown) => {
@@ -138,7 +137,8 @@ export function createPilePlanImportSession(dependencies: Dependencies) {
         transaction.status = "failed";
         transaction.error = reason instanceof Error ? reason.message : String(reason);
       });
-      return { ...marker, data: { transaction_id: transaction.id, status: "processing" } };
+      if (waitForValidation) await validation;
+      return { ...marker, data: { transaction_id: transaction.id, status: transaction.status } };
     }
     if (name === "pile_apply_pile_plan_import") {
       if (transaction.status !== "ready" || !transaction.preview || args.validation_id !== transaction.validationId) {
@@ -150,7 +150,7 @@ export function createPilePlanImportSession(dependencies: Dependencies) {
       }
       const preview = transaction.preview;
       return withImportApplyLock(transaction, async () => {
-        if (await digest(transaction.chunks) !== transaction.digest) throw new McpReadError("import_content_changed");
+        if (await contentKey(transaction.chunks) !== transaction.contentKey) throw new McpReadError("import_content_changed");
         find(transaction.id, marker);
         const result = await dependencies.apply({ preview, fileName: transaction.fileName,
           planName: transaction.planName, options: transaction.options, marker });

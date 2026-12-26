@@ -1,6 +1,7 @@
 import IlpPileCountSelector from "./IlpPileCountSelector.tsx";
 import {ilpCandidateCatalog} from "../../../../domain/pile-plans/ilp-optimization/ilpCandidates.ts";
 import IlpCandidateSelector from "./IlpCandidateSelector.tsx";
+import { useDraft } from "../../../../openaec-kit/useDraft.ts";
 import { useEffect, useMemo, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectState } from "../../../../domain/project/projectState.ts";
@@ -69,14 +70,15 @@ export default function IlpOptimizationSettingsPanel({ groups=[],newPlanName, on
   const scroll=useRef<HTMLDivElement>(null);
   const durationInputId=useId();
   const scopeName=useId(), candidateName=useId();
-  const [minutesDraft,setMinutesDraft]=useState(String(Math.round((timeLimitSeconds??600)/60)));
-  const [minutesInvalid,setMinutesInvalid]=useState(false);
-  useEffect(()=>{if(timeLimitSeconds!==null){setMinutesDraft(String(Math.round(timeLimitSeconds/60)));setMinutesInvalid(false);}},[timeLimitSeconds]);
-  const commitMinutes=()=>{
-    const minutes=Number(minutesDraft);
-    if(!Number.isInteger(minutes)||minutes<1||minutes>120){setMinutesInvalid(true);return;}
-    setMinutesInvalid(false);onTimeLimitChange(minutes*60);
-  };
+  const validMinutes = (text: string) => Number.isInteger(Number(text)) && Number(text) >= 1 && Number(text) <= 120;
+  const minutes = useDraft({
+    of: "time-limit", shown: String(Math.round((timeLimitSeconds ?? 600) / 60)),
+    valid: validMinutes,
+    commit: text => onTimeLimitChange(Number(text) * 60),
+  });
+  const planName = useDraft({
+    of: state.activePilePlanId, shown: newPlanName, commit: text => onNewPlanNameChange(text.trim() || null),
+  });
   useEffect(()=>{if(running)scroll.current?.scrollTo?.({top:0});},[running]);
   return <OpenAECProvider sprite={spriteUrl}>
     <div className="ilp-settings-shell" onKeyDown={event => {
@@ -116,11 +118,10 @@ export default function IlpOptimizationSettingsPanel({ groups=[],newPlanName, on
           <IlpPileCountSelector settings={s} disabled={running || !s.allow_pile_count_changes} onChange={update}/>
           <div className="ilp-duration-settings">
             <IlpNumberField id={durationInputId} label={t("ilp.timeLimitMinutes")} min={1} max={120} step={1}
-              value={minutesDraft} disabled={timeLimitSeconds===null} onValueChange={setMinutesDraft}
-              error={minutesInvalid ? <span role="alert">{t("ilp.invalidNumber")}</span> : undefined}
-              onBlur={commitMinutes} onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();}} />
+              {...minutes} onValueChange={minutes.onChange} disabled={timeLimitSeconds===null}
+              error={validMinutes(minutes.value) ? undefined : <span role="alert">{t("ilp.invalidNumber")}</span>} />
             <Checkbox checked={timeLimitSeconds===null}
-              onChange={e=>{setMinutesInvalid(false);onTimeLimitChange(e.target.checked?null:600);}} label={t("ilp.noTimeLimit")} />
+              onChange={e=>onTimeLimitChange(e.target.checked?null:600)} label={t("ilp.noTimeLimit")} />
           </div>
         </IlpDisclosure>
         <IlpDisclosure title={panel("optimization.candidates")} {...disclosure("candidates", candidateSummary)}>
@@ -156,8 +157,7 @@ export default function IlpOptimizationSettingsPanel({ groups=[],newPlanName, on
         </>}
         <IlpDisclosure title={t("ilp.saveAs")} {...disclosure("saveAs", state.ilpOptimizationCreatesPilePlan ? newPlanName : t("ilp.currentPlan"))}>
           <Checkbox checked={state.ilpOptimizationCreatesPilePlan} onChange={e => onChange({ ...state, ilpOptimizationCreatesPilePlan: e.target.checked })} label={t("ilp.newPlan")} />
-          {state.ilpOptimizationCreatesPilePlan && <TextField label={t("ilp.planName")} value={newPlanName}
-            onChange={e => onNewPlanNameChange(e.target.value)} onBlur={() => { if (!newPlanName.trim()) onNewPlanNameChange(null); }} />}
+          {state.ilpOptimizationCreatesPilePlan && <TextField label={t("ilp.planName")} {...planName} />}
         </IlpDisclosure>
       </div>
     </div>
@@ -166,36 +166,33 @@ export default function IlpOptimizationSettingsPanel({ groups=[],newPlanName, on
 
 function LimitField({ label, value, maximum, onChange }: { label: string; value: number | null; maximum: number; onChange: (value: number | null) => void }) {
   const id = useId();
-  const [text, setText] = useState(value === null ? "" : String(value));
-  const [invalid, setInvalid] = useState(false);
   const { t } = useTranslation("ribbon");
-  useEffect(() => { setText(value === null ? "" : String(value)); setInvalid(false); }, [value]);
-  const commit = () => {
-    const parsed = text.trim() === "" ? null : parseScaledDecimal(text, 0);
-    const valid = text.trim() === "" || (parsed !== null && parsed > 0);
-    setInvalid(!valid);
-    if (valid) onChange(parsed);
-  };
-  return <IlpNumberField id={id} label={label} min={1} max={maximum} step={1} placeholder="—" value={text}
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [invalid, setInvalid] = useState(false);
+  const valid = (text: string) => !inputRef.current?.validity.badInput &&
+    (text === "" || (parseScaledDecimal(text, 0) ?? 0) > 0);
+  const draft = useDraft({
+    of: id, shown: value === null ? "" : String(value), valid,
+    commit: text => onChange(text === "" ? null : Number(text)),
+  });
+  return <IlpNumberField id={id} label={label} min={1} max={maximum} step={1} placeholder="—"
+    inputRef={inputRef} {...draft} onValueChange={text => { setInvalid(false); draft.onChange(text); }}
     error={invalid ? <span role="alert">{t("ilp.invalidNumber")}</span> : undefined}
-    onValueChange={setText} onBlur={commit} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
+    onBlur={() => { setInvalid(!valid(draft.value)); draft.onBlur(); }} />;
 }
 
 function ScaledField({ value, decimals, onChange, label, suffix = "", min = 0, max = 0xffffffff }: { value: number; decimals: number; onChange: (value: number) => void; label: string; suffix?: string; min?: number; max?: number }) {
   const id = useId();
-  const format = (v: number) => String(v / 10 ** decimals);
-  const [text, setText] = useState(format(value));
-  const [invalid, setInvalid] = useState(false);
   const { t } = useTranslation("ribbon");
-  useEffect(() => { setText(format(value)); setInvalid(false); }, [value, decimals]);
-  const commit = () => {
+  const valid = (text: string) => {
     const parsed = parseScaledDecimal(text, decimals);
-    const valid = parsed !== null && parsed >= min && parsed <= max;
-    setInvalid(!valid);
-    if (valid) onChange(parsed);
+    return !/[.,]$/.test(text) && parsed !== null && parsed >= min && parsed <= max;
   };
+  const draft = useDraft({
+    of: id, shown: String(value / 10 ** decimals), valid,
+    commit: text => onChange(parseScaledDecimal(text, decimals)!),
+  });
   return <IlpNumberField id={id} type="text" label={label} inputMode="decimal" min={min / 10 ** decimals}
-    max={max / 10 ** decimals} step={1} value={text} suffix={suffix}
-    error={invalid ? <span role="alert">{t("ilp.invalidNumber")}</span> : undefined}
-    onValueChange={setText} onBlur={commit} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
+    max={max / 10 ** decimals} step={1} suffix={suffix} {...draft} onValueChange={draft.onChange}
+    error={!valid(draft.value) ? <span role="alert">{t("ilp.invalidNumber")}</span> : undefined} />;
 }

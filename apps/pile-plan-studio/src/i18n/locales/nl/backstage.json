@@ -7,7 +7,7 @@
   "print": "Afdrukken",
   "import": "Bronnen verversen",
   "importPilePlan": "Palenplan importeren",
-  "export": "Download IFCPP",
+  "export": "Download IFCX",
   "exportMenu": "Exporteren",
   "preferences": "Voorkeuren",
   "about": "Over",
@@ -20,6 +20,7 @@
     "companyDescription": "De gebouwde omgeving is van iedereen. De OpenAEC Foundation ontwikkelt en onderhoudt vrije, open-source software voor architectuur, engineering en constructie — zodat kennis en gereedschap gedeeld worden, niet opgesloten. Onze kernwaarden: Open by default · Build together · Own your tools · Ship it.",
     "website": "open-aec.com",
     "github": "GitHub",
+    "ifcxSchema": "IFCX-schema",
     "license": "Licentie",
     "stichting": "Stichting OpenAEC Foundation (NL)",
     "copyright": "© 2026 OpenAEC Foundation. Code: {{license}}. Inhoud: CC BY-SA 4.0."
@@ -32,6 +33,8 @@
     "fromTemplateDesc": "Bekijk hoe kolommen uit bronnen aan het projectmodel gekoppeld zijn. Volledig bronbeheer volgt later."
   },
   "pilePlanImport": {
+    "locked": "Deze import wijzigt een vergrendelde paal. Ontgrendel de paal of pas de import aan.",
+    "group": "Deze import wijzigt slechts een deel van een groep. Neem alle groepsleden op of pas de groepering aan.",
     "title": "Palenplan importeren",
     "intro": "Importeer paaltoewijzingen en sonderingselecties als een nieuw palenplan. Het bestaande palenplan blijft behouden.",
     "fileTitle": "Palenplantabel",
@@ -82,8 +85,9 @@
     "import": "Als nieuw palenplan importeren"
   },
   "openPanel": {
+    "schemaVersion": "IFCX-schema {{version}}",
     "localCopy": "Lokale kopie",
-    "localCopiesHelp": "Lokale kopieën bevatten de laatst geopende, opgeslagen of gedownloade IFCPP-versie op dit apparaat.",
+    "localCopiesHelp": "Lokale kopieën bevatten de laatst geopende, opgeslagen of gedownloade IFCX-versie op dit apparaat.",
     "openRecent": "{{name}} openen",
     "removeFile": "{{name}} uit recente projecten verwijderen",
     "noRecent": "Geen recente projecten"
@@ -146,8 +150,8 @@
     "title": "Projectgegevens exporteren",
     "intro": "Download het volledige project of exporteer een gekozen palenplan.",
     "activePilePlan": "Actief palenplan voor Excel/CSV: {{pilePlanName}}",
-    "ifcpp": "IFCPP downloaden",
-    "ifcppDesc": "Sla het volledige project, de instellingen, brongegevens en huidige keuzes op.",
+    "ifcx": "IFCX downloaden",
+    "ifcxDesc": "Sla het volledige project, de instellingen, brongegevens en huidige keuzes op.",
     "excel": "Palenplan - Excel",
     "pilePlan": "Palenplan",
     "exportExcel": "Excel exporteren",

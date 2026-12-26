@@ -5,11 +5,12 @@ export interface RecentFile {
   timestamp: number;
   storage?: "browser";
   tenant?: string;
+  schemaVersion?: string;
 }
 export const MAX_RECENT_PROJECTS = 10;
 export function recentFileType(path:string):RecentFile["type"] {
   const ext=path.split(".").pop()?.toLowerCase();
-  return ext==="ifcpp"||ext==="oaecproj"?"project":ext==="ifc"||ext==="ifcx"?"ifc":ext==="oaec"||ext==="json"?"report":"unknown";
+  return ext==="ifcx"||ext==="ifcpp"||ext==="oaecproj"?"project":ext==="ifc"?"ifc":ext==="oaec"||ext==="json"?"report":"unknown";
 }
 export function recentFileIdentity(file:Pick<RecentFile,"path"|"storage">):string {
   if(file.storage==="browser")return file.path;
@@ -21,7 +22,7 @@ export function normalizeRecentFiles(value:unknown):RecentFile[] {
   const result:RecentFile[]=[],seen=new Set<string>();
   for(const item of value){
     if(!item||typeof item!=="object"||typeof item.path!=="string"||!item.path||!Number.isFinite(item.timestamp))continue;
-    const file:RecentFile={path:item.path,name:typeof item.name==="string"&&item.name?item.name:item.path.split(/[/\\]/).pop()!,timestamp:item.timestamp,type:recentFileType(item.path),...(item.storage==="browser"?{storage:"browser" as const,type:"project" as const}:{})};
+    const file:RecentFile={path:item.path,name:typeof item.name==="string"&&item.name?item.name:item.path.split(/[/\\]/).pop()!,timestamp:item.timestamp,type:recentFileType(item.path),...(typeof item.schemaVersion==="string"?{schemaVersion:item.schemaVersion}:{}),...(item.storage==="browser"?{storage:"browser" as const,type:"project" as const}:{})};
     const key=recentFileIdentity(file);if(seen.has(key))continue;seen.add(key);result.push(file);
     if(result.length===MAX_RECENT_PROJECTS)break;
   }

@@ -156,7 +156,7 @@ fn change_codes_and_the_output_column_are_configurable() {
 fn revision_preserves_marks_extra_columns_and_old_removed_row_with_overlapping_id() {
     let preview = preview_revit_revision(&request(choices())).unwrap();
     assert!(preview.matching.complete);
-    assert_eq!(preview.first_new_mark, 10);
+    assert_eq!(preview.first_new_mark, "10");
     let table = preview.table.unwrap();
     assert_eq!(table.headers.len(), 11);
     assert_eq!(table.headers[10], "Wijzigingscode");
@@ -327,7 +327,7 @@ fn renumber_mode_numbers_the_new_plan_and_keeps_removed_old_marks() {
     value["export_options"]["mark"]["rule"]["x_direction"] = json!("descending");
     value["use_detected_numbering"] = json!(false);
     let preview = preview_revit_revision(&serde_json::from_value(value).unwrap()).unwrap();
-    assert_eq!(preview.first_new_mark, 9);
+    assert_eq!(preview.first_new_mark, "9");
     let table = preview.table.unwrap();
     assert_eq!(
         table
@@ -341,4 +341,71 @@ fn renumber_mode_numbers_the_new_plan_and_keeps_removed_old_marks() {
     assert_eq!(table.rows[2][10], "R");
     assert_eq!(table.rows[0][9], "behouden");
     assert_eq!(table.rows[0][10], "S");
+}
+#[test]
+fn revision_continues_formatted_series_and_keeps_removed_labels_in_excel() {
+    let mut req = request(
+        json!({"links":[{"old_id":1,"new_id":77},{"old_id":2,"new_id":88}],"added":[99],"removed":[3]}),
+    );
+    req.old_source.bytes =
+        b"Paalnummer,X,Y\nB2-002-A3,0,0\nB2-001-A3,1000,0\nB2-009-A3,2000,0\n".to_vec();
+    let preview = preview_revit_revision(&req).unwrap();
+    assert_eq!(preview.numbering.total_positions, 3);
+    assert_eq!(preview.first_new_mark, "B2-010-A3");
+    let rows = preview.table.unwrap().rows;
+    assert_eq!(rows[0][0], "B2-002-A3");
+    assert_eq!(rows[1][0], "B2-001-A3");
+    assert_eq!(rows[2][0], "B2-009-A3");
+    assert_eq!(rows[3][0], "B2-010-A3");
+    let mut book = Xlsx::new(Cursor::new(write_revit_revision_xlsx(&req).unwrap())).unwrap();
+    let range = book.worksheet_range("Change table").unwrap();
+    assert_eq!(
+        range.get_value((4, 0)),
+        Some(&Data::String("B2-010-A3".into()))
+    );
+}
+
+#[test]
+fn revision_mixed_labels_and_duplicate_detection_are_independent_of_location_ids() {
+    let mut req = request(Value::Null);
+    req.old_source.bytes = b"Mark,X,Y\nA-001,0,0\nB-001,1000,0\n001,2000,0\n".to_vec();
+    let p = preview_revit_revision(&req).unwrap();
+    assert_eq!(p.old_locations[2].id, 1);
+    assert_ne!(p.old_locations[0].id, 1);
+    assert_eq!(p.old_locations[0].mark.as_deref(), Some("A-001"));
+    req.old_source.bytes = b"Mark,X,Y\nA-001,0,0\nA-001,1000,0\n".to_vec();
+    assert_eq!(
+        preview_revit_revision(&req).unwrap_err().to_string(),
+        "revision_duplicate_mark"
+    );
+    req.old_source.bytes = b"Mark,X,Y\n1,0,0\n001,1000,0\n".to_vec();
+    assert!(preview_revit_revision(&req).is_err());
+}
+
+#[test]
+fn revision_can_renumber_with_a_custom_format_and_preserve_removed_numbers() {
+    let mut req = request(choices());
+    req.export_options.mark.revision_mode = pile_plan_core::RevisionMarkMode::Renumber;
+    req.export_options.mark.revision_format = Some(pile_plan_core::PileNumberFormat {
+        prefix: "P-".into(),
+        suffix: "-A".into(),
+        width: 3,
+    });
+    let rows = preview_revit_revision(&req).unwrap().table.unwrap().rows;
+    assert_eq!(rows[0][0], "P-001-A");
+    assert_eq!(rows[2][0], 9);
+    assert_eq!(rows[3][0], "P-003-A");
+}
+
+#[test]
+fn revision_uses_free_numbers_from_new_table_before_generating_missing_numbers() {
+    let mut req = request(choices());
+    req.new_source = Some(pile_plan_core::RevisionSource {
+        bytes:b"Load Point ID,Mark,X,Y,Type,Level tov NAP\n77,P-001-A,0,0,320x320,-19.5\n88,P-002-A,1299,0,290x290,-20\n99,P-003-A,5000,0,290x290,-21\n".to_vec(),
+        ..req.old_source.clone()
+    });
+    let preview = preview_revit_revision(&req).unwrap();
+    let rows = preview.table.unwrap().rows;
+    assert_eq!(rows[0][0], 1);
+    assert_eq!(rows[3][0], "P-003-A");
 }

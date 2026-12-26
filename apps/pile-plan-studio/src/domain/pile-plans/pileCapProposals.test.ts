@@ -17,7 +17,7 @@ import {
 
 test("proposal edits belong to one plan and are included in the project draft", () => {
   const project = canonicalProjectForTest(
-    readFileSync("../../sample_project/sample_project.ifcpp", "utf8"),
+    readFileSync("../../sample_project/sample_project.ifcx", "utf8"),
   );
   const state = createInitialProjectState(
     project,

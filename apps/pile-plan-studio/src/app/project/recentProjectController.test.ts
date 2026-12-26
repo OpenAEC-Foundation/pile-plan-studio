@@ -47,3 +47,16 @@ describe("recent project controller",()=>{
   await t.controller.clear();assert.equal(t.copies.size,0);assert.deepEqual(t.persisted,[]);
  });
 });
+
+it("merges edits from a second browser tab and stops on a conflict", async () => {
+  const { controller, copies } = setup();
+  const key = await controller.rememberBrowser(null, "P.ifcx", "original");
+  copies.set(key, "peer");
+  await controller.rememberBrowser(key, "P.ifcx", "ours", undefined, {
+    opened: "original", merge: async (base, latest, edit) => [base, latest, edit].join("/"),
+  });
+  await assert.rejects(controller.rememberBrowser(key, "P.ifcx", "next", undefined, {
+    opened: "ours", merge: async () => { throw Error("conflict"); },
+  }), /conflict/);
+  assert.equal(copies.get(key), "original/peer/ours");
+});

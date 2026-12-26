@@ -1,3 +1,4 @@
+import { useDraft } from "../../../openaec-kit/useDraft.ts";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { usePileDrivingPreview } from "../../../app/import/usePileDrivingPreview.ts";
@@ -45,55 +46,34 @@ function sameLocationSelection(ids: readonly number[], selected: ReadonlySet<num
   return ids.length === selected.size && ids.every(id => selected.has(id));
 }
 
-function StatusReasonEditor({ initialReason, reasonVersion, readOnly, onSave }: {
+function StatusReasonEditor({ initialReason, selection, readOnly, onSave }: {
   initialReason: string | undefined;
-  reasonVersion: string;
+  selection: string;
   readOnly: boolean;
   onSave: (reason: string) => boolean;
 }) {
   const { t } = useTranslation("rightPanel", { keyPrefix: "pileDriving.assessment" });
-  const fieldRef = useRef<HTMLDivElement>(null);
-  const cancelBlurSave = useRef(false);
-  const savedReason = initialReason ?? "";
-  const [edit, setEdit] = useState({ reasonVersion, draft: savedReason, saveFailed: false });
-  if (edit.reasonVersion !== reasonVersion) {
-    setEdit({ reasonVersion, draft: savedReason, saveFailed: false });
-  }
-  useEffect(() => {
-    const field = fieldRef.current;
-    if (!field || readOnly) return;
-    const doc = field.ownerDocument;
-    // Some map gestures prevent the browser's default focus change.
-    const leaveOnOutsideClick = (event: PointerEvent) => {
-      const active = doc.activeElement;
-      if (event.button === 0 && active instanceof HTMLTextAreaElement && field.contains(active)
-        && event.target instanceof Node && !field.contains(event.target)) active.blur();
-    };
-    doc.addEventListener("pointerdown", leaveOnOutsideClick, true);
-    return () => doc.removeEventListener("pointerdown", leaveOnOutsideClick, true);
-  }, [readOnly]);
+  const [refused, setRefused] = useState<string | null>(null);
+  const draft = useDraft({
+    of: selection, shown: initialReason ?? "",
+    valid: () => !readOnly,
+    commit: text => setRefused(onSave(text) ? null : text),
+  });
+  useEffect(() => setRefused(null), [initialReason]);
 
-  return <div className="pile-driving-status-reason" ref={fieldRef}>
-    <TextArea label={t("reason")} compact rows={2} value={edit.draft} readOnly={readOnly}
+  return <div className="pile-driving-status-reason">
+    <TextArea label={t("reason")} compact rows={2} {...draft} readOnly={readOnly}
+      value={refused ?? draft.value}
       placeholder={initialReason === undefined ? t("mixedReasons") : undefined}
-      error={edit.saveFailed && <span role="alert">{t("reasonSaveFailed")}</span>}
-      onChange={event => setEdit({ ...edit, draft: event.currentTarget.value, saveFailed: false })}
-      onBlur={event => {
-        const draft = event.currentTarget.value;
-        if (readOnly || cancelBlurSave.current || draft.trim() === savedReason) return;
-        if (!onSave(draft)) setEdit({ ...edit, saveFailed: true });
-      }}
+      error={refused !== null && <span role="alert">{t("reasonSaveFailed")}</span>}
+      onChange={event => { setRefused(null); draft.onChange(event); }}
       onKeyDown={event => {
         if (readOnly || (event.key !== "Escape" && (event.key !== "Enter" || event.shiftKey))) return;
         event.stopPropagation();
         if (event.nativeEvent.isComposing) return;
         event.preventDefault();
-        if (event.key === "Escape") {
-          cancelBlurSave.current = true;
-          setEdit({ reasonVersion, draft: savedReason, saveFailed: false });
-        }
+        if (event.key === "Escape") { setRefused(null); draft.onKeyDown(event); }
         event.currentTarget.blur();
-        cancelBlurSave.current = false;
       }} />
   </div>;
 }
@@ -254,7 +234,7 @@ export default function PileDrivingPanel({ planName, pileNumbers, driving, readO
       })}
     </div>
     {editIds.every(id => locationStatuses.get(id)?.manual) &&
-      <StatusReasonEditor key={JSON.stringify(editIds)} initialReason={commonReason} reasonVersion={JSON.stringify(reasons)}
+      <StatusReasonEditor key={JSON.stringify(editIds)} initialReason={commonReason} selection={JSON.stringify(editIds)}
         readOnly={readOnly || selectionDisabled} onSave={reason => driving.setLocationStatusReason(editIds, reason)} />}
   </div>;
   const columns = activeRow?.columns.map((label, index) => ({ label, index, key: label.trim().toLowerCase() })) ?? [];

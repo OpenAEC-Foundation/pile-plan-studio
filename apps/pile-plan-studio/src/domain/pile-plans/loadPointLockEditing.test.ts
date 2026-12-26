@@ -7,7 +7,7 @@ import { createManagedProjectState, projectHistoryReducer } from "../project/his
 import { beginLoadPointLockEditing, cancelLoadPointLockEditing, clearLoadPointLockDraft,
   finishLoadPointLockEditing } from "./loadPointLockEditing.ts";
 
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
 function fixture() {
   const initial = createInitialProjectState(project, { initializeDefaultPiles: true }, projectTipLevelKeysForTest(project));
   const ids = initial.loadPoints.slice(0, 3).map(point => point.id);

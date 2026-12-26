@@ -11,6 +11,7 @@ export function useManualCptSelectionEdit(dependencies: Omit<ManualCptEditDepend
     currentState: () => latest.current.currentState(),
     commit: update => latest.current.commit(update),
     blocked: () => latest.current.blocked(), failed: error => latest.current.failed(error),
+    submit: dependencies.submit,
     evaluate: validateManualCptSelectionBatchCore, setPending,
   });
   const active = controller.current;

@@ -42,7 +42,7 @@ describe("Application command surfaces", () => {
     assert.match(source, /UnsavedChangesDialog/);
   });
 
-  it("offers IFCPP and standard pile plan table exports", () => {
+  it("offers IFCX and standard pile plan table exports", () => {
     const backstage = readFileSync(resolve(import.meta.dirname, "backstage/Backstage.tsx"), "utf8");
     const exportPanel = readFileSync(resolve(import.meta.dirname, "../domain/exports/PilePlanExportPanel.tsx"), "utf8");
     const app = readFileSync(resolve(import.meta.dirname, "../../app/session/AppSession.tsx"), "utf8");

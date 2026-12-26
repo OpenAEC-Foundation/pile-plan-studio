@@ -203,6 +203,12 @@ pub fn export_pile_plan_xlsx(request: JsValue) -> Result<Vec<u8>, JsValue> {
 }
 
 #[wasm_bindgen]
+pub fn preview_pile_numbering(request: JsValue) -> Result<JsValue, JsValue> {
+    let request = from_js_value(request)?;
+    to_js_value(&pile_plan_core::preview_pile_numbering(request).map_err(to_error_value)?)
+}
+
+#[wasm_bindgen]
 pub fn preview_configured_pile_plan_export(request: JsValue) -> Result<JsValue, JsValue> {
     let request: pile_plan_core::ConfiguredPilePlanExportRequest = from_js_value(request)?;
     to_js_value(
@@ -271,6 +277,12 @@ pub fn read_project_document(request: JsValue) -> Result<JsValue, JsValue> {
         Ok(document) => to_js_value(&document),
         Err(error) => Err(to_js_value(&error)?),
     }
+}
+
+#[wasm_bindgen]
+pub fn merge_project_document(opened: &str, current: &str, ours: &str) -> Result<String, JsValue> {
+    pile_plan_core::merge_project_document(opened, current, ours)
+        .map_err(|error| JsValue::from_str(&error.to_string()))
 }
 
 #[wasm_bindgen]
@@ -534,7 +546,7 @@ mod tests {
     #[test]
     fn project_document_adapters_delegate_read_write_and_structured_errors() {
         let validated = read_project_document_contents(include_str!(
-            "../../../sample_project/sample_project.ifcpp"
+            "../../../sample_project/sample_project.ifcx"
         ))
         .expect("sample project reads");
         let written =

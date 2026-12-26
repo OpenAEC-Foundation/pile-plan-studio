@@ -103,18 +103,51 @@ pub(super) fn parse_load_points_with_options(
 
 pub(super) fn parse_cpts(table: &SourceTable) -> Result<Vec<ProjectCpt>, ImportError> {
     let mut result = Vec::new();
-    let mut seen = HashMap::new();
-    for row in data_rows(table, 3, "CPTs")? {
-        let id = cell_u32(table, row, ID)?;
-        reject_duplicate_source_id(table, row, ID, id, "CPT", &mut seen)?;
+    let mut seen = HashSet::new();
+    let header = table.rows.first().is_some_and(|row| {
+        row.number == 0 || [ID, X, Y].iter().zip(["id", "x", "y"]).all(|(column, field)| {
+            row.cells.get(column.number - 1).is_some_and(|cell| {
+                super::table_mapping::header_field(&cell.as_text(), super::ImportRole::Cpts) == Some(field)
+            })
+        })
+    });
+    for row in checked_rows(table, 3, "CPTs", header)? {
+        let source_id = cpt_source_id(table, row, ID.number)?;
+        if !seen.insert(source_id.clone()) {
+            return Err(ImportError::InvalidValue {
+                location: cell_location(table, row, ID),
+                value: source_id,
+                expected: "a unique CPT source ID",
+            });
+        }
+        let id = u32::try_from(result.len() + 1)
+            .map_err(|_| ImportError::Validation("Too many CPTs".into()))?;
         result.push(ProjectCpt {
             id,
             name: format!("CPT {id}"),
             x_mm: cell_f64(table, row, X)?,
             y_mm: cell_f64(table, row, Y)?,
+            source_id: Some(source_id),
         });
     }
     Ok(result)
+}
+
+pub(super) fn cpt_source_id(
+    table: &SourceTable,
+    row: &SourceRow,
+    column: usize,
+) -> Result<String, ImportError> {
+    let value = row.cells.get(column - 1).map(TableCell::as_text).unwrap_or_default();
+    let id = value.trim();
+    if id.is_empty() || matches!(row.cells.get(column - 1), Some(TableCell::Bool(_))) {
+        return Err(ImportError::InvalidValue {
+            location: table.location(Some(row.number), Some(column), Some("CPT ID")),
+            value,
+            expected: "a nonempty CPT source ID",
+        });
+    }
+    Ok(id.to_owned())
 }
 
 #[cfg(test)]
@@ -363,6 +396,16 @@ fn data_rows<'a>(
             .and_then(|row| row.cells.first())
             .is_some_and(|cell| cell.as_text().parse::<f64>().is_err()),
     );
+    checked_rows(table, columns, role, first_data_index != 0)
+}
+
+fn checked_rows<'a>(
+    table: &'a SourceTable,
+    columns: usize,
+    role: &'static str,
+    has_header: bool,
+) -> Result<impl Iterator<Item = &'a SourceRow>, ImportError> {
+    let first_data_index = usize::from(has_header);
     for row in table.rows.iter().skip(first_data_index) {
         if row.cells.len() < columns {
             return Err(ImportError::InvalidRow {

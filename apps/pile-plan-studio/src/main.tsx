@@ -1,3 +1,4 @@
+import "./core/desktopTransport.ts";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./i18n/config";

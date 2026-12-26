@@ -1,3 +1,5 @@
+import { execute } from "../../../openaec-kit/session.ts";
+import { isTauriRuntime } from "../../../core/coreTransport.ts";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectState } from "../../../domain/project/projectState.ts";
@@ -6,7 +8,7 @@ import { applyCptSelectionSettingsPatch, clearManualCptSelection, getCptSelectio
 import { DraftNumberField, SettingsGroup } from "./PanelControls.tsx";
 import CptAlgorithmChoice from "./CptAlgorithmChoice.tsx";
 import { startCptSelectionEdit } from "./CptPanel.tsx";
-import { Button, Checkbox, IconButton, OpenAECProvider, Panel, Radio } from "../../../openaec/react/src/index";
+import { Banner, Button, Checkbox, IconButton, OpenAECProvider, Panel, Radio } from "../../../openaec/react/src/index";
 import spriteUrl from "../../../openaec/studioSprite.ts";
 import "../../../openaec/openaec-components.css";
 import "./cptSettings.css";
@@ -16,9 +18,27 @@ export type CptSettingsPanelProps = { state: ProjectState; onStateChange: (state
 export default function CptSettingsPanel({ state, onStateChange, onClose }: CptSettingsPanelProps) {
   const { t } = useTranslation("rightPanel");
   const scopeName = useId();
+  const [error, setError] = useState("");
   const [overwriteManualSelections, setOverwriteManualSelections] = useState(false);
   const selectedLoadPoints = getSelectedLoadPoints(state);
   const settingsScope = selectedLoadPoints.length === 0 ? "all" : state.cptSettingsScope;
+  const scope = settingsScope === "all" ? "all" : JSON.stringify(selectedLoadPoints.map(point => point.id));
+  function apply(patch: Parameters<typeof applyCptSelectionSettingsPatch>[1]) {
+    if (!isTauriRuntime()) return onStateChange(applyCptSelectionSettingsPatch(state, patch, overwriteManualSelections));
+    const settings = {
+      ...(patch.algorithm !== undefined && { algorithm: patch.algorithm }),
+      ...(patch.maxDistanceM !== undefined && { max_distance_m: patch.maxDistanceM }),
+      ...(patch.monopolyDistanceM !== undefined && { monopoly_distance_m: patch.monopolyDistanceM }),
+      ...(patch.maxAngleDegrees !== undefined && { max_angle_degrees: patch.maxAngleDegrees }),
+    };
+    const edit = { settings, overwrite_manual_selections: overwriteManualSelections };
+    setError("");
+    const command = settingsScope === "all" ? execute("cpt.settings", edit)
+      : execute("cpt.settingsBatch", {
+        changes: selectedLoadPoints.map(({ id }) => ({ load_point_id: id, ...edit })),
+      });
+    void command.catch(reason => setError(reason instanceof Error ? reason.message : String(reason)));
+  }
   const settings = getCptSelectionSettingsAggregate(state);
   const settingsLoadPoints = selectedLoadPoints;
   const manualCptCount = settingsLoadPoints.reduce(
@@ -39,6 +59,7 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
     <Panel className="oa-app cpt-settings-panel cpt-settings-blueprint" title={t("cptSettings.title")}
       actions={<IconButton small icon="ui.close" label={t("actions.close")} onClick={onClose} />}>
       <div className="cpt-settings-scroll">
+        {error && <Banner tone="error" word="">{error}</Banner>}
         <p className="cpt-settings-subtitle oa-secondary">{settingsSubtitle}</p>
         <SettingsGroup title={t("cptSettings.applyTo")} variant="blueprint">
           <div className="cpt-scope-options" role="radiogroup" aria-label={t("cptSettings.applyTo")}>
@@ -58,7 +79,7 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
         </SettingsGroup>
 
         <SettingsGroup title={t("cptSettings.distances")} variant="blueprint">
-          <DraftNumberField variant="blueprint"
+          <DraftNumberField variant="blueprint" of={scope}
             ariaLabel={t("cptSettings.maxDistance")}
             emptyValue={0}
             helpText={t("cptSettings.maxDistanceHelp")}
@@ -68,9 +89,9 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
             step={1}
             suffix="m"
             value={settings.maxDistanceM}
-            onCommit={(value) => onStateChange(applyCptSelectionSettingsPatch(state, { maxDistanceM: value }, overwriteManualSelections))}
+            onCommit={(value) => apply({ maxDistanceM: value })}
           />
-          <DraftNumberField variant="blueprint"
+          <DraftNumberField variant="blueprint" of={scope}
             ariaLabel={t("cptSettings.monopolyDistance")}
             emptyValue={0}
             helpText={t("cptSettings.monopolyDistanceHelp")}
@@ -80,15 +101,15 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
             step={1}
             suffix="m"
             value={settings.monopolyDistanceM}
-            onCommit={(value) => onStateChange(applyCptSelectionSettingsPatch(state, { monopolyDistanceM: value }, overwriteManualSelections))}
+            onCommit={(value) => apply({ monopolyDistanceM: value })}
           />
         </SettingsGroup>
 
         <SettingsGroup title={t("cptSettings.algorithm")} variant="blueprint">
           <CptAlgorithmChoice value={settings.algorithm}
-            onChange={algorithm => onStateChange(applyCptSelectionSettingsPatch(state, { algorithm }, overwriteManualSelections))} />
+            onChange={algorithm => apply({ algorithm })} />
           <div>
-            <DraftNumberField variant="blueprint"
+            <DraftNumberField variant="blueprint" of={scope}
               ariaLabel={t("cptSettings.maximumAngle")}
               disabled={settings.algorithm !== null && settings.algorithm !== "maximum-angle"}
               emptyValue={1}
@@ -99,7 +120,7 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
               step={1}
               suffix="°"
               value={settings.maxAngleDegrees}
-              onCommit={(value) => onStateChange(applyCptSelectionSettingsPatch(state, { maxAngleDegrees: value }, overwriteManualSelections))}
+              onCommit={(value) => apply({ maxAngleDegrees: value })}
             />
           </div>
         </SettingsGroup>

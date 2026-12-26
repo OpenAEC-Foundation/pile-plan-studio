@@ -7,10 +7,13 @@ describe("recent project explanations",()=>{
   const read=(name:string)=>JSON.parse(readFileSync(resolve(import.meta.dirname,`../i18n/locales/${language}/${name}.json`),"utf8"));
   const backstage=read("backstage"),common=read("common");
   assert.match(backstage.openPanel.localCopy,language==="nl"?/Lokale kopie/:/Local copy/);
-  assert.match(backstage.openPanel.localCopiesHelp,/IFCPP/);
+  assert.match(backstage.openPanel.localCopiesHelp,/IFCX/);
   assert.match(backstage.openPanel.removeFile,/\{\{name\}\}/);
   assert.match(backstage.openPanel.removeFile,language==="nl"?/uit recente projecten verwijderen/:/remove.+from recent projects/i);
   assert.ok(common["recentProjects.storageFailed"].length>20);
-  assert.match(common["recentProjects.copyMissing"],/IFCPP/);
+  assert.match(common["recentProjects.copyMissing"],/IFCX/);
+  assert.match(common.ifcxSharedWithoutPlan, /IFCX/);
+  assert.match(common.projectSaveBlocked, /{{message}}/);
+  assert.match(common.projectDestinationError, /\.ifcx/i);
  });
 });

@@ -1,9 +1,13 @@
+import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import packageJson from "./package.json" with { type: "json" };
 import { releaseInfo } from "../../tools/release-version.mjs";
 
 const productRelease = releaseInfo(packageJson, { allowLegacy: true });
+const ifcxSchemaVersion = readFileSync(
+  new URL("../../schemas/ifcpp/openaec-schema-version.txt", import.meta.url), "utf8",
+).trim();
 
 function supercloud(): Plugin {
   return {
@@ -34,6 +38,7 @@ export default defineConfig(({ mode }) => {
     define: {
       __APP_VERSION__: JSON.stringify(packageJson.version),
       __APP_RELEASE_STATUS__: JSON.stringify(productRelease.status),
+      __IFCX_SCHEMA_VERSION__: JSON.stringify(ifcxSchemaVersion),
     },
     clearScreen: false,
     server: {

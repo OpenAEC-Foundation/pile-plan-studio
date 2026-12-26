@@ -6,7 +6,7 @@ import type { ApplyLoadPointGroupAssignmentResult, LoadPointGroupAssignmentInput
 import { createInitialProjectState, type ProjectState } from "../../domain/project/projectState.ts";
 import { createPileAssignmentController } from "./pileAssignmentController.ts";
 
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
 const configuration = { pile_size_mm: 290, pile_tip_level_mm: -12000 };
 function deferred<T>() {
   let resolve!: (value: T) => void;

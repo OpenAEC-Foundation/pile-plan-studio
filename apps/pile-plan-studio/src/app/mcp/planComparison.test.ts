@@ -5,7 +5,7 @@ import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../../core/
 import { createInitialProjectState } from "../../domain/project/projectState.ts";
 import { comparePilePlans } from "./planComparison.ts";
 
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
 const base = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
 const id = base.loadPoints[0].id;
 const a = { pile_size_mm: 300, pile_tip_level_mm: -12000 };

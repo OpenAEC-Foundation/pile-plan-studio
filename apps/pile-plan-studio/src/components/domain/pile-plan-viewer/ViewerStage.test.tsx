@@ -1,6 +1,6 @@
 import {fireEvent,render} from "@testing-library/react";
 import {expect,it,vi} from "vitest";
-import sampleProjectText from "../../../../../../sample_project/sample_project.ifcpp?raw";
+import sampleProjectText from "../../../../../../sample_project/sample_project.ifcx?raw";
 import {createRef} from "react";
 import ViewerStage from "./ViewerStage.tsx";
 import {buildViewerMarkerPresentation} from "./viewerMarkerPresentation.ts";

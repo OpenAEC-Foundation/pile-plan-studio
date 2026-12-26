@@ -1,3 +1,4 @@
+import { isTauriRuntime } from "../../core/coreTransport.ts";
 import { useEffect, useRef, useState } from "react";
 import { applyLoadPointGroupEditCore, previewLoadPointGroupEditCore } from "../../core/coreClient.ts";
 import { createGroupEditController, type GroupEditDependencies } from "./groupEditController.ts";
@@ -16,7 +17,11 @@ export function useGroupEdit(dependencies: Dependencies) {
       commit: (update, action) => latest.current.commit(update, action),
       blocked: (reason) => latest.current.blocked(reason),
       evaluate: applyLoadPointGroupEditCore,
-      preview: previewLoadPointGroupEditCore,
+      preview: async input => {
+        if (!isTauriRuntime()) return previewLoadPointGroupEditCore(input);
+        const { execute } = await import("../../openaec-kit/session.ts");
+        return await execute("group.preview", { action: input.action, load_point_ids: input.selectedLoadPointIds }) as Awaited<ReturnType<typeof previewLoadPointGroupEditCore>>;
+      },
       setPending,
     });
   }

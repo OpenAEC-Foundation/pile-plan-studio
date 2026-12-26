@@ -1,3 +1,4 @@
+import { ifcxFileName, isProjectDestination } from "../../domain/project/projectDestination.ts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Banner, Button, Dialog, OpenAECProvider, TextField } from "../../openaec/react/src/index";
@@ -13,12 +14,12 @@ export default function DocsSaveAsDialog({ suggestedName, onClose, onSave }: {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const trimmed = name.trim();
-  const valid = trimmed.length > 0 && !/[\\/]/.test(trimmed) && trimmed.toLowerCase() !== ".ifcpp";
+  const valid = trimmed.length > 0 && !/[\\/]/.test(trimmed) && isProjectDestination(ifcxFileName(trimmed));
   const save = async () => {
     if (!valid || saving) return;
     setSaving(true);
     setFailed(false);
-    const fileName = trimmed.toLowerCase().endsWith(".ifcpp") ? trimmed : trimmed + ".ifcpp";
+    const fileName = ifcxFileName(trimmed);
     try { await onSave(fileName); }
     catch { setFailed(true); }
     finally { setSaving(false); }

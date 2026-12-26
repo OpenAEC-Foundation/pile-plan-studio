@@ -5,11 +5,13 @@ mod export_context;
 pub use export_context::ExportProjectContext;
 mod export_columns;
 mod export_rules;
+mod pile_numbering;
 pub use export_columns::{
     ExportColumn, ExportCoordinateSource, ExportField, ExportLengthUnit, ExportStatusValues, PileSizeNotation,
 };
 mod export_table;
 mod ifcpp;
+pub use ifcpp::ifcx::merge_project_document;
 mod import;
 mod legacy_optimization;
 mod load_point_groups;
@@ -46,6 +48,7 @@ pub use export::{
     PilePlanExportRequest, PilePlanExportRow, PileSizeExportFormat, PILE_PLAN_EXPORT_HEADERS,
 };
 pub use export_rules::*;
+pub use pile_numbering::*;
 pub use export_table::ExportTable;
 pub use ifcpp::{
     read_ifcpp_str, read_project_document, read_validated_ifcpp_str, validate_ifcpp_project,

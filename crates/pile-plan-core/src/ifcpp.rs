@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{collections::HashSet, fmt};
 
 pub(crate) mod ifcx;
 
@@ -321,6 +321,10 @@ pub fn read_ifcpp_str(input: &str) -> Result<PilePlanProject, IfcppError> {
 }
 
 pub fn read_validated_ifcpp_str(input: &str) -> Result<ValidatedPilePlanProject, IfcppError> {
+    read_validated(input, true)
+}
+
+fn read_validated(input: &str, retain_source: bool) -> Result<ValidatedPilePlanProject, IfcppError> {
     #[derive(Default, Deserialize)]
     #[serde(default)]
     struct DocumentKind {
@@ -329,12 +333,13 @@ pub fn read_validated_ifcpp_str(input: &str) -> Result<ValidatedPilePlanProject,
         data: Option<serde::de::IgnoredAny>,
     }
 
-    let kind: DocumentKind = serde_json::from_str(input)?;
+    let body = input.trim_start_matches('\u{feff}');
+    let kind: DocumentKind = serde_json::from_str(body)?;
     let is_ifcx = kind.schema.is_none() && (kind.header.is_some() || kind.data.is_some());
     let mut project: PilePlanProject = if is_ifcx {
-        ifcx::read(input)?
+        ifcx::read(input, retain_source)?
     } else {
-        let mut value: Value = serde_json::from_str(input)?;
+        let mut value: Value = serde_json::from_str(body)?;
         migrate_legacy_project_value(&mut value);
         validate_project_value_pile_plan_ids(&value)?;
         if let Some(object) = value.as_object_mut() {
@@ -427,6 +432,15 @@ fn validate_ifcpp_project_with_keys(
         return Err(IfcppError::Json(<JsonError as serde::de::Error>::custom(
             "Invalid pile head level",
         )));
+    }
+
+    let mut cpt_source_ids = HashSet::new();
+    for source_id in project.inputs.cpts.iter().filter_map(|cpt| cpt.source_id.as_deref()) {
+        if source_id.is_empty() || source_id.trim() != source_id || !cpt_source_ids.insert(source_id) {
+            return Err(IfcppError::Json(<JsonError as serde::de::Error>::custom(
+                format!("Invalid or duplicate CPT source ID: {source_id:?}"),
+            )));
+        }
     }
 
     if project.inputs.pile_driving.as_ref()
@@ -1628,8 +1642,11 @@ mod tests {
 
     #[test]
     fn reads_sample_project_ifcpp_fixture() {
-        let project = read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp"))
-            .expect("sample IFCPP fixture reads");
+        let contents = include_str!("../../../sample_project/sample_project.ifcx");
+        let envelope: Value = serde_json::from_str(contents).unwrap();
+        assert_eq!(envelope["header"]["ifcxVersion"], "ifcx_alpha");
+        assert_eq!(envelope["header"]["dataVersion"], "1.0.0");
+        let project = read_ifcpp_str(contents).expect("sample IFCPP fixture reads");
 
         assert_eq!(project.metadata.name, "Sample Project");
         assert_eq!(project.inputs.load_points.len(), 328);
@@ -1941,8 +1958,11 @@ mod ifcx_contract_tests {
 
     #[test]
     fn migrates_legacy_content_with_exact_levels_and_stable_paths() {
-        let source = include_str!("../../../sample_project/sample_project.ifcpp");
-        let mut value: Value = serde_json::from_str(source).unwrap();
+        let source = include_str!("../../../sample_project/sample_project.ifcx");
+        let mut project = read_ifcpp_str(source).unwrap();
+        project.ifcx_state = None;
+        project.schema_version = 7;
+        let mut value = serde_json::to_value(project).unwrap();
         value["settings"]["pile_head_level_m"] = json!(-0.7501234567890123_f64);
         let plan = &mut value["user_state"]["pile_plans"][0];
         for (id, key) in [(1, 9_007_199_254_740_990_i64), (2, 9_007_199_254_740_991_i64)] {
@@ -2019,7 +2039,7 @@ mod ifcx_contract_tests {
     #[test]
     fn rejects_mistyped_references_and_an_unknown_profile() {
         let fixture = include_str!("../../../schemas/ifcpp/fixtures/minimal.ifcpp");
-        assert!(read_ifcpp_str(&fixture.replace("urn:example:ifcpp:1.0.0", "urn:example:ifcpp:2.0.0")).is_err());
+        assert!(read_ifcpp_str(&fixture.replace(SCHEMA_URI, "urn:example:ifcpp:2.0.0")).is_err());
         let mut wrong_target: Value = serde_json::from_str(fixture).unwrap();
         let selection = wrong_target["data"].as_array_mut().unwrap().iter_mut()
             .find_map(|node| node["attributes"].get_mut("openaec::foundation::cptSelection")).unwrap();
@@ -2048,6 +2068,29 @@ mod ifcx_contract_tests {
     }
 
     #[test]
+    fn pile_names_follow_plan_numbers_without_changing_paths() {
+        let fixture = include_str!("../../../schemas/ifcpp/fixtures/minimal.ifcpp");
+        let mut project = read_ifcpp_str(fixture).unwrap();
+        let mut path = None;
+        for (number, name) in [(Some("P001"), "P001"), (Some("P099"), "P099"), (None, "Paal L17")] {
+            let marks = &mut project.user_state.pile_plans[0].revit_marks_by_load_point;
+            marks.remove(&17);
+            if let Some(number) = number {
+                marks.insert(17, number.to_owned());
+            }
+            let saved = write_ifcpp_string(&project).unwrap();
+            let doc: Value = serde_json::from_str(&saved).unwrap();
+            let pile = doc["data"].as_array().unwrap().iter().find(|node| {
+                let attrs = &node["attributes"];
+                attrs.get("openaec::foundation::pile").is_some()
+                    && attrs["bsi::ifc::prop::Name"] == name
+            }).unwrap();
+            assert_eq!(pile["attributes"]["openaec::foundation::pile"]["pileNumber"], json!(number));
+            assert_eq!(path.get_or_insert_with(|| pile["path"].clone()), &pile["path"]);
+        }
+    }
+
+    #[test]
     fn opens_both_profile_fixtures() {
         for source in [
             include_str!("../../../schemas/ifcpp/fixtures/minimal.ifcpp"),
@@ -2060,5 +2103,39 @@ mod ifcx_contract_tests {
             assert_eq!(restored.ifcx_state.take(), project.ifcx_state.take());
             assert_eq!(restored, project);
         }
+    }
+
+    const SCHEMA_URI: &str =
+        "https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v2026.52.1/openaec.ifcx";
+
+    #[test]
+    fn preserves_the_opened_import_until_an_explicit_migration() {
+        let released = include_str!("../../../schemas/ifcpp/fixtures/schema-9-complete.ifcpp");
+        assert!(released.contains(SCHEMA_URI));
+        let legacy = released.replace(SCHEMA_URI, "urn:example:ifcpp:1.0.0");
+        let saved = write_ifcpp_string(&read_ifcpp_str(&legacy).unwrap()).unwrap();
+        assert_eq!(saved, legacy);
+        let saved = write_ifcpp_string(&read_ifcpp_str(released).unwrap()).unwrap();
+        assert_eq!(saved, released);
+        let envelope: Value = serde_json::from_str(&saved).unwrap();
+        assert_eq!(envelope["imports"], json!([{ "uri": SCHEMA_URI }]));
+        assert!(envelope["header"].get("openaecSchema").is_none());
+        assert_eq!(write_ifcpp_string(&read_ifcpp_str(&saved).unwrap()).unwrap(), saved);
+        for (version, accepted) in [("2026.52.0", true), ("2027.1.0", true), ("latest", false)] {
+            assert_eq!(read_ifcpp_str(&saved.replace("2026.52.1", version)).is_ok(), accepted);
+        }
+        assert!(read_ifcpp_str(&saved.replace("OpenAEC-Foundation", "elsewhere")).is_err());
+    }
+
+    #[test]
+    fn opening_does_not_rewrite_a_disagreeing_header() {
+        let fixture = include_str!("../../../schemas/ifcpp/fixtures/minimal.ifcpp");
+        let mut value: Value = serde_json::from_str(fixture).unwrap();
+        value["header"]["openaecSchema"] = json!("2026.52.0");
+        let saved = write_ifcpp_string(&read_ifcpp_str(&value.to_string()).unwrap()).unwrap();
+        let envelope: Value = serde_json::from_str(&saved).unwrap();
+        assert_eq!(saved, value.to_string());
+        assert_eq!(envelope["header"]["openaecSchema"], "2026.52.0");
+        assert_eq!(envelope["imports"][0]["uri"], SCHEMA_URI);
     }
 }

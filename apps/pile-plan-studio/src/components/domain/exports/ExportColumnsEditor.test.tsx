@@ -10,7 +10,11 @@ test("users add, rename and move a column and choose its content format",()=>{
   function Harness(){const [columns,set]=useState(defaultExportColumns(DEFAULT_EXPORT_OPTIONS,"numeric"));return <ExportColumnsEditor columns={columns} onChange={next=>{set(next);result=next;}} options={DEFAULT_EXPORT_OPTIONS} onOptionsChange={()=>{}}/>;}
   render(<Harness/>);
   fireEvent.change(screen.getByLabelText(i18n.t("exportTools.addColumn")),{target:{value:"mark"}});
-  fireEvent.click(screen.getByRole("button",{name:i18n.t("exportTools.selectColumn",{name:"Mark"})}));
+  fireEvent.click(screen.getByRole("button",{name:i18n.t("exportTools.selectColumn",{name:"Pile number"})}));
+  expect(screen.getByText(i18n.t("exportTools.pileNumberHelp"))).toBeTruthy();
+  for(const key of ["firstMark","axis","xDirection","yDirection","rowTolerance"]) {
+    expect(screen.queryByLabelText(i18n.t(`exportTools.${key}`))).toBeNull();
+  }
   fireEvent.change(screen.getByLabelText(i18n.t("exportTools.columnCaption")),{target:{value:"Paalnr"}});
   fireEvent.keyDown(screen.getByRole("button",{name:i18n.t("exportTools.dragColumn",{name:"Paalnr"})}),{key:"ArrowLeft"});
   expect(result.find(c=>c.field==="mark")).toMatchObject({enabled:true,header:"Paalnr"});
@@ -37,9 +41,9 @@ test("removing an added column removes the entire list item",()=>{
   function Harness(){const [columns,set]=useState(defaultExportColumns(DEFAULT_EXPORT_OPTIONS,"numeric"));return <ExportColumnsEditor columns={columns} onChange={set} options={DEFAULT_EXPORT_OPTIONS} onOptionsChange={()=>{}}/>;}
   render(<Harness/>);
   fireEvent.change(screen.getByLabelText(i18n.t("exportTools.addColumn")),{target:{value:"mark"}});
-  fireEvent.click(screen.getByRole("button",{name:i18n.t("exportTools.selectColumn",{name:"Mark"})}));
-  fireEvent.click(screen.getByRole("button",{name:i18n.t("exportTools.removeNamedColumn",{name:"Mark"})}));
-  expect(screen.queryByRole("button",{name:i18n.t("exportTools.selectColumn",{name:"Mark"})})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:i18n.t("exportTools.selectColumn",{name:"Pile number"})}));
+  fireEvent.click(screen.getByRole("button",{name:i18n.t("exportTools.removeNamedColumn",{name:"Pile number"})}));
+  expect(screen.queryByRole("button",{name:i18n.t("exportTools.selectColumn",{name:"Pile number"})})).toBeNull();
   expect(screen.queryByRole("checkbox")).toBeNull();
 });
 
@@ -50,10 +54,10 @@ for(const revision of [false,true])test(`${revision?"change table":"pile-plan ex
   render(<Harness/>);
   const add=screen.getByLabelText(i18n.t("exportTools.addColumn"));
   fireEvent.change(add,{target:{value:"mark"}});
-  expect(result[result.length-1]).toMatchObject({field:"mark",header:"Mark"});
+  expect(result[result.length-1]).toMatchObject({field:"mark",header:"Pile number"});
   expect(result[result.length-1]?.header_number).toBeUndefined();
   fireEvent.change(add,{target:{value:"mark"}});
-  expect(result[result.length-1]).toMatchObject({field:"mark",header:"Mark 1",header_number:1});
+  expect(result[result.length-1]).toMatchObject({field:"mark",header:"Pile number 1",header_number:1});
   expect(new Set(result.map(c=>c.header)).size).toBe(result.length);
 });
 

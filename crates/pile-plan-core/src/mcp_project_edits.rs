@@ -113,7 +113,7 @@ pub fn evaluate_mcp_project_edit(input: &McpProjectEditInput) -> McpProjectEditR
     );
     match &input.edit {
         McpProjectEdit::OptimizationSettings { settings } => {
-            if !settings.is_valid() || settings.custom_configurations.len() > 500 {
+            if !settings.is_valid() {
                 return blocked("invalid_optimization_settings", None);
             }
             let available: HashSet<(u32, i64)> = draft

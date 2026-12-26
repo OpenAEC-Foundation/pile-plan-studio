@@ -287,9 +287,18 @@ pub(super) fn detect_capacity_columns(
     Ok(candidates.pop())
 }
 
+#[cfg(test)]
 pub(super) fn parse_capacity_columns(
     table: &SourceTable,
     layout: &CapacityColumnsLayout,
+) -> Result<ParsedAdviceTable, ImportError> {
+    parse_capacity_columns_with_ids(table, layout, None)
+}
+
+pub(super) fn parse_capacity_columns_with_ids(
+    table: &SourceTable,
+    layout: &CapacityColumnsLayout,
+    mut ids: Option<&mut super::cpt_identity::AdviceCptIds>,
 ) -> Result<ParsedAdviceTable, ImportError> {
     let mut result = ParsedAdviceTable::default();
     let mut started = false;
@@ -338,22 +347,28 @@ pub(super) fn parse_capacity_columns(
             continue;
         }
         started = true;
-        let id_text = value(row, layout.id_column);
-        let id = parse_nonnegative_u32(id_text.trim()).map_err(|_| {
-            bad(
-                table,
-                row.number,
-                layout.id_column,
-                id_text,
-                super::AdviceField::CptId,
-            )
-        })?;
-        if let Some(col) = layout.check_id_column {
-            let t = value(row, col);
-            if !t.trim().is_empty() && parse_nonnegative_u32(t.trim()).ok() != Some(id) {
-                return Err(bad(table, row.number, col, t, super::AdviceField::CptId));
+        let id = if let Some(ids) = ids.as_deref_mut() {
+            let key = super::roles::cpt_source_id(table, row, layout.id_column)?;
+            if let Some(col) = layout.check_id_column {
+                let other = value(row, col);
+                if !other.trim().is_empty() && other.trim() != key {
+                    return Err(bad(table, row.number, col, other, super::AdviceField::CptId));
+                }
             }
-        }
+            ids.number(key)?
+        } else {
+            let id_text = value(row, layout.id_column);
+            let id = parse_nonnegative_u32(id_text.trim()).map_err(|_| {
+                bad(table, row.number, layout.id_column, id_text, super::AdviceField::CptId)
+            })?;
+            if let Some(col) = layout.check_id_column {
+                let other = value(row, col);
+                if !other.trim().is_empty() && parse_nonnegative_u32(other.trim()).ok() != Some(id) {
+                    return Err(bad(table, row.number, col, other, super::AdviceField::CptId));
+                }
+            }
+            id
+        };
         let tip_text = value(row, layout.tip_column);
         let tip = parse_finite_number(tip_text.trim()).map_err(|_| {
             bad(

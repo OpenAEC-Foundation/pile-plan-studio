@@ -114,9 +114,8 @@ Consider these limitations when evaluating results from Open Pile Plan Studio.
   review ambiguous headings and units before importing. A completely empty
   selected resistance column is rejected. Matrix pressure/tension advice needs
   separate worksheets; a standard table may map both resistance columns.
-- The bundled sample contains fictional tension resistances for testing only;
-  its original geometry/compression data and RFEM tension loads are retained.
-  These synthetic resistances must not be used for actual foundation design.
+- The bundled sample stores example tension resistances derived from compression
+  data. Real projects require tension resistances from foundation advice.
 - CPTs without coordinates are ignored when reconciling foundation advice.
 - CPTs with coordinates but no capacities remain available and can cause pile
   options to have status Missing.
@@ -138,9 +137,9 @@ Consider these limitations when evaluating results from Open Pile Plan Studio.
   and manual CPT selections are retained. Load-point replacements can be reviewed
   visually using reciprocal unique coordinate matches and explicit old/new links;
   node numbers alone do not establish identity. The legacy unreviewed API path
-  retains its validated ID/position and unique coordinate fallback. CPTs keep their
-  identity by ID even when their position changes; renamed CPTs use the unique
-  coordinate fallback.
+  retains its validated ID/position and unique coordinate fallback. CPTs retain
+  their identity by source ID even when their number or position changes.
+  The unique coordinate fallback is available for legacy CPTs without a source ID.
 - When CPT IDs are removed and cannot be matched by position, their existing
   foundation advice is removed as well. Refresh the corresponding foundation
   advice when adding new CPTs or changing the capacity data.

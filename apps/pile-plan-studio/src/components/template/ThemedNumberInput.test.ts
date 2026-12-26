@@ -40,7 +40,7 @@ describe("ThemedNumberInput integration", () => {
   });
 
   it("uses the same stepper on hover, keyboard focus and touch", () => {
-    const styles = readFileSync(resolve(import.meta.dirname, "../../openaec/number-field-preview/number-field.css"), "utf8");
+    const styles = readFileSync(resolve(import.meta.dirname, "../../openaec/openaec-components.css"), "utf8");
     assert.match(styles, /\.oa-number-input:hover > \.oa-number-stepper/);
     assert.match(styles, /\.oa-number-input:focus-within > \.oa-number-stepper/);
     assert.match(styles, /@media \(hover: none\)/);

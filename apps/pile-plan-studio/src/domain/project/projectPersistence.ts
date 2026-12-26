@@ -1,3 +1,4 @@
+import { ifcxFileName, isProjectDestination } from "./projectDestination.ts";
 import { invokeDesktop, isTauriRuntime } from "../../core/coreTransport.ts";
 
 export type ProjectFileCommands = {
@@ -11,9 +12,12 @@ export type GeneratedFileOptions = {
   fileName: string;
   mimeType: string;
   extensions: string[];
+  reconcile?: (current: File, generated: Blob) => Promise<Blob>;
 };
 
 type PickedFile = {
+  name?: string;
+  read?: () => Promise<File>;
   write: (blob: Blob) => Promise<void>;
 };
 
@@ -40,12 +44,13 @@ export function getProjectFileCommands(isDesktop: boolean, isPlatform = false): 
 }
 
 export function projectFileName(projectName: string): string {
-  const safeName = safeProjectName(projectName);
-  return `${safeName || "pile-plan-project"}.ifcpp`;
+  const stem = ifcxFileName(projectName).slice(0, -5);
+  return ifcxFileName(safeProjectName(stem) || "pile-plan-project");
 }
 
-export function pilePlanExportFileName(pilePlanName: string, format: "xlsx" | "csv" | "ifccad" | "dwg" | "dxf" | "pdf"): string {
+export function pilePlanExportFileName(pilePlanName: string, format: "xlsx" | "csv" | "ifcx" | "dwg" | "dxf" | "pdf"): string {
   const safeName = safeProjectName(pilePlanName) || "pile-plan";
+  if (format === "ifcx") return safeName + "-CAD.ifcx";
   return `${safeName}.${format}`;
 }
 
@@ -67,9 +72,23 @@ export async function saveGeneratedFile(
     if (!pickedFile) return false;
   }
 
+  if (options.reconcile && !isProjectDestination(options.fileName)) {
+    throw new Error("Expected a single .ifcx extension");
+  }
   if (!pickedFile) await environment.waitForPaint?.();
-  const blob = await createBlob();
+  let blob = await createBlob();
   if (pickedFile) {
+    if (options.reconcile) {
+      if (!pickedFile.read || !pickedFile.name || !isProjectDestination(pickedFile.name)) {
+        throw new Error("Expected a single .ifcx extension");
+      }
+      const current = await pickedFile.read();
+      blob = await options.reconcile(current, blob);
+      const latest = await pickedFile.read();
+      if (latest.size !== current.size || latest.lastModified !== current.lastModified) {
+        throw new Error("The project changed again during save");
+      }
+    }
     await pickedFile.write(blob);
   } else {
     environment.downloadFile(blob, options.fileName);
@@ -132,7 +151,9 @@ export async function saveBinaryExport(
   });
   if (!path) return false;
 
-  await invokeDesktop("write_binary_file", { path, contents: [...bytes] });
+  const drawing = options.extensions.includes(".ifcx");
+  if (drawing && !isProjectDestination(path)) throw new Error("Expected a single .ifcx extension");
+  await invokeDesktop("write_binary_file", { path, contents: [...bytes], drawing });
   return true;
 }
 
@@ -143,6 +164,8 @@ function safeProjectName(projectName: string): string {
 function browserFileSaveEnvironment(): FileSaveEnvironment {
   const picker = (window as Window & {
     showSaveFilePicker?: (options: unknown) => Promise<{
+      name: string;
+      getFile: () => Promise<File>;
       createWritable: () => Promise<{ write: (blob: Blob) => Promise<void>; close: () => Promise<void> }>;
     }>;
   }).showSaveFilePicker;
@@ -157,6 +180,8 @@ function browserFileSaveEnvironment(): FileSaveEnvironment {
         }],
       });
       return {
+        name: handle.name,
+        read: () => handle.getFile(),
         write: async (blob) => {
           const writable = await handle.createWritable();
           await writable.write(blob);

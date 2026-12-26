@@ -8,7 +8,7 @@ import ChangeCodesEditor from "./ChangeCodesEditor.tsx";
 import EditableTableHeading from "../shared/EditableTableHeading.tsx";
 
 type Props={table?:ExportTable|null;tipCodes?:TipLevelCode[];pending?:boolean;numberingDetection?:NumberingDetection;onUseDetectedNumbering?:()=>void;columns:ExportColumn[];onChange:(columns:ExportColumn[])=>void;options:ExportOptions;onOptionsChange:(options:ExportOptions)=>void;
-  defaultHeaders?:Partial<Record<ExportField,string>>;disabled?:boolean;revision?:boolean;firstNewMark?:number;sourceHeaders?:string[];changeCodes?:ChangeCodeOptions;onChangeCodes?:(value:ChangeCodeOptions)=>void;onReset?:()=>void;preserveMarks?:boolean};
+  defaultHeaders?:Partial<Record<ExportField,string>>;disabled?:boolean;revision?:boolean;firstNewMark?:string;sourceHeaders?:string[];changeCodes?:ChangeCodeOptions;onChangeCodes?:(value:ChangeCodeOptions)=>void;onReset?:()=>void;preserveMarks?:boolean};
 
 export default function ExportColumnsEditor({table,tipCodes=[],pending=false,numberingDetection,onUseDetectedNumbering,columns,onChange,options,onOptionsChange,disabled=false,revision=false,firstNewMark,sourceHeaders=[],changeCodes,onChangeCodes,onReset,preserveMarks=true,defaultHeaders=DEFAULT_COLUMN_HEADERS}:Props){
   const {t}=useTranslation("common");
@@ -166,9 +166,10 @@ export default function ExportColumnsEditor({table,tipCodes=[],pending=false,num
             <p className="export-help">{t("exportTools.detection",{matched:numberingDetection.matching_positions,total:numberingDetection.total_positions})}</p>
             {numberingDetection.equally_matching_rules>1&&<p className="export-help">{t("exportTools.detectionAmbiguous")}</p>}
             {onUseDetectedNumbering&&<Button type="button" className="export-quiet-button" onClick={onUseDetectedNumbering} disabled={disabled}>{t("exportTools.useDetected")}</Button>}
-          </>:<p className="export-help">{t("exportTools.noSourceMarks")}</p>}
+          </>:<p className="export-help">{t(preserveMarks?"exportTools.mixedSeries":"exportTools.noSourceMarks")}</p>}
         </div>}
-        {(selected.field==="mark"||selected.field==="tip_code")&&<ExportSettings only={selected.field} options={options} onChange={onOptionsChange} revision={revision} preserveMarks={preserveMarks} firstNewMark={firstNewMark}/>}
+        {selected.field==="mark"&&!revision&&<p className="export-help">{t("exportTools.pileNumberHelp")}</p>}
+        {((revision&&selected.field==="mark")||selected.field==="tip_code")&&<ExportSettings only={selected.field} options={options} onChange={onOptionsChange} revision={revision} preserveMarks={preserveMarks} firstNewMark={firstNewMark}/>}
         {selected.field==="change_code"&&changeCodes&&onChangeCodes&&<ChangeCodesEditor value={changeCodes} onChange={onChangeCodes}/>}
         {!["mark","tip_code","pile_size","x","y","tip_level","literal","source","change_code","technical_status","compression_status","tension_status"].includes(selected.field)&&<p className="export-help">{t("exportTools.noContentOptions")}</p>}
               <Button type="button" kind="danger" aria-label={t("exportTools.removeNamedColumn", { name })} onClick={() => {

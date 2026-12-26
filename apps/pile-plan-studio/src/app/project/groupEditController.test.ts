@@ -8,7 +8,7 @@ import { createInitialProjectState, type ProjectState } from "../../domain/proje
 import type { HistoryAction } from "../../domain/project/history/historyAction.ts";
 import { createGroupEditController } from "./groupEditController.ts";
 
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
 function deferred<T>() {
   let resolve!: (value: T) => void, reject!: (reason: Error) => void;
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });

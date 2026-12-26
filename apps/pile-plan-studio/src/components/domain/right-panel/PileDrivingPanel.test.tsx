@@ -111,7 +111,12 @@ test("clicking a warning or the location button selects the pile and opens its d
         pile_number: "A45",
         rows: [["A45", "10-11-2026"]],
         matching: { status: "matched", load_point_id: 45 },
-        checks: [{ kind: "size", status: "warning" }],
+        checks: [
+          { kind: "size", status: "warning" },
+          { kind: "length", status: "warning" },
+          { kind: "level", status: "warning" },
+          { kind: "end-calendar", status: "warning" },
+        ],
       }],
     },
   };
@@ -127,6 +132,15 @@ test("clicking a warning or the location button selects the pile and opens its d
   expect(select).toHaveBeenCalledExactlyOnceWith([45]);
   expect(location.getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("heading", { name: "Pile A45" })).toBeTruthy();
+  const checks = within(screen.getByRole("heading", { name: "Checks" }).closest("section")!);
+  for (const label of ["Pile size", "Pile length", "Final driving level"]) {
+    const row = checks.getByText(label).closest("li")!;
+    expect(row.classList.contains("pile-driving-check-error")).toBe(true);
+    expect(row.querySelector(".oa-status--error")?.textContent).toBe("Deviation");
+  }
+  const calendar = checks.getByText("Final blow count").closest("li")!;
+  expect(calendar.classList.contains("pile-driving-check-warning")).toBe(true);
+  expect(calendar.querySelector(".oa-status--warning")?.textContent).toBe("Deviation");
 
   fireEvent.click(location);
   expect(select).toHaveBeenCalledTimes(2);

@@ -7,7 +7,7 @@ import { createManagedProjectState, projectHistoryReducer } from "../../domain/p
 import type { LoadPointGroupEditInput, LoadPointGroupEditResult } from "../../core/loadPointGroupContract.ts";
 import { prepareMcpWrite } from "./writeModel.ts";
 
-const source = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const source = readFileSync("../../sample_project/sample_project.ifcx", "utf8");
 const project = canonicalProjectForTest(source);
 const state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
 const ids = [state.loadPoints[0].id, state.loadPoints[1].id];

@@ -28,7 +28,7 @@ export function nextPendingSelection(result:MatchingResult,after?:ReviewSelectio
 }
 
 // Ordering is presentation only; spatial row order comes from the Rust core.
-export function orderedReviewLocations<T extends {id:number;mark?:number|null}>(points:T[],ids?:number[]):T[]{
+export function orderedReviewLocations<T extends {id:number;mark?:string|null}>(points:T[],ids?:number[]):T[]{
   const rank=new Map((ids??points.map(p=>p.id)).map((id,i)=>[id,i]));
-  return [...points].sort((a,b)=>a.mark!=null&&b.mark!=null?a.mark-b.mark||(rank.get(a.id)??0)-(rank.get(b.id)??0):a.mark!=null?-1:b.mark!=null?1:(rank.get(a.id)??Number.MAX_SAFE_INTEGER)-(rank.get(b.id)??Number.MAX_SAFE_INTEGER));
+  return [...points].sort((a,b)=>a.mark!=null&&b.mark!=null?a.mark.localeCompare(b.mark,undefined,{numeric:true})||(rank.get(a.id)??0)-(rank.get(b.id)??0):a.mark!=null?-1:b.mark!=null?1:(rank.get(a.id)??Number.MAX_SAFE_INTEGER)-(rank.get(b.id)??Number.MAX_SAFE_INTEGER));
 }

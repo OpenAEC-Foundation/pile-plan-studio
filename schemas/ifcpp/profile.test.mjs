@@ -4,6 +4,8 @@ import test from "node:test";
 
 const read = (path, reviver) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"), reviver);
 const profile = read("./ifcpp-profile-1.0.0.ifcx");
+const release = readFileSync(new URL("./openaec-schema-version.txt", import.meta.url), "utf8").trim();
+const schemaUri = `https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v${release}/openaec.ifcx`;
 const minimal = read("./fixtures/minimal.ifcpp");
 const complete = read("./fixtures/schema-9-complete.ifcpp");
 const foundation = "openaec::foundation::";
@@ -80,7 +82,8 @@ function checkProject(doc) {
   assert.deepEqual(Object.keys(doc).sort(), ["data", "header", "imports", "schemas"]);
   assert.equal(doc.header.ifcxVersion, "ifcx_alpha");
   assert.equal(doc.header.dataVersion, profile.header.dataVersion);
-  assert.deepEqual(doc.imports, [{ uri: profile.header.id }], "unsupported profile import");
+  assert.deepEqual(doc.imports, [{ uri: schemaUri }], "unsupported profile import");
+  assert.equal(Object.hasOwn(doc.header, "openaecSchema"), false);
   assert.deepEqual(doc.schemas, {});
   const nodes = new Map(doc.data.map((node) => [node.path, node]));
   assert.equal(nodes.size, doc.data.length, "duplicate path");
@@ -165,12 +168,54 @@ function checkProject(doc) {
   }
 }
 
+test("the bundled sample conforms to the IFCX profile and keeps its base plan", () => {
+  const sample = read("../../sample_project/sample_project.ifcx");
+  checkProject(sample);
+  assert.equal(withAttribute(sample, foundation + "pilePlan").length, 1);
+  assert.equal(withAttribute(sample, foundation + "loadPoint").length, 328);
+  const [advice] = withAttribute(sample, foundation + "bearingAdvice");
+  const { entries } = attribute(advice, foundation + "bearingAdvice");
+  const key = row => [row.cpt, row.pileSize, row.tipLevel].join("/");
+  const compression = entries.filter(row => row.direction === "compression");
+  const tension = entries.filter(row => row.direction === "tension");
+  const effective = new Map(compression.map(row => [key(row), row.resistance]));
+  assert.equal(compression.length, 2340);
+  assert.equal(tension.length, 2208);
+  assert.deepEqual(new Set(tension.map(key)), new Set(effective.keys()));
+  for (const row of tension) {
+    assert.equal(row.resistance, Math.max(1, Math.round(0.10 * effective.get(key(row)))));
+  }
+  const sources = withAttribute(sample, source + "document");
+  assert.ok(sources.every(node => !/trekweerstand|ficti/i.test(attribute(node, source + "document").fileName)));
+  const piles = withAttribute(sample, foundation + "pile");
+  const numbers = piles.map(pile => {
+    const number = attribute(pile, foundation + "pile").pileNumber;
+    assert.equal(attribute(pile, "bsi::ifc::prop::Name"), number);
+    return number;
+  });
+  assert.deepEqual(numbers.sort(), Array.from({ length: 303 }, (_, i) => "P" + String(i + 1).padStart(3, "0")));
+  assert.equal(withAttribute(sample, opps + "legacyPileNumbers").length, 0);
+  assert.equal(withAttribute(sample, "openaec::cpt").length, 77);
+});
+
 test("both projects resolve the separate profile and the full fixture exercises every attribute", () => {
   assert.deepEqual(profile.imports, []);
   assert.deepEqual(profile.data, []);
   checkProject(minimal);
   checkProject(complete);
   assert.deepEqual(new Set(complete.data.flatMap((node) => Object.keys(node.attributes))), new Set(Object.keys(profile.schemas)));
+});
+
+test("only levels in metres carry a quantity kind", () => {
+  const fields = [];
+  const visit = (spec, field) => {
+    if (spec.quantityKind) fields.push(field);
+    if (spec.arrayRestrictions) visit(spec.arrayRestrictions.value, field);
+    for (const [key, member] of Object.entries(spec.objectRestrictions?.values ?? {})) visit(member, field + "." + key);
+  };
+  for (const [key, { value }] of Object.entries(profile.schemas)) visit(value, key);
+  assert.equal(fields.length, 11);
+  for (const field of fields) assert.match(field, /\.(?:pileHeadLevel|tipLevel|activeTipLevels|pileTipLevels\.value)$/);
 });
 
 for (const field of ["showDrivingColors", "showGroupConflicts"]) {
@@ -366,4 +411,17 @@ test("rejects a missing resistance recorded as zero", () => {
   const [advice] = withAttribute(doc, foundation + "bearingAdvice");
   attribute(advice, foundation + "bearingAdvice").entries.find(({ availability }) => availability === "missing").resistance = 0;
   assert.throws(() => checkProject(doc), /availability conflicts with resistance/);
+});
+test("CPT source IDs are optional strings distinct from local numbers", () => {
+  const project = structuredClone(minimal);
+  const [node] = withAttribute(project, "openaec::cpt");
+  const cpt = attribute(node, "openaec::cpt");
+  const rule = profile.schemas["openaec::cpt"].value;
+  assert.equal(rule.objectRestrictions.values.sourceId.optional, true);
+  const number = cpt.number;
+  cpt.sourceId = "001";
+  checkValue(cpt, rule, new Map(), "CPT");
+  assert.equal(cpt.number, number);
+  cpt.sourceId = 1;
+  assert.throws(() => checkValue(cpt, rule, new Map(), "CPT"));
 });

@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import i18n from "../../../i18n/config.ts";
 import { projectFixture } from "../../../test/projectFixture.ts";
 import PilePlanExplorer from "./PilePlanExplorer.tsx";
 import ApplicationTooltip from "../../template/ApplicationTooltip.tsx";
+import { draftsIn, dropDrafts } from "../../../openaec-kit/draft.ts";
 
 test.each(["nl","en"])("missing costs have a readable label and do not appear as a zero total (%s)",async language=>{
   await i18n.changeLanguage(language);
@@ -81,4 +82,23 @@ test("explorer action help is portaled outside the scroll area on hover and keyb
   expect(screen.getByRole('tooltip').textContent).toBe(i18n.t('projectExplorer.duplicate'));
   fireEvent.keyDown(document,{key:'Escape'});
   expect(screen.queryByRole('tooltip')).toBeNull();
+});
+
+test.each(["old", "new"])("an untouched rename follows an assistant change in the %s document", id => {
+  const plan = projectFixture().pilePlans[0], rename = vi.fn();
+  let front = "old";
+  draftsIn(() => front);
+  const tree = (name: string) =>
+    <PilePlanExplorer projectName="Project" isDirty={false} pilePlans={[{ ...plan, name }]} activePilePlanId={plan.id}
+      costSummaries={new Map()} currencyCode="EUR" inputSources={[]} activeSourceKind={null} inputSourcesExpanded pilePlansExpanded
+      onActivate={vi.fn()} onCreate={vi.fn()} onRename={rename} onDuplicate={vi.fn()} onDelete={vi.fn()}
+      onSourceActivate={vi.fn()} onExpansionChange={vi.fn()} />;
+  const view = render(tree("Original"));
+  fireEvent.click(screen.getByRole("button", { name: i18n.t("projectExplorer.rename") }));
+  const field = screen.getByRole<HTMLInputElement>("textbox");
+  if (id !== front) act(() => { front = id; dropDrafts(); });
+  view.rerender(tree("By assistant"));
+  fireEvent.blur(field);
+  expect(rename).not.toHaveBeenCalled();
+  expect(screen.getByRole("option").textContent).toContain("By assistant");
 });

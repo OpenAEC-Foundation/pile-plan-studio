@@ -2,7 +2,7 @@
 
 The CSS, fonts and React components in this directory are copied byte-for-byte from
 `OpenAEC-Foundation/OpenAEC-Blueprint` revision
-`436f3d78f02b3097000a6374c0dcdaf6854fc56b` (design 0.4).
+`2eb8a958bbfe864dea81237e8890cf2405620b7d` (design 0.4).
 `manifest.json` records each source path and SHA-256. Do not edit these copied
 files manually. The source licence is included in `LICENSE`; font licences are
 included as `fonts/*-OFL.txt`.
@@ -13,9 +13,9 @@ Run `node tools/sync-blueprint.mjs --check` to verify all copied assets offline;
 the normal frontend test and build commands include this check.
 
 `src/themes.css` is the app-owned compatibility bridge for the existing
-`--theme-*` variables. Fonts are loaded once from `src/main.tsx`. Component and
-layout migration is incremental; importing the foundation does not imply that
-every component already follows the Blueprint component specification.
+`--theme-*` variables. Fonts are loaded once from `src/main.tsx`. The
+application composes the shared controls with feature-specific layouts. The local
+adaptation register below records where application behavior still needs an adapter.
 
 ## Local adaptation register
 
@@ -28,11 +28,11 @@ patched locally.
 
 | Adaptation and owner | Reason to retain it | Replacement or review condition |
 | --- | --- | --- |
-| `openaec/number-field-preview/`; `components/template/NumberInput.tsx`, `ThemedNumberInput.tsx`, `NumericValueInput.tsx`; optimization's `IlpNumberField` | Separate stepper proposal plus translated adapters; preserve decimal drafts, repeat/keyboard stepping, bounds and commit/history boundaries. | Adopt the reviewed upstream number field through a pinned sync, then remove the preview while retaining required domain adapters. See [issue 77](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint/issues/77) and [PR 81](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint/pull/81). |
+| `components/template/NumberInput.tsx`, `ThemedNumberInput.tsx`, `NumericValueInput.tsx`; optimization's `IlpNumberField` | Translated adapters around the pinned NumberInput/NumberField preserve draft/commit boundaries. Native numeric fields use the shared browser stepping and validation unchanged. | Keep app-specific drafts and translations. PR 81 is incorporated into the pinned package; the separate preview and free-step compatibility adapter have been removed. |
 | `components/domain/imports/SourceMeaningSelect.tsx` | Shared Select lacks per-option disabling; the adapter sets native disabled metadata before paint and resets it when columns change. | Replace when shared Select exposes disabled options; retain empty-column restrictions, explicit assignment-clearing choices and disabled worksheet prompts. |
-| `App.css` action typography | Ordinary actions use regular 400; primary actions retain 600. Headings and table headers keep emphasis. | Reassess when shared Button supports this hierarchy. See [issue 78](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint/issues/78). |
-| `components/template/NumberInput.css`; domain table styles including `right-panel/costSettings.css` and `pileOptions.css` | OPPS prefers left-aligned editing and comparison columns. Alignment of complete result-summary value columns is a separate layout choice. | Retain as application preference; review against future shared alignment options rather than removing it with stepper updates. |
-| `components/template/icons/pile-plan-proposals.svg`, `simple-controls.svg`, `PilePlanIcon`, `SimpleIconControls`; title-bar settings gear | Reviewed domain symbols and simpler pencil/funnel/plus drawings remain separate from the pinned assets. The general settings gear is an independent choice. | Compare each drawing with the next reviewed upstream sprite before substituting it. See [issue 73](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint/issues/73), [issue 82](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint/issues/82) and [issue 84](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint/issues/84). |
+| `App.css` native button typography | Shared Buttons already implement regular 400 and primary 600. The generic app rule applies that default to remaining native buttons. | Retain native control consistency; headings, selected states and table headers keep their explicit emphasis. Issue 78 is completed upstream. |
+| `App.css` number alignment token; domain table styles including `right-panel/pileOptions.css` | OPPS chooses left alignment through `--oa-number-align`. Engineering comparison columns retain their explicitly reviewed body font. | Keep the app preference and technical table layout. Shared number-font/alignment support from issue 80 is already pinned. |
+| `components/template/icons/pile-plan-proposals.svg`, `simple-controls.svg`, `PilePlanIcon`, `SimpleIconControls` | Reviewed domain drawings, driving-status ring and the new-plan plus remain app-owned. Settings drawings are the proposals from merged PR 95. | Await canonical incorporation of the domain proposals. General settings, rename, duplicate and column-filter icons already use the pinned sprite. |
 | `components/template/ApplicationTooltip.tsx` and `.css` | Portal layer escapes clipped scroll containers and provides accessible descriptions without redundant inline tips. | Replace when the shared tooltip offers equivalent positioning, clipping escape, dismissal and disabled-control behavior. See [issue 83](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint/issues/83). |
 | `components/template/TitleBar.css`, `StatusBar.css`, `ribbon/Ribbon.css`, `ribbon/PlanRibbon.css` | App-owned composition and layout around shared controls: fixed shell metrics, translated labels, 12px group gutters, 6px button gaps and drawing-keyboard isolation. Base ribbon geometry/captions live in Ribbon.css; shared-control states and responsive overrides live in PlanRibbon.css. | Keep application layout; reassess specific rules when shared shell/ribbon APIs cover them. Preserve compact sizing and long Dutch/English labels. |
 | `components/template/ribbon/UtilizationRangeSlider.tsx` | Two overlapping handles and one selected range, with existing pointer capture and draft/commit semantics; shared Slider has one value. | Use a shared range control only when it supports both handles and the existing interaction contract. |
@@ -46,34 +46,40 @@ production callers and have been removed. Active numeric adapters remain.
 Regression tests cover the shared dialogs/fields and the retained adapters;
 obsolete tests for the deleted controls are not a second implementation contract.
 
-## Number-input proposal preview
+## Shared number inputs
 
-`number-field-preview/` is an explicitly separate local integration of the
-Blueprint `number-field-stepper` branch for issue 77. `number.tsx`, `numberStep.ts`
-and the numeric CSS block match that candidate; two small imports bridge to the
-unchanged pinned controls. They are not part of the pinned asset manifest and do
-not represent a new upstream release. Once the proposal is accepted, adopt its
-reviewed revision through the normal sync process and remove this preview.
+The pinned React package includes the NumberInput/NumberField components from
+merged PR 81. Their source and numeric stylesheet are checked by the same asset
+manifest as the rest of the package. The separate proposal source, bridges and
+duplicated stepper stylesheet have been removed.
 
 All OPPS numeric editors now compose NumberInput or NumberField through the
 translated adapter in `components/template/NumberInput.tsx`: settings, project
 reference level, costs, import/export, location matching, optimization and ribbon
 percentages. ThemedNumberInput and IlpNumberField retain their callers' contracts
-as thin adapters. Existing model parsing, draft/commit boundaries, undo/dirty
-state and native input types remain intact. Both arrows are CSS triangles inside
+as thin adapters. Existing model parsing, draft/commit boundaries and undo/dirty
+state remain with their callers. Both arrows are CSS triangles inside
 a 2 px inset, with the accepted optimization appearance and hover/focus/touch
 visibility. Native spinners and duplicate local stepper styles are removed.
-OPPS sets left alignment separately; full result value-column layout is unchanged.
+OPPS sets left alignment through the shared token.
+
+Native numeric fields follow the pinned component's browser step grid, anchored
+at the minimum or zero. With `step="any"`, its arrow controls use a unit step:
+35.5 becomes 36 with minimum 0. Driving target energy uses minimum 0 for this
+grid and separately requires a nonempty value to be greater than zero. Its
+translated inline error also participates in native form validity; leaving it
+empty removes the target. Shared stepping remains unmodified. Explicit
+text-mode callers retain their comma drafts and draft rules.
 
 ## Action typography
 
 OPPS uses regular (400) text for ordinary action buttons throughout the application,
-including secondary, quiet and danger Blueprint buttons. `src/App.css` overrides
-the shared Button default without modifying the pinned upstream files. Legacy
-import, export, source-data and navigation controls follow the same convention.
+including secondary, quiet and danger Blueprint buttons. The pinned Button
+stylesheet provides this hierarchy. `src/App.css` also applies regular weight to
+native buttons. Import, export, source-data and navigation follow the convention.
 Primary actions retain semibold (600), including legacy import/export, matching
 and feedback submission. Selected states, headings and technical status emphasis
-keep their own hierarchy. This app-wide adjustment follows the proposal in
+keep their own hierarchy. The shared implementation follows the completed
 [Blueprint issue 78](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint/issues/78).
 
 ## Shared title and status bars
@@ -596,11 +602,10 @@ already loaded external SVG document after an icon sync, including during Vite
 live updates; newly added symbols must not retain a blank cached reference.
 The pinned upstream sprite and React components remain unmodified.
 
-The local pencil, funnel and plus alternatives use `SimpleIconControls.tsx` and
-the separately fingerprinted `components/template/icons/simple-controls.svg`.
-They retain the shared Button/IconButton components and accessible labels, while
-the same pencil serves legend editing and plan renaming. These local drawings
-do not alter the pinned upstream artwork (Blueprint issues 82 and 84).
+The local new-plan plus uses `SimpleIconControls.tsx` and the separately
+fingerprinted `components/template/icons/simple-controls.svg`. Legend editing,
+plan renaming, duplication and column filtering use the pinned Blueprint symbols
+from the completed issues 82 and 84.
 
 `icons/studio.svg` is generated from the selected 16 and 24 px symbols in the
 pinned Blueprint `energy.svg`, `reports.svg`, `composer.svg`, `standard.svg`,
@@ -622,8 +627,9 @@ accent-text colour for icon details. Selected and disabled icons use one colour.
 live separately in `components/template/icons/pile-plan-proposals.svg`, rendered
 through `PilePlanIcon`; they do not overwrite the pinned source. The three domain
 settings buttons are horizontal with short subject labels and translated accessible names
-and tooltips. The generic application gear is a separate local component and is
-excluded from the planned domain-icon PR (Blueprint issue 73). Ribbon groups can scroll horizontally
+and tooltips. Their drawings come from merged Blueprint PR 95 and await
+canonical inclusion in the shared icon set. The generic application gear already
+uses the pinned `ui.settings` symbol. Ribbon groups can scroll horizontally
 when the window is narrow; translated labels retain intentional line breaks.
 
 The source icon licence is copied to `icons/LICENSE.md` (LGPL 3 as currently

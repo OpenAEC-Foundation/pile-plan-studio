@@ -1,7 +1,7 @@
 import type { McpProjectEdit } from "../../core/mcpProjectEditCoreClient.ts";
 import { type ProjectState } from "../../domain/project/projectState.ts";
 import type { IlpOptimizationSettings } from "../../core/ilpOptimizationTypes.ts";
-import { prepareProjectDocumentEdit } from "../project/projectEditOperations.ts";
+import { prepareLegendChange, prepareProjectDocumentEdit } from "../project/projectEditOperations.ts";
 import { McpReadError } from "./readModel.ts";
 import type { WriteOperation, McpSnapshot, PileMcpWriteToolName } from "./protocol.ts";
 import type { PreparedMcpWrite } from "./writeModel.ts";
@@ -47,7 +47,9 @@ export async function prepareProjectEditWrite(snapshot: McpSnapshot, operation: 
   try {
     const edit = editFromArgs(state, operation);
     submittedCount = "actions" in edit ? edit.actions.length : 0;
-    prepared = await prepareProjectDocumentEdit(state, edit);
+    prepared = operation.name === "pile_set_legend_settings" && edit.kind === "legend_settings" && operation.args.configurations
+      ? await prepareLegendChange(state, edit, operation.args.configurations)
+      : await prepareProjectDocumentEdit(state, edit);
   } catch (error) {
     if (error instanceof Error) {
       const index = (error as Error & { actionIndex?: number | null }).actionIndex;

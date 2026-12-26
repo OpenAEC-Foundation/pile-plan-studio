@@ -120,22 +120,22 @@ pub fn import_project_from_sources(
             "No existing advice to replace".into(),
         ));
     }
-    let mut advice = super::advice::analyze_advice_sources(sources)?;
+    let (load_points, load_log) = parse_load_source(load_source)?;
+    let cpt_table = super::table_mapping::mapped_table(cpt_source)?;
+    let cpts = parse_cpts(&cpt_table).map_err(|e|if let Some(s)=&cpt_source.profile_options.table{super::table_mapping::map_error(e,s,cpt_source.role)}else{e})?;
+    let mut advice = super::advice::analyze_advice_sources_for_cpts(sources, &cpts)?;
     if advice.logs.is_empty() {
         return Err(ImportError::Validation(
             "Select at least one foundation advice table".into(),
         ));
     }
 
-    let (load_points, load_log) = parse_load_source(load_source)?;
-    let cpt_table = super::table_mapping::mapped_table(cpt_source)?;
-    let cpts = parse_cpts(&cpt_table).map_err(|e|if let Some(s)=&cpt_source.profile_options.table{super::table_mapping::map_error(e,s,cpt_source.role)}else{e})?;
     let reconciliation = super::reconcile_imported_inputs(&load_points, &cpts, advice.values)?;
     let mut cpt_log = provenance_entry(cpt_source, cpt_table.sheet_name, super::cpt_columns());
     cpt_log.source_profile = Some(ImportProfile::StandardTable);
     advice.logs[0]
         .warnings
-        .extend(super::reconciliation_warnings(&reconciliation));
+        .extend(super::reconciliation_warnings(&reconciliation, &advice.cpt_source_ids));
     let mut logs = vec![load_log, cpt_log];
     logs.extend(advice.logs);
 
@@ -955,6 +955,55 @@ mod tests {
         assert_eq!(invalid.resolved_profile, None);
         assert_eq!(invalid.diagnostics[0].code, ImportDiagnosticCode::InvalidCptCoordinateTransform);
         assert!(invalid.table.unwrap().transformed_cpt_positions.is_empty());
+    }
+
+    #[test]
+    fn cpt_import_uses_source_identity_for_advice_and_renumbering() {
+        let loads = csv_source(ImportRole::LoadPoints, "load.csv", "ID,X,Y,FED\n10,0,0,100\n");
+        let cpts = csv_source(ImportRole::Cpts, "cpts.csv", "ID,X,Y\nBRO-123,0,0\n001,1000,0\n");
+        let advice = csv_source(ImportRole::BearingCapacities, "advice.csv",
+            "CPT ID,Tip,Size,FRD\n001,-15,320,200\nBRO-123,-15,320,300\n1,-15,320,400\n");
+        let mut project = import_project_from_sources("Project", &[loads, cpts, advice], None, "EUR").unwrap();
+        assert_eq!(project.inputs.cpts.iter().map(|cpt| cpt.id).collect::<Vec<_>>(), [1, 2]);
+        let cpts_json = serde_json::to_value(&project.inputs.cpts).unwrap();
+        assert_eq!(cpts_json[0]["source_id"], "BRO-123");
+        assert_eq!(cpts_json[1]["source_id"], "001");
+        assert_eq!(project.inputs.bearing_capacities.len(), 2);
+        assert!(project.inputs.bearing_capacities.iter().any(|row| row.cpt_id == 1 && row.frd_kn == 300.));
+        project.user_state.manual_cpt_selections.insert(10, vec![1]);
+        let saved = crate::write_ifcpp_string(&project).unwrap();
+        let reopened = crate::read_ifcpp_str(&saved).unwrap();
+        assert_eq!(reopened.inputs.cpts, project.inputs.cpts);
+        let reordered = csv_source(ImportRole::Cpts, "cpts.csv", "ID,X,Y\n001,1000,0\nBRO-123,200,0\n");
+        let refreshed = super::super::refresh_project_from_profiled_sources(&reopened, &[reordered]).unwrap();
+        assert_eq!(refreshed.user_state.manual_cpt_selections[&10], vec![2]);
+        assert!(refreshed.inputs.bearing_capacities.iter().any(|row| row.cpt_id == 2 && row.frd_kn == 300.));
+    }
+
+    #[test]
+    fn cpt_source_id_column_takes_precedence_over_export_number() {
+        let sources = [
+            csv_source(ImportRole::LoadPoints, "load.csv", "ID,X,Y,FED\n10,0,0,100\n"),
+            csv_source(ImportRole::Cpts, "cpts.csv", "ID,X,Y,CPT Source ID\n91,0,0,001\n72,1000,0,BRO-7\n"),
+            csv_source(ImportRole::BearingCapacities, "advice.csv",
+                "CPT ID,Tip,Size,FRD,CPT Source ID\n91,-15,320,520,BRO-7\n72,-15,320,230,001\n"),
+        ];
+        let preview = preview_import_source(&sources[1]);
+        let columns = preview.table.unwrap().settings.columns.unwrap();
+        assert_eq!(columns.iter().find(|c| c.field == "id").unwrap().column, 4);
+        let project = import_project_from_sources("Project", &sources, None, "EUR").unwrap();
+        assert_eq!(project.inputs.cpts[0].source_id.as_deref(), Some("001"));
+        assert!(project.inputs.bearing_capacities.iter().any(|row| row.cpt_id == 2 && row.frd_kn == 520.));
+    }
+
+    #[test]
+    fn cpt_preview_rejects_duplicate_source_ids_with_or_without_header() {
+        for contents in ["BRO-7,0,0\nBRO-7,1000,0\n", "ID,X,Y\nBRO-7,0,0\nBRO-7,1000,0\n"] {
+            let source = csv_source(ImportRole::Cpts, "cpts.csv", contents);
+            let preview = preview_import_source(&source);
+            assert!(preview.resolved_profile.is_none());
+            assert!(preview.diagnostics[0].fallback_message.contains("unique CPT source ID"));
+        }
     }
 
     fn csv_source(role: ImportRole, file_name: &str, contents: &str) -> ImportSource {

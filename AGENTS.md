@@ -61,10 +61,10 @@ configurations, optimizer restrictions, and unresolved optimizer outcomes.
 - TypeScript may derive presentation state, but must not duplicate engineering
   decisions that belong in the Rust core.
 - Keep browser/WASM and desktop/native behavior aligned.
-- The desktop-only MCP listener lives in Tauri; `app/mcp/` exposes the current
-  `AppSession` to local AI clients. Keep MCP tool handling on the same project
-  operations and Rust validation paths as the interface. The browser has no MCP
-  listener. See `docs/mcp.md` and `docs/architecture.md` for details.
+- The desktop, pile-cli, MCP and API use the same commands in `src/module/`.
+  Use the shared session for file access, history and permissions. Keep project
+  operations and Rust validation paths aligned. The browser has no MCP listener.
+  See `docs/mcp.md` and `docs/architecture.md` for details.
 - Do not edit generated files in
   `apps/pile-plan-studio/src/core/wasm/pile-plan-wasm` manually. Regenerate them
   through the existing npm scripts.

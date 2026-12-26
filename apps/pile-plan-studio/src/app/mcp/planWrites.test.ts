@@ -7,7 +7,7 @@ import { duplicatePilePlan } from "../../domain/pile-plans/pilePlanManagement.ts
 import { createManagedProjectState, projectHistoryReducer } from "../../domain/project/history/projectHistoryReducer.ts";
 import { prepareMcpWrite } from "./writeModel.ts";
 
-const source = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const source = readFileSync("../../sample_project/sample_project.ifcx", "utf8");
 const project = canonicalProjectForTest(source);
 const loaded = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
 // This scenario specifically exercises protection of the final remaining plan.

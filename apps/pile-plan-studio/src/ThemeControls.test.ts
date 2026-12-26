@@ -24,8 +24,8 @@ describe("native themed controls", () => {
 
   it("uses a shared themed stepper without native Chromium arrows", () => {
     const appStyles = readFileSync(resolve(import.meta.dirname, "App.css"), "utf8");
-    const numberSource = readFileSync(resolve(import.meta.dirname, "openaec/number-field-preview/number.tsx"), "utf8");
-    const numberStyles = readFileSync(resolve(import.meta.dirname, "openaec/number-field-preview/number-field.css"), "utf8");
+    const numberSource = readFileSync(resolve(import.meta.dirname, "openaec/react/src/number.tsx"), "utf8");
+    const numberStyles = readFileSync(resolve(import.meta.dirname, "openaec/openaec-components.css"), "utf8");
 
     assert.match(numberSource, /stepNumberDraft\(state\.value, direction, state\.props\)/);
     assert.match(numberStyles, /::-webkit-inner-spin-button[\s\S]*?-webkit-appearance:\s*none/);

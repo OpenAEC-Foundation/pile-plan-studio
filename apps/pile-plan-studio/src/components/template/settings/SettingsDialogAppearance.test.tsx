@@ -12,7 +12,6 @@ function openSettings(overrides: Partial<ComponentProps<typeof SettingsDialog>> 
   render(<SettingsDialog open onClose={vi.fn()} theme="light" workspaceAppearance="theme" language="en"
     defaultCurrencyCode="EUR" onPreferencesChange={commit} isDesktop={false}
     interfaceScalePercent={100} onInterfaceScalePreview={vi.fn()}
-    mcpStatus="off" mcpConnection={null} mcpError={null} onMcpToggle={vi.fn()}
     mcpWriteEnabled={false} onMcpWriteToggle={vi.fn()} {...overrides} />);
   return commit;
 }
@@ -118,14 +117,21 @@ test("currency changes are saved and browser settings omit desktop controls", ()
   expect(commit.mock.calls[0][0].defaultCurrencyCode).toBe("USD");
 });
 
-test("desktop connection transitions keep editing disabled", () => {
-  const toggle = vi.fn();
-  openAppearance({ isDesktop: true, mcpStatus: "starting", onMcpToggle: toggle });
-  fireEvent.click(screen.getByRole("tab", { name: "General" }));
-  expect((screen.getByRole("checkbox", { name: "Enable MCP access for this session" }) as HTMLInputElement).disabled).toBe(true);
-  expect((screen.getByRole("checkbox", { name: "Allow editing through MCP" }) as HTMLInputElement).disabled).toBe(true);
-  expect(screen.getByRole("status").textContent).toBe("Starting connection…");
-  expect(toggle).not.toHaveBeenCalled();
+test("desktop AI settings follow the launcher and cannot be changed here", async () => {
+  const agent = await import("../../../openaec-kit/agent.ts");
+  vi.spyOn(agent, "agentInfo").mockResolvedValue({
+    launcher: true, connect: "pile-cli connect", json: "",
+    settings: { allow: true, readFolder: "/plans", writeFolder: "/exports", whenAppClosed: "headless" },
+  });
+  openSettings({ isDesktop: true });
+  const enable = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Allow AI access" });
+  expect(enable.disabled).toBe(true);
+  expect(enable.checked).toBe(true);
+  expect(screen.getByText(/pile-cli connect/)).toBeTruthy();
+  expect(screen.getByText("/plans")).toBeTruthy();
+  expect(screen.getByText("/exports")).toBeTruthy();
+  expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "When the app is closed" }).disabled).toBe(true);
+  vi.restoreAllMocks();
 });
 
 test("saving a new high contrast theme keeps the other application preferences", () => {

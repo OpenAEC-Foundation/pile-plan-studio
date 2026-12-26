@@ -7,7 +7,7 @@ import { createRecentProjectController } from "./recentProjectController.ts";
 import { saveBrowserProjectLocally } from "./browserLocalSave.ts";
 
 function setup(recentKey: string | null = "browser:existing") {
-  const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+  const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
   const state = { ...createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project)), name: "Edited project" };
   const copies = new Map<string, string>();
   const controller = createRecentProjectController({ readMetadata: async () => [], writeMetadata: async () => {},
@@ -28,7 +28,7 @@ describe("browser local save before replacement", () => {
     const text = await t.controller.readBrowser("browser:existing");
     assert.equal(JSON.parse(text!).metadata.name, "Edited project");
     assert.equal(t.controller.getSnapshot().length, 1);
-    assert.equal(t.controller.getSnapshot()[0].name, "Edited-project.ifcpp");
+    assert.equal(t.controller.getSnapshot()[0].name, "Edited-project.ifcx");
     assert.equal(t.clean?.signature, text);
     assert.equal(t.state.name, "Edited project");
   });

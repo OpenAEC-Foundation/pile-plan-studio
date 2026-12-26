@@ -14,7 +14,7 @@ import {
 
 function canonicalProjectFixture(): IfcppProject {
   const project = canonicalProjectForTest(
-    readFileSync("../../sample_project/sample_project.ifcpp", "utf8"),
+    readFileSync("../../sample_project/sample_project.ifcx", "utf8"),
   );
   project.settings.global_cpt_selection.monopoly_distance_m ??= 1;
   for (const settings of Object.values(project.settings.cpt_selection_by_load_point)) {

@@ -1,4 +1,5 @@
 import { pileConfigurationToken } from "../../core/pileConfigurationKey.ts";
+import type { PileCapPlanPreview } from "../../core/pileCapProposalTypes.ts";
 import type { PilePlanData } from "../../core/projectFile.ts";
 
 export type ProjectCostSummary = {
@@ -9,6 +10,11 @@ export type ProjectCostSummary = {
   missingCount: number;
   totalCost: number;
 };
+
+export function proposalCostSummary(plan: PileCapPlanPreview): ProjectCostSummary {
+  return { totalCost: plan.total_cost, missingCount: plan.missing_cost_count,
+    includesProposals: true, pileCount: plan.pile_count };
+}
 
 export function summarizeProjectCosts(costs: Array<number | null | undefined>): ProjectCostSummary {
   return costs.reduce<ProjectCostSummary>(

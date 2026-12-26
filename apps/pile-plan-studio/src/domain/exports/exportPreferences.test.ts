@@ -9,6 +9,11 @@ test("export preferences restore rules and normalize invalid or absent values",(
   assert.equal(invalid.mark.start,1);assert.equal(invalid.mark.rule.tolerance_mm,1);assert.equal(invalid.tip_code.sequence,"letters");
   assert.equal(normalizeExportOptions(undefined).mark.enabled,false);
 });
+test("custom revision formats survive preference reload and reject invalid widths",()=>{
+  const revision_format={prefix:"B2-",suffix:"-A",width:3};
+  assert.deepEqual(normalizeExportOptions({mark:{revision_format}}).mark.revision_format,revision_format);
+  assert.equal(normalizeExportOptions({mark:{revision_format:{...revision_format,width:0}}}).mark.revision_format,undefined);
+});
 test("column choices keep their order, custom captions and formatting after reloading preferences",()=>{
   const columns=[{key:"size",field:"pile_size",header:"Eigen maat",enabled:true,size_format:"custom",template:"Paal {size}"},
     {key:"id",field:"load_point_id",header:"Knoop",enabled:false}];
@@ -24,6 +29,16 @@ test("default captions follow language while custom captions and source names st
   const custom=nl.map(c=>c.field==="tip_code"?{...c,header:"My code",use_default_header:false}:c);
   assert.equal(defaultExportColumns({...options,columns:custom},"numeric").find(c=>c.field==="tip_code")?.header,"My code");
   assert.equal(localizeExportColumns([{key:"source:0",field:"tip_code",header:"Inheicode",enabled:true,source_index:0}],DEFAULT_COLUMN_HEADERS)[0].header,"Inheicode");
+});
+
+test("legacy Mark defaults follow the language while deliberate custom headers stay intact",()=>{
+  const options=normalizeExportOptions({columns:[
+    {key:"mark",field:"mark",header:"Mark",enabled:true},
+    {key:"id2",field:"mark",header:"Mark 1",enabled:true,use_default_header:true,header_number:1},
+    {key:"id3",field:"mark",header:"Mark",enabled:true,use_default_header:false},
+  ]});
+  assert.deepEqual(defaultExportColumns(options,"numeric",{mark:"Paalnummer"}).map(c=>c.header),
+    ["Paalnummer","Paalnummer 1","Mark"]);
 });
 
 test("default coordinate and level captions reflect the selected output unit",()=>{

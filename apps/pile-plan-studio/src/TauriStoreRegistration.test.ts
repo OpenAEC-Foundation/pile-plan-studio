@@ -8,7 +8,7 @@ describe("Tauri user settings store registration", () => {
 
   it("registers the store dependency, plugin, and capability", () => {
     const cargo = readFileSync(resolve(tauriRoot, "Cargo.toml"), "utf8");
-    const main = readFileSync(resolve(tauriRoot, "src/main.rs"), "utf8");
+    const main = readFileSync(resolve(tauriRoot, "src/lib.rs"), "utf8");
     const capability = readFileSync(resolve(tauriRoot, "capabilities/default.json"), "utf8");
 
     assert.match(cargo, /tauri-plugin-store\s*=\s*"2"/);

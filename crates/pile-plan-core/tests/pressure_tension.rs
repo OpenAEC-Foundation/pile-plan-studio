@@ -12,12 +12,14 @@ fn analysis(tension: Value, capacities: Value, pressure: f64) -> Value {
             name: "S1".into(),
             x_mm: 0.,
             y_mm: 0.,
+            source_id: None,
         },
         ProjectCpt {
             id: 12,
             name: "S2".into(),
             x_mm: 1.,
             y_mm: 0.,
+            source_id: None,
         },
     ];
     let advice: Vec<ProjectBearingCapacity> = serde_json::from_value(capacities).unwrap();
@@ -173,7 +175,7 @@ fn cheapest_default_respects_present_tension_and_keeps_pressure_only_projects_wo
 #[test]
 fn bundled_sample_is_the_current_cheapest_combined_default() {
     let project =
-        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+        read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
     assert_eq!(project.user_state.pile_plans.len(), 1);
     let analysis = build_pile_option_analysis(
         &project.inputs.load_points,

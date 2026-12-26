@@ -12,3 +12,15 @@ test("a failed module initialization can be retried",async()=>{
  let calls=0;const init=async()=>{if(++calls===1)throw new Error('not ready')};
  await assert.rejects(initializeWasm(init),/not ready/);await initializeWasm(init);assert.equal(calls,2);
 });
+
+test("an embedded document host present at startup uses the browser kernel", async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "openaecHost");
+  Object.defineProperty(globalThis, "openaecHost", { configurable: true, value: { docs: {} } });
+  try {
+    const path = "./coreTransport.ts?embedded";
+    assert.equal((await import(path)).isTauriRuntime(), false);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "openaecHost", previous);
+    else Reflect.deleteProperty(globalThis, "openaecHost");
+  }
+});

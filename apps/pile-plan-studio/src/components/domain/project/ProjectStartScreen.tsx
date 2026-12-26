@@ -102,6 +102,9 @@ function RecentStartProjects({ files, busy, onOpen, onRemove }: {
               <span className="oa-card-body">
                 <span className="oa-tile-title">{file.name}</span>
                 <span className="oa-meta">{formatDate.format(file.timestamp)}</span>
+                {file.schemaVersion && <span className="oa-meta">
+                  {t("backstage:openPanel.schemaVersion", { version: file.schemaVersion })}
+                </span>}
                 {file.storage === "browser" && <span className="oa-meta">{t("backstage:openPanel.localCopy")}</span>}
               </span>
             </button>

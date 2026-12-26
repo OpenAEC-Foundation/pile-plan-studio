@@ -9,7 +9,7 @@ import { createProjectViewTransform } from "../../../viewer/viewerGeometry.ts";
 import { buildViewerMarkerPresentation, getLoadPointRing, parseLoadPointStatusHalo, sortMarkerGraphics } from "./viewerMarkerPresentation.ts";
 
 function sampleInput() {
-  const projectText = readFileSync(resolve(import.meta.dirname, "../../../../../../sample_project/sample_project.ifcpp"), "utf8");
+  const projectText = readFileSync(resolve(import.meta.dirname, "../../../../../../sample_project/sample_project.ifcx"), "utf8");
   const project = canonicalProjectForTest(projectText);
   const state = createInitialProjectState(project, { initializeDefaultPiles: true }, projectTipLevelKeysForTest(project));
   const firstId = state.loadPoints[0]!.id;

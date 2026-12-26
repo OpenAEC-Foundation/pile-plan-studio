@@ -1,6 +1,6 @@
 {
   "repository": "OpenAEC-Foundation/OpenAEC-Blueprint",
-  "revision": "3725a5ae677a9d1f6ba73ed0584fe0e43a5b6786",
+  "revision": "2eb8a958bbfe864dea81237e8890cf2405620b7d",
   "files": [
     {
       "source": "web/openaec-tokens.css",
@@ -15,7 +15,7 @@
     {
       "source": "web/openaec-components.css",
       "path": "openaec-components.css",
-      "sha256": "91f47b3c35b4948f4665cf03e0eef298b2dc90ad63cdc319841714cb33b6b774"
+      "sha256": "990c090ab097059820d3344777ef750b586b78df7ac11ad3412581ab34d9c4b6"
     },
     {
       "source": "web/react/package.json",
@@ -25,12 +25,12 @@
     {
       "source": "web/react/README.md",
       "path": "react/README.md",
-      "sha256": "67cad528719c23c048af879f723602995e6e73dc921a994e2dc7ab4705b054e9"
+      "sha256": "df727a5299e9cb3a2593d1d0755d9ceeccd1827a6602696f577a69fb3eb5fb6f"
     },
     {
       "source": "web/react/src/index.ts",
       "path": "react/src/index.ts",
-      "sha256": "08f80384058cf0de51378c7ee2cee16b566026e00edfa5a8b88855a7f19c474c"
+      "sha256": "1923eecc8c7231a6b6f960a3f9aad46c011e291cceb1ac8c617c992d496c1b0e"
     },
     {
       "source": "web/react/src/base.tsx",
@@ -46,6 +46,21 @@
       "source": "web/react/src/feedback.tsx",
       "path": "react/src/feedback.tsx",
       "sha256": "854c24e1dbfbe085ede4c2e5382198dbafdf46d8c8f8de08e4ca077bcf7340ab"
+    },
+    {
+      "source": "web/react/src/feedback-studio.tsx",
+      "path": "react/src/feedback-studio.tsx",
+      "sha256": "a1f5e2c01fb30ca773d6122ae2a0a991125c5d8e8e62babcaa5ffa738cc9ac40"
+    },
+    {
+      "source": "web/react/src/number.tsx",
+      "path": "react/src/number.tsx",
+      "sha256": "d62445a1c241d299ff70271d6df032a793659e998ce81f9fdb7aecc5973708f8"
+    },
+    {
+      "source": "web/react/src/numberStep.ts",
+      "path": "react/src/numberStep.ts",
+      "sha256": "be91f1a1b8eb80507fedb330bead47c3b9ea59317393e3f36157c71f9a649847"
     },
     {
       "source": "web/react/src/shell.tsx",
@@ -65,7 +80,7 @@
     {
       "source": "web/icons/manifest.json",
       "path": "icons/upstream-manifest.json",
-      "sha256": "67fa6125c7db5f0b97e787e76cd048d50911989ccdde071f303a86722dfcf09b"
+      "sha256": "c45c3ce8ae72671049372a2f4efa68e822ee3d6761f2543e8588d9ddd3a8afb3"
     },
     {
       "source": "crates/openaec-icons/LICENSE.md",
@@ -218,7 +233,7 @@
     },
     {
       "source": "web/icons/standard.svg",
-      "sha256": "00a50c055a2a3df04fe036166aa95a555a43e08c4a9dc47a61dce6aaee5dba45"
+      "sha256": "8c588b66e4a2bb2bbbaa7e8868684ec85b47c2af41dd22bb78dc8882c43fce58"
     },
     {
       "source": "web/icons/pile-plan.svg",
@@ -280,7 +295,7 @@
   "generated": [
     {
       "path": "icons/studio.svg",
-      "sha256": "f09d2506b8d98c8746b8af35d4e848505c83e6edd1ced4feac74f5af3c3674e9"
+      "sha256": "a3b74b93e57a9294f76bc03ee950b059dcd0c04ac3dc48f790d7da16e09e67ce"
     },
     {
       "path": "icons/studioIcons.ts",

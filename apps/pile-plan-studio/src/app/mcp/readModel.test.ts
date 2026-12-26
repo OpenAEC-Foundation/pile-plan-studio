@@ -5,7 +5,7 @@ import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../../core/
 import { createInitialProjectState } from "../../domain/project/projectState.ts";
 import { readPileTool } from "./readModel.ts";
 
-const source = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const source = readFileSync("../../sample_project/sample_project.ifcx", "utf8");
 const project = canonicalProjectForTest(source);
 const base = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
 const marker = { project_instance_id: "test", project_revision: 1 };

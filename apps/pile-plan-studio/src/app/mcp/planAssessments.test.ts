@@ -7,7 +7,7 @@ import { createIlpPlanRun, completeIlpPlanRun } from "../../domain/pile-plans/il
 import { ilpSolvedForTest } from "../../core/ilpOptimizationTestSupport.ts";
 import { readPlanAssessment } from "./planAssessments.ts";
 
-const source = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const source = readFileSync("../../sample_project/sample_project.ifcx", "utf8");
 const project = canonicalProjectForTest(source);
 const base = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
 const marker = { project_instance_id: "test", project_revision: 1 };

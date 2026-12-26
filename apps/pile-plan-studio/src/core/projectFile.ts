@@ -187,6 +187,8 @@ export function getImportSummary(project: IfcppProject): ImportSummary {
 
 export type LoadedProjectData = {
   ifcxState?: string;
+  // Display defaults and compatibility conversions are not edits to the file.
+  openedLegend?: { displayed: LegendItems; stored: IfcppProjectLegend | null };
   metadata: IfcppProject["metadata"];
   units: NonNullable<IfcppProject["units"]>;
   name: string;
@@ -276,6 +278,9 @@ export function hydrateProjectState(
 
   return {
     ifcxState: project.ifcx_state,
+    openedLegend: project.ifcx_state
+      ? { displayed: pileLegend, stored: project.settings.pile_legend ?? null }
+      : undefined,
     metadata: structuredClone(project.metadata),
     units: structuredClone(project.units!),
     name: project.metadata.name,

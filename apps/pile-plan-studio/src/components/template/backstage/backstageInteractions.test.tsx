@@ -21,11 +21,11 @@ test("workspace review hides backstage without losing the current panel or handl
   fireEvent.click(screen.getByRole("button",{name:t("exportMenu")}));
   fireEvent.change(screen.getByLabelText(i18n.t("exportTools.addColumn")),{target:{value:"mark"}});
   view.rerender(<Backstage {...p} suspended/>);
-  expect(screen.queryByRole("button",{name:i18n.t("exportTools.selectColumn",{name:"Mark"})})).toBeNull();
+  expect(screen.queryByRole("button",{name:i18n.t("exportTools.selectColumn",{name:i18n.t("exportTools.headers.mark")})})).toBeNull();
   fireEvent.keyDown(window,{key:"Escape"});
   expect(p.onClose).not.toHaveBeenCalled();
   view.rerender(<Backstage {...p} suspended={false}/>);
-  expect(screen.getByRole("button",{name:i18n.t("exportTools.selectColumn",{name:"Mark"})})).toBeTruthy();
+  expect(screen.getByRole("button",{name:i18n.t("exportTools.selectColumn",{name:i18n.t("exportTools.headers.mark")})})).toBeTruthy();
 });
 
 test("the browser file menu offers one Save command and closes after saving", async () => {
@@ -63,8 +63,8 @@ test("the CAD and PDF actions share the chosen drawing settings", async () => {
   render(<Backstage {...props()} onExportCadDrawing={exportDrawing} onOpenCadDrawing={openCadDrawing} />);
   fireEvent.click(screen.getByRole("button", { name: t("exportMenu") }));
   const format = screen.getByRole("combobox", { name: t("exportPanel.cad.format") }) as HTMLSelectElement;
-  expect([...format.options].map(option => option.value)).toEqual(["ifccad", "dwg", "dxf"]);
-  expect(format.value).toBe("ifccad");
+  expect([...format.options].map(option => option.value)).toEqual(["ifcx", "dwg", "dxf"]);
+  expect(format.value).toBe("ifcx");
   fireEvent.change(format, { target: { value: "dxf" } });
   fireEvent.click(screen.getByText(t("exportPanel.cad.drawingSettings")));
   fireEvent.change(screen.getByRole("combobox", { name: t("exportPanel.cad.numbering") }), { target: { value: "location_number" } });

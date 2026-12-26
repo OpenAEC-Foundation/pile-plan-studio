@@ -25,7 +25,7 @@ type Transaction = {
   id: string; marker: ProjectMarkerValue; mode: Mode; projectName?: string;
   pileHeadLevelM?: number; currencyCode?: string; sources: Map<Role, Source>;
   createdAt: number; validationId?: string; status: "staging" | "processing" | "ready" | "failed";
-  validated?: Validated; validationDigest?: string; validationError?: string; validationDiagnostics?: unknown[]; validationConflicts?: AdviceConflict[];
+  validated?: Validated; validationContent?: string; validationError?: string; validationDiagnostics?: unknown[]; validationConflicts?: AdviceConflict[];
   generation: number; applying: boolean;
 };
 type Dependencies = {
@@ -42,7 +42,7 @@ const MAX_TOTAL = 16 * 1024 * 1024;
 const TTL_MS = 30 * 60 * 1000;
 const encoder = new TextEncoder();
 
-export function createSourceImportSession(dependencies: Dependencies) {
+export function createSourceImportSession(dependencies: Dependencies, waitForValidation = false) {
   const transactions = new Map<string, Transaction>();
   const now = dependencies.now ?? Date.now;
   function prune() {
@@ -72,12 +72,25 @@ export function createSourceImportSession(dependencies: Dependencies) {
         diagnostics: transaction.validationDiagnostics ?? [], conflicts: transaction.validationConflicts ?? [] } } : {}),
     };
   }
-  async function contentDigest(transaction: Transaction): Promise<string> {
+  async function contentSnapshot(transaction: Transaction): Promise<string> {
     const content = [...transaction.sources].map(([role, source]) => [role, source.name, source.chunks,source.options]);
-    const digest = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(content)));
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return JSON.stringify(content);
   }
-  async function call(name: SourceImportToolName, args: Record<string, unknown>, marker: ProjectMarkerValue): Promise<ToolPayload> {
+  // Only a validated new project is independent of the current document.
+  // It must survive both rollback after a refused command and the session's
+  // create() before source.create. Refreshes always belong to their original file.
+  function resetDocument(marker: ProjectMarkerValue) {
+    prune();
+    for (const [id, transaction] of transactions) {
+      if (transaction.mode === "new_project" && transaction.status === "ready" && !transaction.applying) {
+        transaction.marker = marker;
+      } else {
+        transactions.delete(id);
+      }
+    }
+  }
+  async function call(name: SourceImportToolName, args: Record<string, unknown>, marker: ProjectMarkerValue,
+    applyMode?: Mode): Promise<ToolPayload> {
     if (name === "pile_get_import_requirements") return { ...marker, data: await dependencies.requirements() as Record<string, unknown> };
     if (name === "pile_begin_source_import") {
       prune();
@@ -138,7 +151,7 @@ export function createSourceImportSession(dependencies: Dependencies) {
       transaction.generation++;
       transaction.validationId = undefined;
       transaction.validated = undefined;
-      transaction.validationDigest = undefined;
+      transaction.validationContent = undefined;
       transaction.validationError = undefined;
       transaction.validationDiagnostics = undefined;
       transaction.validationConflicts = undefined;
@@ -161,18 +174,18 @@ export function createSourceImportSession(dependencies: Dependencies) {
       transaction.validationId = validationId;
       transaction.status = "processing";
       transaction.validated = undefined;
-      transaction.validationDigest = undefined;
+      transaction.validationContent = undefined;
       transaction.validationError = undefined;
       transaction.validationDiagnostics = undefined;
       transaction.validationConflicts = undefined;
-      void (async () => {
-        const digest = await contentDigest(transaction);
+      const validation = (async () => {
+        const contentKey = await contentSnapshot(transaction);
         const result = await dependencies.validate({ mode: transaction.mode, projectName: transaction.projectName,
         pileHeadLevelM: transaction.pileHeadLevelM, currencyCode: transaction.currencyCode,
         sources, marker: transaction.marker });
         if (transactions.get(transaction.id) !== transaction || transaction.generation !== generation) return;
         transaction.validated = result;
-        transaction.validationDigest = digest;
+        transaction.validationContent = contentKey;
         transaction.status = "ready";
       })().catch((error) => {
         if (transactions.get(transaction.id) !== transaction || transaction.generation !== generation) return;
@@ -181,14 +194,20 @@ export function createSourceImportSession(dependencies: Dependencies) {
         transaction.validationConflicts = error instanceof SourceImportValidationError ? error.conflicts : undefined;
         transaction.status = "failed";
       });
+      if (waitForValidation) await validation;
       return { ...marker, data: status(transaction) };
     }
     if (name === "pile_apply_source_import") {
+      if (applyMode && transaction.mode !== applyMode) {
+        throw new Error(transaction.mode === "new_project"
+          ? "Use source.create for a new_project import."
+          : "Use source.apply to refresh the open project.");
+      }
       if (transaction.applying || transaction.status !== "ready" || !transaction.validated
         || args.validation_id !== transaction.validationId) throw new McpReadError("import_not_validated");
       const validated = transaction.validated;
       return withImportApplyLock(transaction, async () => {
-        if (transaction.validationDigest !== await contentDigest(transaction)) {
+        if (transaction.validationContent !== await contentSnapshot(transaction)) {
           throw new McpReadError("import_content_changed");
         }
         find(transaction.id, marker);
@@ -200,5 +219,5 @@ export function createSourceImportSession(dependencies: Dependencies) {
     }
     throw new McpReadError("unknown_tool");
   }
-  return { call, dispose: () => transactions.clear() };
+  return { call, resetDocument, dispose: () => transactions.clear() };
 }

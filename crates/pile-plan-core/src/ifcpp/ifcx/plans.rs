@@ -65,8 +65,11 @@ pub(super) fn write(
             let external = write_shape(choice["external_references"].clone())?;
             match (points.get(&point), config.is_null()) {
                 (Some(path), false) => {
-                    let mut pile =
-                        Node::new(state.path(&pile_key(id, point)), &format!("Paal L{point}"));
+                    let number = marks.get(&point).and_then(|mark| mark.as_str());
+                    let name = number
+                        .filter(|mark| !mark.trim().is_empty())
+                        .map_or_else(|| format!("Paal L{point}"), str::to_owned);
+                    let mut pile = Node::new(state.path(&pile_key(id, point)), &name);
                     pile.set(CLASS, class("IfcPile"));
                     pile.set(
                         PILE,
@@ -74,10 +77,7 @@ pub(super) fn write(
                             ("loadPoint", json!(path)),
                             ("pileSize", config["pileSize"].clone()),
                             ("tipLevel", config["tipLevel"].clone()),
-                            (
-                                "pileNumber",
-                                marks.get(&point).copied().cloned().unwrap_or_default(),
-                            ),
+                            ("pileNumber", json!(number)),
                         ]),
                     );
                     pile.set(EXTERNAL, external);

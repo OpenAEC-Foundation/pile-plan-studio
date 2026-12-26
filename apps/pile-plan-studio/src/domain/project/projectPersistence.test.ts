@@ -11,7 +11,7 @@ import {
 } from "./projectPersistence.ts";
 
 describe("project persistence", () => {
-  it("offers one save command and IFCPP export in the browser", () => {
+  it("offers one save command and IFCX export in the browser", () => {
     assert.deepEqual(getProjectFileCommands(false), { save: true, saveAs: false, download: true, exit: false });
   });
 
@@ -20,12 +20,13 @@ describe("project persistence", () => {
     assert.deepEqual(getProjectFileCommands(false, true), { save: true, saveAs: true, download: false, exit: false });
   });
 
-  it("creates a safe IFCPP file name", () => {
-    assert.equal(projectFileName("LIS Gebouw"), "LIS-Gebouw.ifcpp");
-    assert.equal(projectFileName(""), "pile-plan-project.ifcpp");
+  it("creates a safe IFCX file name", () => {
+    assert.equal(projectFileName("LIS Gebouw"), "LIS-Gebouw.ifcx");
+    assert.equal(projectFileName(""), "pile-plan-project.ifcx");
   });
 
   it("creates safe pile plan export file names", () => {
+    assert.equal(pilePlanExportFileName("Variant 2", "ifcx"), "Variant-2-CAD.ifcx");
     assert.equal(pilePlanExportFileName("Variant 2", "xlsx"), "Variant-2.xlsx");
     assert.equal(pilePlanExportFileName("  ", "csv"), "pile-plan.csv");
   });
@@ -58,7 +59,7 @@ describe("project persistence", () => {
     const blob = new Blob(["project"]);
 
     const saved = await saveGeneratedFile(
-      { fileName: "project.ifcpp", mimeType: "application/json", extensions: [".ifcpp"] },
+      { fileName: "project.ifcx", mimeType: "application/json", extensions: [".ifcx"] },
       async () => {
         events.push("generate");
         return blob;
@@ -110,7 +111,7 @@ describe("project persistence", () => {
   it("paints the busy state before starting a prepared fallback download", async () => {
     const events: string[] = [];
     const saved = await savePreparedFile(
-      { fileName: "project.ifcpp", mimeType: "application/json", extensions: [".ifcpp"] },
+      { fileName: "project.ifcx", mimeType: "application/json", extensions: [".ifcx"] },
       new Blob(["project"]),
       {
         waitForPaint: async () => { events.push("paint"); },
@@ -128,4 +129,30 @@ describe("project persistence", () => {
     assert.match(source, /window\.setTimeout\(\(\) => \{\s*link\.remove\(\);\s*URL\.revokeObjectURL\(url\);/);
     assert.doesNotMatch(source, /link\.click\(\);\s*link\.remove\(\);/);
   });
+});
+
+it("checks the selected IFCX file before writing and refuses late changes", async () => {
+  const blob = new Blob(["ours"]);
+  let name = "Plan.ifcpp.IFCX";
+  let changed = false;
+  const writes: string[] = [];
+  const save = () => saveGeneratedFile({
+    fileName: "Plan.ifcx", extensions: [".ifcx"], mimeType: "application/json",
+    reconcile: async (target, generated) => new Blob([await target.text(), await generated.text()]),
+  }, async () => blob, {
+    downloadFile: () => assert.fail(),
+    pickFile: async () => {
+      let reads = 0;
+      return { name, read: async () => new File(["peer"], name, { lastModified: changed ? ++reads : 1 }),
+        write: async value => { writes.push(await value.text()); } };
+    },
+  });
+  await assert.rejects(save(), /ifcx/);
+  name = "Plan.IFCX";
+  changed = true;
+  await assert.rejects(save(), /changed/);
+  assert.deepEqual(writes, []);
+  changed = false;
+  await save();
+  assert.deepEqual(writes, ["peerours"]);
 });

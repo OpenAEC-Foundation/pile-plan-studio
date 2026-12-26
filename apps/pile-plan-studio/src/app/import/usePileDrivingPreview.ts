@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { getImportFileFormat } from "../../core/importFiles.ts";
 import type { TableImportSettings } from "../../core/coreImportContract.ts";
 import {
-  previewPileDrivingFilesCore,
   type PileDrivingBatchPreview,
   type PileDrivingCheckSettings,
   type PileDrivingImportError,
@@ -12,7 +11,7 @@ import {
   type ProjectPileDrivingFile,
 } from "../../core/pileDrivingCoreClient.ts";
 import type { LoadPoint, PileConfigurationKey, SelectedCpt } from "../../core/projectTypes.ts";
-import { resolvePileDrivingMatchField } from "../../domain/pile-driving/pileDrivingMatchField.ts";
+import { checkDrivingFiles, fileMatchField, fileCsvLeadingZeros } from "../../module/driving.ts";
 import { setManualPileDrivingReason, setManualPileDrivingStatuses } from "../../domain/pile-driving/pileDrivingStatuses.ts";
 
 type SourceSelection = {
@@ -21,19 +20,6 @@ type SourceSelection = {
   exampleId?: string;
 };
 type PreviewResult = { preview: PileDrivingBatchPreview } | { error: PileDrivingImportError };
-
-function fileMatchField(
-  targets: Parameters<typeof resolvePileDrivingMatchField>[0],
-  source: ProjectPileDrivingFile | undefined,
-  sharedMatchBy: PileDrivingMatchField | undefined,
-) {
-  return resolvePileDrivingMatchField(targets, (source?.overrides ? source.overrides.match_by : sharedMatchBy) ?? null);
-}
-
-function fileCsvLeadingZeros(source: ProjectPileDrivingFile | undefined, shared: boolean | undefined) {
-  if (source?.format !== "csv") return undefined;
-  return source.overrides ? source.overrides.ignore_csv_leading_zeros : shared;
-}
 
 const EMPTY_FILES: ProjectPileDrivingFile[] = [];
 const SOURCE_ERRORS = new Set([
@@ -62,14 +48,6 @@ function encodeFile(file: File): Promise<string> {
     reader.onabort = () => reject(new Error("File read aborted"));
     reader.readAsDataURL(file);
   });
-}
-
-function decodeFile(data: string): Uint8Array {
-  try {
-    return Uint8Array.from(atob(data), character => character.charCodeAt(0));
-  } catch {
-    return new Uint8Array();
-  }
 }
 
 export function usePileDrivingPreview(
@@ -111,21 +89,7 @@ export function usePileDrivingPreview(
     let current = true;
     const read = async () => {
       try {
-        const sources = request.files.map(source => ({
-          file_name: source.file_name,
-          format: source.format,
-          bytes: decodeFile(source.data_base64),
-          match_by: fileMatchField(request.targets, source, request.sharedMatchBy),
-          ignore_csv_leading_zeros: fileCsvLeadingZeros(source, request.sharedIgnoreCsvLeadingZeros),
-          independent: source.overrides !== undefined,
-          table: source.overrides?.table,
-        }));
-        const preview = await previewPileDrivingFilesCore({
-          files: sources, targets: request.targets,
-          pile_head_level_m: request.pileHeadLevelM,
-          shared_table: request.sharedTable,
-          ...(request.settings ? { settings: request.settings } : {}),
-        });
+        const preview = await checkDrivingFiles(request);
         if (current) setCompleted({ request, result: { preview } });
       } catch (error) {
         if (current) setCompleted({ request, result: { error: importError(error) } });

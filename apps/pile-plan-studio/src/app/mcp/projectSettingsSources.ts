@@ -5,7 +5,7 @@ import type { LoadPointGroupSnapshot } from "../derived-state/loadPointGroupCont
 import type { TechnicalAssignmentSnapshot } from "../derived-state/technicalAssignmentController.ts";
 import type { GroupAssignmentAssessmentSnapshot } from "../derived-state/groupAssignmentAssessmentController.ts";
 import type { ProjectMarkerValue } from "./projectMarker.ts";
-import { projectDraftFromState } from "../project/projectLifecycleController.ts";
+import { projectLegendToDocument } from "../../domain/project/projectContent.ts";
 import { McpReadError, assignmentsForPlan, page, planForRead, requireNumberId, type ToolPayload } from "./readModel.ts";
 
 export type ProjectSourceToolName =
@@ -44,7 +44,7 @@ export async function readProjectSourceTool(
   const { state, marker } = snapshot;
   const args = (rawArgs ?? {}) as Record<string, unknown>;
   if (name === "pile_get_project_settings") {
-    const legendSettings = projectDraftFromState(state).settings.pile_legend;
+    const legendSettings = projectLegendToDocument(state.pileLegend);
     return { ...marker, data: {
       project_properties: { name: state.name, pile_head_level_m: state.pileHeadLevelM,
         currency_code: state.currencyCode },
@@ -87,6 +87,7 @@ export async function readProjectSourceTool(
   if (name === "pile_list_cpts") {
     return { ...marker, data: page(state.cpts.map((cpt) => ({
       id: cpt.id, name: cpt.name, x_mm: cpt.x_mm, y_mm: cpt.y_mm,
+      ...(cpt.source_id ? { source_id: cpt.source_id } : {}),
       advice_row_count: state.bearingCapacities.filter((row) => row.cpt_id === cpt.id).length,
     })).sort((a, b) => a.id - b.id), args) };
   }

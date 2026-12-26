@@ -5,7 +5,7 @@ use std::collections::HashMap;
 fn rows(values:serde_json::Value)->Vec<ProjectBearingCapacity>{serde_json::from_value(values).unwrap()}
 fn analyze(capacities:Vec<ProjectBearingCapacity>)->PileConfigurationOption{
  let loads=vec![serde_json::from_value(json!({"id":1,"name":"P1","x_mm":0,"y_mm":0,"design_load_kn":10,"tension":{"state":"known","value_kn":40}})).unwrap()];
- let cpts=vec![ProjectCpt{id:1,name:"S1".into(),x_mm:0.,y_mm:0.}];
+ let cpts=vec![ProjectCpt{id:1,name:"S1".into(),x_mm:0.,y_mm:0.,source_id:None,}];
  build_pile_option_analysis(&loads,&cpts,&capacities,|_|CptSelectionSettings {algorithm:CptSelectionAlgorithm::Quadrants,max_distance_m:100.,monopoly_distance_m:1.,max_angle_degrees:120.},&HashMap::from([(1,vec![1])]),false).unwrap().pile_options_by_load_point[&1][0].clone()
 }
 #[test]
@@ -43,7 +43,7 @@ fn explicit_missing_specific_value_blocks_general_but_zero_is_insufficient(){
 
 #[test]
 fn scoped_advice_round_trips_and_legacy_rows_stay_general(){
- let mut p=read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcpp")).unwrap();
+ let mut p=read_ifcpp_str(include_str!("../../../sample_project/sample_project.ifcx")).unwrap();
  assert!(p.inputs.bearing_capacities.iter().all(|v|v.pile_count.is_none()&&!v.missing));
  p.inputs.bearing_capacities[0].pile_count=Some(4);
  let text=write_ifcpp_string(&p).unwrap();

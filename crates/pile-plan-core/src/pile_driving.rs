@@ -377,9 +377,10 @@ fn assess_locations(files: &[PileDrivingFileResult]) -> Vec<PileDrivingLocationS
                 .filter_map(|check| match (check.status, check.kind) {
                     (CheckStatus::Unavailable, _) => None,
                     (CheckStatus::Ok, _) => Some(PileDrivingStatus::Good),
-                    (CheckStatus::Warning, CheckKind::Length | CheckKind::Level) => {
-                        Some(PileDrivingStatus::Deviation)
-                    }
+                    (
+                        CheckStatus::Warning,
+                        CheckKind::Size | CheckKind::Length | CheckKind::Level,
+                    ) => Some(PileDrivingStatus::Deviation),
                     (CheckStatus::Warning, _) => Some(PileDrivingStatus::Doubtful),
                 })
                 .max();
@@ -596,7 +597,7 @@ mod tests {
     fn location_assessment_uses_the_worst_matched_record_across_files() {
         let header =
             "paalnummer,dikte_cm,lengte_cm,tochtnummer,ppn_nap,slagen,mm_zakking_per_tocht";
-        let first = format!("{header}\n1,29,1400,1,-17.5,20,250\n2,29,1400,1,-17.5,5,250\n3,29,1400,1,-17.5,5,250\n4,29,1400,1,-18.5,20,250\n5,,,,,,\n99,29,1400,1,-18.5,20,250\n");
+        let first = format!("{header}\n1,29,1400,1,-17.5,20,250\n2,29,1400,1,-17.5,5,250\n3,29,1400,1,-17.5,5,250\n4,29,1400,1,-18.5,20,250\n5,,,,,,\n6,32,1400,1,-17.5,20,250\n99,29,1400,1,-18.5,20,250\n");
         let second = format!("{header}\n3,29,1300,1,-17.5,20,250\n");
         let targets: Vec<_> = (1..=6)
             .map(|id| {
@@ -621,7 +622,8 @@ mod tests {
                 {"load_point_id": 1, "status": "good"},
                 {"load_point_id": 2, "status": "doubtful"},
                 {"load_point_id": 3, "status": "deviation"},
-                {"load_point_id": 4, "status": "deviation"}
+                {"load_point_id": 4, "status": "deviation"},
+                {"load_point_id": 6, "status": "deviation"}
             ])
         );
     }

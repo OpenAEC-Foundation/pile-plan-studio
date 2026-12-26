@@ -1,15 +1,18 @@
 import NumericValueInput from "../../template/NumericValueInput.tsx";
+import NumberingDirections from "../shared/NumberingDirections.tsx";
 import {useTranslation} from "react-i18next";
-import {Checkbox, Select} from "../../../openaec/react/src/index";
+import {Checkbox, Select, TextField} from "../../../openaec/react/src/index";
 import type {ExportOptions,PileNumberingRule,NumberingDirection} from "../../../core/exportRevisionContract.ts";
 import "./exports.css";
 
 export default function ExportSettings({options,onChange,disabled=false,revision=false,firstNewMark,only,preserveMarks=true}: {
-  options:ExportOptions;onChange:(options:ExportOptions)=>void;disabled?:boolean;revision?:boolean;firstNewMark?:number;only?:"mark"|"tip_code";preserveMarks?:boolean;
+  options:ExportOptions;onChange:(options:ExportOptions)=>void;disabled?:boolean;revision?:boolean;firstNewMark?:string;only?:"mark"|"tip_code";preserveMarks?:boolean;
 }){
   const {t}=useTranslation("common");
   const preserving=revision&&preserveMarks&&options.mark.revision_mode!=="renumber";
   const rule=options.mark.rule;
+  const format=options.mark.revision_format;
+  const setFormat=(revision_format:typeof format)=>onChange({...options,mark:{...options.mark,revision_format}});
   const setRule=(patch:Partial<PileNumberingRule>)=>onChange({...options,mark:{...options.mark,rule:{...rule,...patch}}});
   const field=(label:string,children:React.ReactNode)=><label className="oa-label export-field"><span>{t(`exportTools.${label}`)}</span>{children}</label>;
   const content=<fieldset disabled={disabled}>
@@ -19,14 +22,16 @@ export default function ExportSettings({options,onChange,disabled=false,revision
       options={[{value:"preserve",label:t("exportTools.preserveNumbering")},{value:"renumber",label:t("exportTools.renumberPlan")}]}
       onChange={e=>onChange({...options,mark:{...options.mark,revision_mode:e.target.value as "preserve"|"renumber"}})}/>}
     {revision&&options.mark.revision_mode==="renumber"&&only!=="tip_code"&&<p className="export-help">{t("exportTools.renumberHelp")}</p>}
-    {(only==="mark"||(!only&&(revision||options.mark.enabled)))&&<div className="export-controls-grid">
+    {revision&&only!=="tip_code"&&<div className="export-controls-grid">
       {!preserving&&field("firstMark",<NumericValueInput integer min={1} max={4294967295} step={1} value={options.mark.start} onNumberChange={start=>onChange({...options,mark:{...options.mark,start}})}/>)}
-      <Select label={t("exportTools.axis")} value={rule.axis} options={[{value:"y",label:t("exportTools.rows")},{value:"x",label:t("exportTools.columns")}]}
-        onChange={e=>setRule({axis:e.target.value as "x"|"y"})}/>
-      <Select label={t("exportTools.xDirection")} value={rule.x_direction} options={[{value:"ascending",label:t("exportTools.leftRight")},{value:"descending",label:t("exportTools.rightLeft")}]}
-        onChange={e=>setRule({x_direction:e.target.value as NumberingDirection})}/>
-      <Select label={t("exportTools.yDirection")} value={rule.y_direction} options={[{value:"descending",label:t("exportTools.topBottom")},{value:"ascending",label:t("exportTools.bottomTop")}]}
-        onChange={e=>setRule({y_direction:e.target.value as NumberingDirection})}/>
+      <Checkbox label={t("exportTools.customNumberFormat")} checked={!!format}
+        onChange={e=>setFormat(e.target.checked?{prefix:"",width:1,suffix:""}:undefined)}/>
+      {format&&<>
+        <TextField label={t("pileNumbering.prefix")} value={format.prefix} onChange={e=>setFormat({...format,prefix:e.target.value})}/>
+        {field("minimumDigits",<NumericValueInput integer min={1} max={10} step={1} value={format.width} onNumberChange={width=>setFormat({...format,width})}/>)}
+        <TextField label={t("pileNumbering.suffix")} value={format.suffix} onChange={e=>setFormat({...format,suffix:e.target.value})}/>
+      </>}
+      <NumberingDirections rule={rule} onChange={setRule} />
       {field(rule.axis==="y"?"rowTolerance":"columnTolerance",<NumericValueInput min={0} step="any" value={rule.tolerance_mm} onNumberChange={tolerance_mm=>setRule({tolerance_mm})}/>)}
     </div>}
     {!only&&!revision&&<Checkbox label={t("exportTools.codeEnabled")} checked={options.tip_code.enabled} onChange={e=>onChange({...options,tip_code:{...options.tip_code,enabled:e.target.checked}})}/>}

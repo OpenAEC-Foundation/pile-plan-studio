@@ -2,7 +2,7 @@ import { assessLoadPointGroupAssignmentsCore, calculatePileCostCore } from "../.
 import type { ProjectState } from "../../domain/project/projectState.ts";
 import type { HistoryAction } from "../../domain/project/history/historyAction.ts";
 import { getLoadPointGroupEditHistoryAction } from "../session/appSessionSupport.ts";
-import type { McpSession } from "./connectionController.ts";
+import type { McpSession } from "./protocol.ts";
 import type { McpSnapshot } from "./protocol.ts";
 import { createSessionMcpDispatcher } from "./sessionDispatcher.ts";
 import { createSourceImportSession } from "./sourceImportSession.ts";
@@ -22,7 +22,7 @@ export type ProjectMcpSessionDependencies = Pick<DispatcherBindings,
   "currentState" | "currentMarker" | "canWrite" | "language" | "defaultTimeLimit" | "optimization"
 > & Pick<SourceBindings,
   "isDirty" | "personalCostDefault" | "builtInCostDefault" | "installRefresh" | "installNewProject"
-> & Pick<FileBindings, "currentPath" | "confirmReplacement" | "installOpened" | "didSave"> & {
+> & Pick<FileBindings, "currentPath" | "confirmReplacement" | "installOpened" | "didSave" | "writeDesktop"> & {
   derivedState: () => Pick<McpSnapshot,
     "analysisReady" | "groups" | "technicalAssignment" | "groupAssignmentAssessment" | "currentOptimization"
   >;
@@ -57,6 +57,7 @@ export function createProjectMcpSession(
     confirmReplacement: dependencies.confirmReplacement,
     installOpened: dependencies.installOpened,
     didSave: dependencies.didSave,
+    writeDesktop: dependencies.writeDesktop,
   }));
   const pilePlanImport = createPilePlanImportSession(createPilePlanImportOperations({
     ...access,

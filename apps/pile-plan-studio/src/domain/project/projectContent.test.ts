@@ -14,7 +14,7 @@ import {
   projectDocumentDraftFromContent,
 } from "./projectContent.ts";
 
-const sampleProjectText = readFileSync("../../sample_project/sample_project.ifcpp", "utf8");
+const sampleProjectText = readFileSync("../../sample_project/sample_project.ifcx", "utf8");
 
 function createTestProjectState(
   input: Parameters<typeof createInitialProjectState>[0],

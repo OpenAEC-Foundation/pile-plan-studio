@@ -1094,6 +1094,7 @@ mod tests {
                     name: "CPT 10".to_string(),
                     x_mm: 0.0,
                     y_mm: 0.0,
+                    source_id: None,
                 }],
                 bearing_capacities: vec![BearingCapacity {
                 pile_count: None,

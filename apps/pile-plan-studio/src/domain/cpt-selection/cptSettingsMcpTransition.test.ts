@@ -6,7 +6,7 @@ import { createInitialProjectState } from "../project/projectState.ts";
 import { applyValidatedCptSettingsEdit } from "./cptSettingsModel.ts";
 
 it("applies distinct validated CPT settings with one analysis request", () => {
-  const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+  const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
   const state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
   const id = state.loadPoints[0].id;
   const next = applyValidatedCptSettingsEdit(state, {

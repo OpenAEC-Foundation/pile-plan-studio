@@ -127,56 +127,26 @@ semantics. No IFCPP schema bump is required.
 Behavior tests cover request preparation and preview timing; source inspections
 remain for view conventions.
 
-## Desktop MCP connection
+## Desktop commands
 
-MCP project writes are narrowed against their published schemas into a typed
-operation before dispatch to the write adapters. The operation name determines
-the argument type; bulk proposals reuse the core transport models. Rust still
-validates engineering rules, and the session dispatcher enforces editing
-permission and the current project instance and revision.
+The CLI, MCP server, API and desktop read `src/module/commands.json`.
+`module.ts` holds the active project and serializes through the existing
+pile-plan-core document reader and writer. The session keeps the original
+file, undo history, unsaved state and folder permissions. See the
+[document inventory](command-document.md) and [connection guide](mcp.md).
 
-`app/mcp/connectionController.ts` owns connection status, startup cancellation,
-and disposal of the import/file sessions belonging to each connection.
-`useMcpConnection.ts` publishes that lifecycle to React. A replacement listener
-waits for the previous stop and any cancelled startup to complete, so delayed
-native cleanup cannot stop the replacement connection.
+In the window, `app/session/desktopCommands.ts` publishes immutable changes to
+React and handles focus and live optimization. Panels awaiting conversion
+submit local callbacks to the same queue. These callbacks are private to the
+window. Without a window the CLI runs the bundled TypeScript in the shared
+session engine. Its Rust adapter in `src-tauri/src/tool.rs` accepts only
+calculation and data conversion requests. File access goes through the host.
+The optimizer returns its final outcome synchronously in that environment.
 
-The desktop app can expose the open project to a local MCP client after the
-user enables the AI connection in Settings. Tauri owns the fixed loopback HTTP
-listener, per-session bearer token, request limits, and request correlation.
-Its accept loop dispatches bounded concurrent requests so one slow core call
-does not hold later MCP calls at the TCP listener.
-The webview's `app/mcp/` code owns MCP tool discovery and uses the current
-`AppSession` project state. It calls the existing Rust core clients for current
-cost calculations and group assessment. Editing requires a separate session
-toggle. Write calls carry an expected project instance and revision, use the
-same project operations and Rust group assignment rules as the interface,
-and commit through project history. Bulk writes are validated as a whole by
-the Rust core, then committed once, so all changed locations share one Undo
-entry. No separate copy of the project is opened.
-
-`app/mcp/projectSession.ts` builds the project-facing session for each connection:
-source imports, file operations, pile-plan imports, dispatcher, and read snapshots.
-It reads live project/settings/derived-state getters and captures the current
-project instance and revision for snapshot freshness checks. Each import/file
-adapter shares the active-session and editing-permission check. Disposing this
-session clears both import transaction stores and invalidates its file operations.
-`AppSession` supplies the existing atomic installation callbacks, including
-refresh history, replacement paths, save signatures, navigation, and dirty state.
-
-`app/mcp/sessionDispatcher.ts` connects protocol requests to live session state,
-validated writes, optimizer controls, and the import/file sessions. `AppSession`
-supplies current-state getters and atomic history or navigation callbacks. The
-dispatcher rechecks edit permission and snapshot freshness after write validation
-and verifies installed content before returning success.
-
-MCP reads do not enter undo history or dirty state. The browser build has no
-listener. See [MCP connection](mcp.md) for user-facing connection steps and
-settings edit contracts. Automatic CPT rule edits, grouping settings and project
-cost-catalog edits use focused Rust evaluators via the same WASM/native core
-wrappers; accepted MCP batches commit one immutable project change and Undo
-entry. Manual CPT overwrite is explicit, group settings never reconcile pile
-assignments, and used pile-size cost rows cannot be removed.
+SuperCloud retains its embedded protocol and host permissions. Its schemas
+come from the command catalogue, with required project markers and separate
+file operations. `app/mcp/projectSession.ts` owns that session's lifetime.
+Both paths use the same Rust validators for atomic changes.
 
 The cost editor and MCP tools share `preparePileCostCatalogEdit` in
 `app/project/projectEditOperations.ts`. Loading cost defaults and merging
@@ -261,6 +231,16 @@ The viewer labels assigned numbers as **Pile** on hover. Selection, pile options
 and CPT selection share one transient display setting. The button shows the
 mode it switches to, **Pile numbers** or **Location numbers**. Unnumbered
 locations retain their load-point label.
+
+**Plan > Pile numbers** edits this same per-plan map. The dialog captures the
+opening selection, plan and load points. Rust previews fill, renumber or clear
+operations using the shared row/column ordering and tolerance. Numbers
+kept in the plan reserve their numeric value for digit-only labels, including
+zero-padded variants. Prefix and suffix are optional and stored as part of the
+complete number. Labels with non-digit characters reserve their exact text.
+Both WASM and Tauri return only changed locations. Applying the reviewed patch
+replaces the map in one history entry if the plan and locations are still
+current. The dialog state and preview stay outside project content.
 
 The driving records panel holds open files and shared or per-file import settings.
 The Rust batch preview exposes raw table previews even when a column assignment
@@ -486,7 +466,14 @@ same normalization. The original source coordinates remain visible in the
 preview. The import log retains the transform within the IFCPP project and
 the most recent CPT source's transform is suggested for a refresh.
 
-Foundation advice remains stored as flat rows keyed by CPT ID. The batch
+The import uses a textual source ID to link the CPT and advice tables.
+New CPTs are numbered in row order and calculations store the local numeric
+ID. The IFCPP CPT record retains the source ID so a refresh can remap manual
+selections, advice and source ownership when the local number changes. Legacy
+projects without a source ID retain their numeric IDs on open and can match on
+their legacy number or an unambiguous position during refresh.
+
+Foundation advice remains stored as flat rows keyed by the local CPT ID. The batch
 orchestrator builds one internal index and reuses it for all requested load
 points, so CPTs without advice remain representable without repeated full-row
 searches during option calculation.
@@ -498,15 +485,16 @@ remains in TypeScript, is maintained in
 Canonical project persistence follows one boundary in both runtimes:
 
 ```text
-Open: IFCPP text -> Rust migration and validation -> canonical project
+Open: IFCX or legacy IFCPP text -> Rust migration and validation -> canonical project
                  -> TypeScript hydration -> React state
 
 Save: React project content -> TypeScript project draft -> Rust validation and
-                              serialization -> IFCPP text
+                              serialization -> IFCX text
 ```
 
-New `.ifcpp` files use the [IFCX alpha profile 1.0.0](../schemas/ifcpp/README.md).
-The Rust codec resolves its versioned schema from the application bundle and
+New `.ifcx` files use the [IFCX alpha profile 1.0.0](../schemas/ifcpp/README.md).
+They import a fixed release of the shared OpenAEC schema.
+The Rust codec resolves its versioned profile from the application bundle and
 validates the envelope, structural ownership and reference targets offline.
 Legacy schemas 1�9 pass through the existing normalization before migration.
 The project, foundation, plans, piles and shared inputs have stable UUID
@@ -516,11 +504,29 @@ editable representation. Pile-tip levels use decimal metres on disk and
 integer millimetres for identity. The pile-head level retains its `f64`
 precision in metres.
 
+Existing IFCX text travels in the opaque codec state. The core compares
+the editable projection at open with the edited projection and applies the
+difference using [ifcx-save](https://github.com/OpenAEC-Foundation/ifcx/blob/main/architecture/saving-and-merging.md).
+The original text retains unknown fields, repeated foreign node paths,
+numeric spelling, whitespace and UTF-8 BOM. Hydration keeps the stored legend
+separate from display defaults. The core validates the result before returning
+it. Ambiguous changes fail with a location instead of dropping hidden data.
+
+The desktop writer, browser picker, local copies and Docs reread their target.
+The merge ancestor tracks our own last saved projection so subsequent saves
+preserve unseen edits by others. Reopen to view those changes. Desktop uses a
+temporary sibling and a final comparison before replacement. Browser file
+handles check the selected file again before writing. These checks cannot
+lock out an unrelated writer during the final filesystem operation. Docs
+sends the latest expected version and IndexedDB checks the previous contents
+in its write transaction. Plain browser downloads create copies. Imported
+`.ifcpp` paths never become write destinations.
+
 IndexedDB, undo/redo, and dirty-state tracking remain TypeScript application
-infrastructure. IndexedDB stores Rust-serialized IFCPP text, restored text uses
+infrastructure. IndexedDB stores Rust-serialized IFCX text, restored text uses
 the same Rust read path as an opened file, and undo/redo restores project-owned
 content before Rust-derived analysis is recalculated.
-In the browser, a worker builds the IFCPP text so editing and rendering can
+In the browser, a worker builds the IFCX text so editing and rendering can
 continue during serialization. Background download preparation and recovery
 reuse the serialized output of the same immutable project draft.
 
@@ -725,14 +731,17 @@ and restoration; Escape follows the same rollback path as Cancel and Close.
 Other dialogs migrate separately. Desktop scale previews and session-scoped MCP
 controls retain their existing preference and permission routes.
 
-All numeric editors compose the NumberInput/NumberField proposal from Blueprint
-PR 81 (issue 77), kept separately in `openaec/number-field-preview` while the
-pinned package stays unchanged. The translated template adapter supplies the
+All numeric editors compose NumberInput/NumberField from the pinned Blueprint
+React package, including merged PR 81 (issue 77). The translated template adapter supplies the
 same inset CSS-triangle steppers in settings, costs, project reference levels,
 import/export, location matching, optimization and ribbon percentages. Domain
 draft parsing and commit boundaries remain with existing controllers. The
-reviewed proposal uses browser steps for native number fields and reports
-comma drafts as spinbuttons. Holding an arrow stops when the field loses focus.
+shared component uses browser steps for native number fields and reports comma
+drafts as spinbuttons. Native `step="any"` fields use the pinned unit-step grid,
+anchored at their minimum or zero, including the minimum as the empty-field
+starting value. Shared stepping remains unmodified; application-specific field
+validation stays with the caller.
+Holding an arrow stops when the field loses focus.
 
 Project information also composes the pinned native Dialog, IconButton,
 TextField, Select and Button, with NumberField for the reference level.
@@ -799,7 +808,7 @@ through `BlueprintIcon`, with exact 16/24 px drawings for their general actions.
 The sprite is a local hashed build asset, with pinned source and generated
 checksums in the same appearance manifest. Desktop Save and browser download
 share the Save icon. The browser tooltip and accessible name explain that saving
-downloads an IFCPP file; the actions remain distinct. Native window management remains in the
+downloads an IFCX file; the actions remain distinct. Native window management remains in the
 platform frame. The quick actions are keyboard reachable, and visible focus,
 hover, pressed and disabled states use Blueprint colour roles. The nominal
 title-bar height comes from the shared 32 px shell token.
@@ -822,7 +831,8 @@ Reviewed local domain candidates are kept separately in
 `components/template/icons/pile-plan-proposals.svg` and rendered by `PilePlanIcon`.
 These include pile variants, CPTs, pile-cap changes, compression/tension,
 rectangular selection, confirmation, regions and groups. The three settings
-buttons preview the drawings from Blueprint PR #95. A small lower-right gear
+buttons use the drawings from merged Blueprint PR #95, awaiting canonical
+inclusion in the shared icon set. A small lower-right gear
 accompanies a CPT triangle, a coin stack or the View group symbol. The buttons sit horizontally
 with short CPT/Costs/Groups labels, full translated tooltips and accessible names; their group caption remains below.
 The settings gear, rename pencil, legend pencil, duplicate and column filter
@@ -867,11 +877,12 @@ Recent projects are application preferences owned by `AppSession`, rather than
 menu-local state. `useRecentFiles` wraps the serialized recent-project controller;
 validated opens, successful native save/save-as (including MCP saves), browser local saves, and completed
 browser downloads refresh a maximum of ten entries. Windows path spelling is
-normalized for deduplication; Unix case is preserved. Start-screen cards receive
+normalized for deduplication; Unix case is preserved. An entry also keeps the shared
+schema version of the opened or saved file. Start-screen cards show it, receive
 the list and expose separate keyboard controls for opening and removal.
 
 Desktop entries reopen their original path. Browser entries explicitly represent
-local IFCPP copies: opaque text is stored in the separate
+local IFCX copies: opaque text is stored in the separate
 `pile-plan-studio-recent-projects` IndexedDB database, while names/timestamps and
 copy identities remain in preferences. Each download stores the exact completed
 output blob, not later edits. A browser open or save without a current identity
@@ -882,7 +893,7 @@ the IFCPP document. Unsaved-session recovery remains separate from these copies.
 
 Opening a recent copy still uses the ordinary unsaved-changes confirmation and Rust
 project reader. In the browser its primary action saves the current Rust-serialized
-IFCPP directly to the local recent copy before continuing; it does not download a
+IFCX directly to the local recent copy before continuing; it does not download a
 file. The original copy identity is reused (or created for a new project). The
 warning blocks duplicate submissions and dismissal during persistence. Storage
 failure keeps the current project dirty and the warning open with an inline error;
@@ -1059,8 +1070,9 @@ fixed core-generated schematic positions and equal indicative demand per pile.
 A proposal row has no original location ID. Numeric Export IDs start above the
 maximum original project ID and follow sorted source-member sets and core pattern
 order; original IDs remain reserved. Original-locations and optional proposal-code
-columns retain provenance. Spatial Mark uses the exported positions independently
-of viewer symbol compression. The panel, preview and proposal filename suffix
+columns retain provenance. Ordinary table exports read pile numbers as text
+from the chosen plan. New proposal positions and unnumbered locations have
+blank pile numbers. The panel, preview and proposal filename suffix
 identify this as indicative, without RFEM recalculation.
 
 Change tables force replaced source rows to removed and proposal rows to added,
@@ -1070,7 +1082,8 @@ metadata remains historical, while active project rows receive current facts.
 External new tables can use Export ID as row identity without treating it as an
 original project location.
 
-`export_rules.rs` owns optional spatial Mark ordering and tip-level code rules;
+`export_rules.rs` provides spatial ordering for plan numbering and change tables,
+and applies tip-level code rules. Ordinary exports ignore spatial numbering settings.
 `export_table.rs` writes the typed scalar table used by previews and CSV/XLSX.
 
 Revision X/Y columns accept `coordinate_source` (`old_within_tolerance` or `new`).
@@ -1091,7 +1104,15 @@ Revision sources show file-wide settings and sample values together. The same
 column-heading editor as in source and pile-plan imports lets users set the
 meaning, units or size interpretation beside each source column. Mapping a field to a
 new column replaces its previous assignment. The detected-numbering explanation
-and action live only in the Mark output-column settings.
+and action live only in the change table's Pile number column settings.
+The comparison uses unique integer keys for matching, separate from the text
+shown on both sides. Legacy numeric keys remain stable. The Rust revision
+module detects a common prefix, digit run and suffix for generated numbers.
+Ordering uses the counter within the series. A custom format can override
+inference. The default retention mode uses free assigned numbers from the
+new plan or file for added piles and links without an old number before
+allocating any remaining numbers. Plain canonical integers stay numeric in
+change tables. Padded and decorated values are text.
 Pile-plan import keeps the user's category choices separate from their effective
 availability. Missing column mappings temporarily disable a category without
 forgetting its requested state; mapping both pile size and tip level restores
@@ -1111,11 +1132,11 @@ stable editing; export still requires fresh results and confirmed matching.
 Explicit field mapping accepts customized captions. Only old X/Y are required;
 missing old size/shape/level remains optional and never produces false S/L codes.
 The new file requires IDs and complete configurations. Comparison preserves
-source metadata by index and existing Marks, allocates missing/new Marks,
+source metadata by index and existing pile numbers, allocates missing numbers,
 regenerates active tip codes and computes configurable M/S/L/A/R-style codes.
-A Mark mode can retain old numbering and number additions above its maximum, or
-renumber every active new location from the configured start. Removed rows retain
-old Marks in either mode, so a removed number may overlap an active new one.
+The user can also renumber every active new location from the configured start.
+Removed rows retain their old pile numbers in either mode, so a removed number
+may overlap an active new one when renumbering.
 The export destination plan is a transient session choice, initially the viewed
 plan. Preview, writers, filenames and revision guards share this destination;
 changing it invalidates matching review without switching the viewed plan.
@@ -1579,6 +1600,11 @@ import overrides when present. The project also stores shared import and
 check settings. File and settings edits use project history and recovery.
 The selected file, derived preview, warnings and neighborhood inspection
 are transient. Opening an older project defaults to no embedded driving records.
+Target-energy editors use a zero-based native unit-step grid. An optional empty
+target remains valid; a nonempty zero or negative value has a translated inline
+error associated with the field and native custom validity, blocking submission.
+The Rust core retains its strictly positive target-energy validation. Draft
+typing does not update project content; applying valid settings uses history.
 
 Resistance identity is CPT, pile size, tip level, direction and optional cap count.
 The core index first looks for the exact count, then universal data for the same
@@ -1704,9 +1730,9 @@ are omitted from location inspection rows and other text-labelled controls.
 ### macOS document-open events
 
 The native shell routes macOS Finder file URLs from Tauri's `RunEvent::Opened`
-into the same pending IFCPP-path queue used by command-line and single-instance
+into the same pending project-path queue used by command-line and single-instance
 launches. Local file URLs are decoded by Tauri's URL type, filtered by the shared
-case-insensitive IFCPP extension check, and consumed by the existing frontend
+case-insensitive IFCX and IFCPP extension check, and consumed by the existing frontend
 project-open flow. The event does not bypass dirty-project prompts, project
 validation or history. Cold opens remain queued until the frontend consumes them.
 
@@ -1763,7 +1789,8 @@ references, or hide the tip-level areas. The export is independent of the
 viewer's display toggles.
 
 The browser and desktop generate the same OpenCADDocument and use its adapters
-for IFCCAD, DWG and DXF in the Download CAD format selector. The IFCCAD download
+for IFCX, DWG and DXF in the Download CAD format selector. A standalone IFCX
+drawing has a distinct -CAD.ifcx name and cannot overwrite a project. It
 uses profile 0.13.0, matching Open CAD Studio 2026.48 via OpenCADDocument
 8f6f3c7 and IFCCAD 207a5ad. Download PDF plots that
 same drawing as vectors on one landscape A0 sheet with its legend and an

@@ -1,0 +1,42 @@
+.pile-numbering { display: contents; }
+.pile-numbering > .oa-dialog {
+  width: min(660px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+.pile-numbering .oa-secondary { margin: 4px 0 16px; overflow-wrap: anywhere; }
+.pile-numbering-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.pile-numbering-fields .oa-label,
+.pile-numbering-fields .oa-field { min-width: 0; width: 100%; }
+.pile-numbering-format {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px 16px;
+}
+.pile-numbering-summary { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 18px 0 8px; }
+.pile-numbering-table {
+  max-height: min(26vh, 240px);
+  overflow: auto;
+  border: 1px solid var(--oa-border);
+  border-radius: var(--oa-radius-medium);
+}
+.pile-numbering-table table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.pile-numbering-table :is(th, td) { padding: 6px 12px; overflow-wrap: anywhere; }
+.pile-numbering-table th { position: sticky; top: 0; background: var(--oa-raised); }
+.pile-numbering-table td { border-top: 1px solid var(--oa-border); }
+.pile-numbering .oa-dialog-actions { flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .pile-numbering-fields, .pile-numbering-format { grid-template-columns: minmax(0, 1fr); }
+}

@@ -15,6 +15,7 @@ import type { OptimizationLimitScope } from "../../core/projectTypes.ts";
 import type { OptimizationTargetScope } from "../../core/ilpOptimizationTypes.ts";
 import type { ForegroundLayer } from "../settings/viewerPreferences.ts";
 import type { LoadPointLockDraft } from "../pile-plans/loadPointLocking.ts";
+import type { ProjectFileSchema } from "./openedProject.ts";
 import type { ProjectTipLevelKeys } from "../../core/projectDocumentTypes.ts";
 
 export type InputSourceKind = "load_points" | "cpts" | "bearing_capacities";
@@ -97,6 +98,7 @@ export type ProjectState = LoadedProjectData & {
   showLoadPointGroups: boolean;
   showGroupConflicts: boolean;
   showDrivingColors: boolean;
+  fileSchema?: ProjectFileSchema;
 };
 
 type InitialProjectStateOptions = {

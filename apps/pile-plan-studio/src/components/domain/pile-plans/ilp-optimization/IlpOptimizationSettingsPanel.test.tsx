@@ -5,6 +5,8 @@ import i18n from "../../../../i18n/config.ts";
 import { projectFixture } from "../../../../test/projectFixture.ts";
 import IlpOptimizationSettingsPanel from "./IlpOptimizationSettingsPanel.tsx";
 import IlpCandidateSelector from "./IlpCandidateSelector.tsx";
+import { draftsIn, dropDrafts } from "../../../../openaec-kit/draft.ts";
+import { finishPendingFields } from "../../../../app/session/sessionShortcuts.ts";
 const t = (key: string) => i18n.t(key, { ns: "ribbon" });
 const panel = (key: string, options = {}) => i18n.t(key, { ns: "rightPanel", ...options });
 Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
@@ -31,10 +33,11 @@ test("exclusive target and candidate radios preserve immutable settings routes",
 });
 
 test("limits keep blank as unlimited and reject invalid drafts without submitting", () => {
-  const p = props(); render(<IlpOptimizationSettingsPanel {...p} />);
+  const p = props(); const view = render(<IlpOptimizationSettingsPanel {...p} />);
   const limit = screen.getByRole("spinbutton", { name: panel("optimization.maxTips") });
   fireEvent.change(limit, { target: { value: "3" } }); expect(p.onChange).not.toHaveBeenCalled();
   fireEvent.blur(limit); expect(p.onChange.mock.calls[p.onChange.mock.calls.length - 1][0].ilpOptimizationSettings.max_pile_tip_levels).toBe(3);
+  view.rerender(<IlpOptimizationSettingsPanel {...p} state={p.onChange.mock.calls[0][0]} />);
   fireEvent.change(limit, { target: { value: "" } }); fireEvent.blur(limit);
   expect(p.onChange.mock.calls[p.onChange.mock.calls.length - 1][0].ilpOptimizationSettings.max_pile_tip_levels).toBeNull();
   p.onChange.mockClear(); fireEvent.change(limit, { target: { value: "-1" } }); fireEvent.blur(limit);
@@ -43,11 +46,12 @@ test("limits keep blank as unlimited and reject invalid drafts without submittin
 });
 
 test("decimal comma drafts and pointer/keyboard stepping preserve scaled fractions", () => {
-  const p = props(); render(<IlpOptimizationSettingsPanel {...p} />);
+  const p = props(); const view = render(<IlpOptimizationSettingsPanel {...p} />);
   const budget = screen.getByRole("spinbutton", { name: t("ilp.extraCost") });
   fireEvent.change(budget, { target: { value: "1,25" } }); fireEvent.keyDown(budget, { key: "ArrowUp" });
   expect((budget as HTMLInputElement).value).toBe("2.25"); fireEvent.blur(budget);
   expect(p.onChange.mock.calls[p.onChange.mock.calls.length - 1][0].ilpOptimizationSettings.budget_basis_points).toBe(225);
+  view.rerender(<IlpOptimizationSettingsPanel {...p} state={p.onChange.mock.calls[0][0]} />);
   const group = screen.getByRole("group", { name: t("ilp.extraCost") });
   const increase = within(group).getByRole("button", { name: i18n.t("numberInput.increment", { ns: "common" }) });
   fireEvent.pointerDown(increase, { button: 0 }); fireEvent.pointerUp(increase);
@@ -97,7 +101,6 @@ test("candidate matrix retains partial group selection and unavailable chosen co
   expect(selected).toHaveLength(2);
 });
 
-
 test("holding a numeric stepper repeats and releasing stops without changing fractional precision", () => {
   vi.useFakeTimers(); const p = props(); render(<IlpOptimizationSettingsPanel {...p} />);
   const budget = screen.getByRole("spinbutton", { name: t("ilp.extraCost") });
@@ -110,4 +113,38 @@ test("holding a numeric stepper repeats and releasing stops without changing fra
   fireEvent.pointerUp(increase); act(() => vi.advanceTimersByTime(500));
   expect((budget as HTMLInputElement).value).toBe("4.25");
   fireEvent.blur(budget); expect(p.onChange.mock.calls[p.onChange.mock.calls.length - 1][0].ilpOptimizationSettings.budget_basis_points).toBe(425);
+});
+
+test("assistant reading a focused rounded field preserves precision and focus", async () => {
+  const p = props();
+  p.state.ilpOptimizationSettings.max_utilization = 0.912345;
+  render(<IlpOptimizationSettingsPanel {...p} />);
+  const field = screen.getByRole<HTMLInputElement>("spinbutton", { name: t("ilp.utilization") });
+  expect(field.value).toBe("91.23");
+  field.focus();
+  await act(finishPendingFields);
+  expect(p.onChange).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(field);
+  fireEvent.blur(field);
+  expect(p.onChange).not.toHaveBeenCalled();
+});
+
+test.each(["-", "91.234"])("assistant leaves incomplete %s in its document only", async text => {
+  const p = props();
+  let front = "old";
+  draftsIn(() => front);
+  const view = render(<IlpOptimizationSettingsPanel {...p} />);
+  const field = screen.getByRole<HTMLInputElement>("spinbutton", { name: t("ilp.utilization") });
+  const original = field.value;
+  field.focus();
+  fireEvent.change(field, { target: { value: text } });
+  await act(finishPendingFields);
+  expect(field.value).toBe(text);
+  expect(p.onChange).not.toHaveBeenCalled();
+  act(() => { front = "new"; dropDrafts(); });
+  view.rerender(<IlpOptimizationSettingsPanel {...p} state={projectFixture()} />);
+  expect(field.value).toBe(original);
+  expect(field.getAttribute("aria-invalid")).not.toBe("true");
+  fireEvent.blur(field);
+  expect(p.onChange).not.toHaveBeenCalled();
 });

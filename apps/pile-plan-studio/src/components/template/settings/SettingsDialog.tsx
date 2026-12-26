@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { LANGUAGES, changeLanguage } from "../../../i18n/config";
 import { IS_ALPHA_RELEASE, PRODUCT_INFO } from "../../../productInfo.ts";
 import type { UserLanguage } from "../../../domain/settings/userSettings.ts";
-import type { McpConnection } from "../../../app/mcp/desktopBridge.ts";
+import { agentInfo, agentSettings, type AgentInfo, type AgentSettings } from "../../../openaec-kit/agent.ts";
 import { applyTheme } from "../../../app/appearance/applyAppearance.ts";
 import type { WorkspaceAppearance } from "../../../domain/settings/appearance.ts";
 import {
@@ -46,15 +46,10 @@ interface SettingsDialogProps {
     openLastProjectOnStartup?: boolean;
   }) => void;
   isDesktop: boolean;
-  projectAvailable?: boolean;
   siteAssistant?: boolean;
   siteAssistantReadOnly?: boolean;
   interfaceScalePercent: number;
   onInterfaceScalePreview: (scalePercent: number) => void;
-  mcpStatus: "off" | "starting" | "on" | "stopping" | "error";
-  mcpConnection: McpConnection | null;
-  mcpError: string | null;
-  onMcpToggle: (enabled: boolean) => void;
   mcpWriteEnabled: boolean;
   onMcpWriteToggle: (enabled: boolean) => void;
 }
@@ -69,15 +64,10 @@ export default function SettingsDialog({
   openLastProjectOnStartup,
   onPreferencesChange,
   isDesktop,
-  projectAvailable = true,
   siteAssistant,
   siteAssistantReadOnly,
   interfaceScalePercent,
   onInterfaceScalePreview,
-  mcpStatus,
-  mcpConnection,
-  mcpError,
-  onMcpToggle,
   mcpWriteEnabled,
   onMcpWriteToggle,
 }: SettingsDialogProps) {
@@ -229,14 +219,7 @@ export default function SettingsDialog({
                 <Checkbox label={t("mcp.allowEdits")} checked={mcpWriteEnabled} disabled={siteAssistantReadOnly}
                   onChange={event => onMcpWriteToggle(event.currentTarget.checked)} />
               </div>}
-              {isDesktop && projectAvailable && <McpConnectionSection
-                status={mcpStatus}
-                connection={mcpConnection}
-                error={mcpError}
-                onToggle={onMcpToggle}
-                writeEnabled={mcpWriteEnabled}
-                onWriteToggle={onMcpWriteToggle}
-              />}
+              {isDesktop && <AgentSection />}
             </>)}
             {activeTab === "appearance" && (
               <AppearanceTabContent
@@ -277,47 +260,64 @@ export default function SettingsDialog({
   );
 }
 
-function McpConnectionSection({ status, connection, error, onToggle, writeEnabled, onWriteToggle }: {
-  status: SettingsDialogProps["mcpStatus"];
-  connection: McpConnection | null;
-  error: string | null;
-  onToggle: (enabled: boolean) => void;
-  writeEnabled: boolean;
-  onWriteToggle: (enabled: boolean) => void;
-}) {
+function AgentSection() {
   const { t } = useTranslation("settings");
-  const [copyError, setCopyError] = useState(false);
-  const copy = async (value: string) => {
+  const [info, setInfo] = useState<AgentInfo>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let closed = false;
+    const load = () => agentInfo().then(value => {
+      if (!closed) setInfo(value);
+    }).catch(() => { if (!closed) setError(t("mcp.connectionError")); });
+    void load();
+    window.addEventListener("focus", load);
+    return () => { closed = true; window.removeEventListener("focus", load); };
+  }, [t]);
+
+  async function change(patch: Partial<AgentSettings>) {
+    if (!info || info.launcher || busy) return;
+    setBusy(true);
+    setError("");
     try {
-      if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
-      await navigator.clipboard.writeText(value);
-      setCopyError(false);
-    } catch { setCopyError(true); }
-  };
-  return (
-    <div className="settings-section settings-mcp-section">
-      <Heading>{t("mcp.title")}</Heading>
-      <p className="settings-description">{t("mcp.description")}</p>
-      <Checkbox label={t("mcp.enable")} checked={status === "on" || status === "starting"}
-          disabled={status === "starting" || status === "stopping"}
-          onChange={(event) => onToggle(event.currentTarget.checked)} />
-      <Checkbox label={t("mcp.allowEdits")} checked={writeEnabled} disabled={status !== "on"}
-          onChange={(event) => onWriteToggle(event.currentTarget.checked)} />
-      <div className="settings-mcp-status" role="status">{t(`mcp.status_${status}`)}</div>
-      {connection && status === "on" && <>
-        <div className="settings-mcp-connection">
-          <span>{t("mcp.endpoint")}</span>
-          <code>{connection.endpoint}</code>
-          <Button compact onClick={() => void copy(connection.endpoint)}>{t("mcp.copyEndpoint")}</Button>
-        </div>
-        <div className="settings-mcp-token-action">
-          <Button compact onClick={() => void copy(connection.token)}>{t("mcp.copyToken")}</Button>
-        </div>
-      </>}
-      {error && status === "error" && <p className="settings-mcp-error">{t("mcp.connectionError")}: {error}</p>}
-      {copyError && <p className="settings-mcp-error">{t("mcp.copyError")}</p>}
-    </div>
-  );
+      await agentSettings({ ...info.settings, ...patch });
+      setInfo(await agentInfo());
+    } catch { setError(t("mcp.connectionError")); }
+    finally { setBusy(false); }
+  }
+  async function choose(key: "readFolder" | "writeFolder") {
+    try {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const folder = await open({ directory: true, multiple: false });
+      if (folder) await change({ [key]: folder });
+    } catch { setError(t("mcp.connectionError")); }
+  }
+  const sentence = t("mcp.connect", { command: info?.connect });
+  return <section className="settings-section settings-mcp-section">
+    <Heading>{t("mcp.title")}</Heading>
+    {info && <>
+      <div className="settings-mcp-connection">
+        <code>{sentence}</code>
+        <Button compact onClick={async () => {
+          try { await navigator.clipboard.writeText(sentence); }
+          catch { setError(t("mcp.copyError")); }
+        }}>{t("mcp.copy")}</Button>
+      </div>
+      <p className="settings-description">{t(info.launcher ? "mcp.managed" : "mcp.description")}</p>
+      <Checkbox label={t("mcp.enable")} checked={info.settings.allow} disabled={info.launcher || busy}
+        onChange={event => void change({ allow: event.currentTarget.checked })} />
+      {(["readFolder", "writeFolder"] as const).map(key =>
+        <div className="settings-mcp-connection" key={key}>
+          <Button compact disabled={info.launcher || busy} onClick={() => void choose(key)}>{t("mcp." + key)}</Button>
+          <code>{info.settings[key] || t("mcp.documents")}</code>
+        </div>)}
+      <label>{t("mcp.closed")} <select value={info.settings.whenAppClosed} disabled={info.launcher || busy}
+        onChange={event => void change({ whenAppClosed: event.target.value as AgentSettings["whenAppClosed"] })}>
+        {["launch", "headless", "error"].map(mode => <option key={mode} value={mode}>{t("mcp." + mode)}</option>)}
+      </select></label>
+    </>}
+    {error && <p role="alert" className="settings-mcp-error">{error}</p>}
+  </section>;
 }
 
 function GeneralTabContent({

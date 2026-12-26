@@ -15,7 +15,8 @@ and the three settings buttons in the Plan ribbon. The domain settings icons
 pair a CPT triangle, a currency-neutral coin stack or the View group symbol
 with a lower-right gear. Their six drawings come from
 [Blueprint PR #95](https://github.com/OpenAEC-Foundation/OpenAEC-Blueprint/pull/95)
-at commit `a6823481`. The application settings gear uses the pinned sprite.
+at commit `a6823481`. That PR is merged as a proposal; canonical inclusion
+in the shared sprite remains open. The application settings gear uses the pinned sprite.
 The Heistaten panel command reuses Blueprint's `field.inspections` icon.
 The local driving status display icon depicts one pile marker centered in a
 green, yellow, and red status ring.

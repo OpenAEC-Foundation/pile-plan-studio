@@ -407,6 +407,37 @@ export function inspect_pile_table(request) {
 }
 
 /**
+ * @param {string} opened
+ * @param {string} current
+ * @param {string} ours
+ * @returns {string}
+ */
+export function merge_project_document(opened, current, ours) {
+    let deferred5_0;
+    let deferred5_1;
+    try {
+        const ptr0 = passStringToWasm0(opened, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(current, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(ours, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len2 = WASM_VECTOR_LEN;
+        const ret = wasm.merge_project_document(ptr0, len0, ptr1, len1, ptr2, len2);
+        var ptr4 = ret[0];
+        var len4 = ret[1];
+        if (ret[3]) {
+            ptr4 = 0; len4 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred5_0 = ptr4;
+        deferred5_1 = len4;
+        return getStringFromWasm0(ptr4, len4);
+    } finally {
+        wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
  * @param {any} request
  * @returns {any}
  */
@@ -472,6 +503,18 @@ export function preview_pile_driving_file(request) {
  */
 export function preview_pile_driving_files(request) {
     const ret = wasm.preview_pile_driving_files(request);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * @param {any} request
+ * @returns {any}
+ */
+export function preview_pile_numbering(request) {
+    const ret = wasm.preview_pile_numbering(request);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -856,13 +899,13 @@ function __wbg_get_imports() {
                 const a = state0.a;
                 state0.a = 0;
                 try {
-                    return wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_(a, state0.b, arg0);
+                    return wasm_bindgen_f3de7fede13b2fa9___convert__closures_____invoke___wasm_bindgen_f3de7fede13b2fa9___JsValue______true_(a, state0.b, arg0);
                 } finally {
                     state0.a = a;
                 }
             };
             cb0._wbg_cb_unref = () => state0.a = 0;
-            // Cast intrinsic for `Closure(Closure { owned: false, function: Function { arguments: [Externref], shim_idx: 307, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: false, function: Function { arguments: [Externref], shim_idx: 289, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = cb0;
             return ret;
         },
@@ -902,8 +945,8 @@ function __wbg_get_imports() {
     };
 }
 
-function wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_(arg0, arg1, arg2);
+function wasm_bindgen_f3de7fede13b2fa9___convert__closures_____invoke___wasm_bindgen_f3de7fede13b2fa9___JsValue______true_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_f3de7fede13b2fa9___convert__closures_____invoke___wasm_bindgen_f3de7fede13b2fa9___JsValue______true_(arg0, arg1, arg2);
 }
 
 const WasmIlpSessionFinalization = (typeof FinalizationRegistry === 'undefined')

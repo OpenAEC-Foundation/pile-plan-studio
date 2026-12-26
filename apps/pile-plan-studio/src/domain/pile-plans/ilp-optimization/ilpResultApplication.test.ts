@@ -26,7 +26,7 @@ test("ILP patches only targets, preserving locks and excluded/outside assignment
   assert.equal(after.optimizationUnassignedByLoadPoint.has(2),true);
 });
 test("enabling skip from a blocked result preserves target scope, selection and assignments", () => {
-  const project=canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp","utf8"));
+  const project=canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx","utf8"));
   for(const scope of ["all","selected"] as const) {
     const state=createInitialProjectState(project,{initializeDefaultPiles:false},projectTipLevelKeysForTest(project));
     state.ilpOptimizationSettings={...state.ilpOptimizationSettings,skip_unsolvable_units:false};

@@ -114,7 +114,7 @@ export default function PilePlanExportPanel({activePilePlanName,pileSizeFormat,o
       onChange={columns=>mode==="normal"?changeOptions(optionsWithColumns(options,columns)):state.setOutputColumns(columns)}
       numberingDetection={mode==="revision"?revision?.numbering:undefined} onUseDetectedNumbering={state.useDetected}
       defaultHeaders={headers} options={state.displayOptions} onOptionsChange={changeOptions} disabled={disabled} revision={mode==="revision"} firstNewMark={revision?.first_new_mark}
-      preserveMarks={(revision?.numbering.total_positions??0)>0} sourceHeaders={mode==="revision"?state.oldInspectionForEditor?.headers:[]}
+      preserveMarks={revision?.old_locations.some(p=>p.mark!=null)??false} sourceHeaders={mode==="revision"?state.oldInspectionForEditor?.headers:[]}
       changeCodes={options.change_codes??DEFAULT_CHANGE_CODES} onChangeCodes={codes=>changeOptions({...state.displayOptions,change_codes:codes})}
       onReset={()=>mode==="normal"?changeOptions({...options,columns:undefined}):state.resetOutputColumns()}/>}
     {mode==="normal"&&!!state.normalDisplay?.proposed_count&&<p className="export-help">{t("exportTools.proposalSummary",{oldCount:state.normalDisplay.replaced_count,newCount:state.normalDisplay.proposed_count})}</p>}

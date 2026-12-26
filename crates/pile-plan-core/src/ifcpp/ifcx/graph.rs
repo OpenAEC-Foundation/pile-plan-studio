@@ -26,9 +26,14 @@ pub(super) const ORDER: &str = "openaec::opps::inputOrder";
 
 const PROFILE: &str = include_str!("../../../../../schemas/ifcpp/ifcpp-profile-1.0.0.ifcx");
 const IFCX_VERSION: &str = "ifcx_alpha";
+/// Release of the shared OpenAEC schema that a saved project imports.
+const SCHEMA_VERSION: &str =
+    include_str!("../../../../../schemas/ifcpp/openaec-schema-version.txt");
+const SCHEMA_RELEASES: &str =
+    "https://github.com/OpenAEC-Foundation/ifcx-schema/releases/download/v";
+const SCHEMA_FILE: &str = "/openaec.ifcx";
 
 #[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 pub(super) struct Envelope {
     pub header: Header,
     pub imports: Vec<Import>,
@@ -44,21 +49,22 @@ pub(super) struct Header {
     pub data_version: String,
     pub author: String,
     pub timestamp: String,
+    /// Older place for the schema version. The import takes precedence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub openaec_schema: Option<Value>,
 }
 
 #[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 pub(super) struct Import {
     pub uri: String,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
 pub(super) struct Node {
     pub path: String,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub children: BTreeMap<String, String>,
-    #[serde(with = "super::decimal::attributes")]
+    #[serde(default, with = "super::decimal::attributes")]
     pub attributes: Map<String, Value>,
 }
 
@@ -118,13 +124,15 @@ impl Node {
         self.children.insert(unique, child.path.clone());
     }
 
-    pub fn role(&self) -> Result<&'static str> {
+    fn roles(&self) -> impl Iterator<Item = &'static str> + '_ {
         let roles = [
             DOCUMENT, DESIGN, LOAD_POINT, CPT, PLAN, PILE, ADVICE, SOURCE,
         ];
-        let mut roles = roles
-            .into_iter()
-            .filter(|key| self.attributes.contains_key(*key));
+        roles.into_iter().filter(|key| self.attributes.contains_key(*key))
+    }
+
+    pub fn role(&self) -> Result<&'static str> {
+        let mut roles = self.roles();
         let role = roles
             .next()
             .ok_or_else(|| invalid(format!("node {} has no role", self.path)))?;
@@ -173,6 +181,26 @@ struct EnumRestrictions {
 }
 
 impl Schema {
+    // Unknown fields belong to the source text. Never feed them through the
+    // camelCase -> snake_case conversion, where they could shadow a known key.
+    fn project(&self, value: &mut Value) {
+        if let (Some(fields), Some(object)) = (&self.object_restrictions, value.as_object_mut()) {
+            object.retain(|key, child| {
+                if let Some(schema) = fields.values.get(key) {
+                    schema.project(child);
+                    true
+                } else {
+                    false
+                }
+            });
+        }
+        if let (Some(items), Some(array)) = (&self.array_restrictions, value.as_array_mut()) {
+            for item in array {
+                items.value.project(item);
+            }
+        }
+    }
+
     fn validate(&self, value: &Value, path: &str, graph: &Graph<'_>) -> Result<()> {
         let valid = match self.data_type.as_str() {
             "Object" => {
@@ -235,23 +263,102 @@ fn profile() -> &'static Profile {
 }
 
 impl Envelope {
-    pub fn new(id: String, author: String, timestamp: String, data: Vec<Node>) -> Self {
-        let profile = profile();
+    // A valid shared file can predate our document. Never treat a damaged
+    // or partially recognizable pile plan as a fresh layer.
+    pub fn foreign_only(&self) -> bool {
+        self.header.ifcx_version == IFCX_VERSION
+            && self.header.data_version == profile().header.data_version
+            && !self.header.id.trim().is_empty()
+            && self.data.iter().any(|node| !node.attributes.is_empty())
+            && self.data.iter().all(|node| {
+                !node.path.trim().is_empty()
+                    && node.roles().next().is_none()
+                    && !node
+                        .attributes
+                        .keys()
+                        .any(|key| key.starts_with("openaec::opps::"))
+            })
+    }
+
+    // Validate only the pile-plan tree. Other contributions, including repeated
+    // paths, stay in the original document passed to ifcx-save.
+    pub fn project(&mut self) -> Result<()> {
+        let mut foreign = BTreeSet::new();
+        let mut owned = BTreeSet::new();
+        for node in &mut self.data {
+            if node.path.trim().is_empty() {
+                return Err(invalid("empty IFCX path"));
+            }
+            if node.roles().next().is_none() {
+                foreign.insert(node.path.clone());
+                continue;
+            }
+            node.role()?;
+            owned.insert(node.path.clone());
+            node.attributes.retain(|key, value| {
+                if let Some(schema) = profile().schemas.get(key) {
+                    schema.value.project(value);
+                    true
+                } else {
+                    false
+                }
+            });
+        }
+        self.data.retain(|node| node.roles().next().is_some());
+        for node in &mut self.data {
+            node.children.retain(|_, path| owned.contains(path) || !foreign.contains(path));
+        }
+        self.imports.retain(|import| supported_import(&import.uri));
+        self.schemas.clear();
+        Ok(())
+    }
+
+    pub fn new(
+        id: String,
+        author: String,
+        timestamp: String,
+        declares_schema: bool,
+        data: Vec<Node>,
+    ) -> Self {
+        let version = SCHEMA_VERSION.trim();
         Self {
             header: Header {
                 id,
                 ifcx_version: IFCX_VERSION.into(),
-                data_version: profile.header.data_version.clone(),
+                data_version: profile().header.data_version.clone(),
                 author,
                 timestamp,
+                openaec_schema: declares_schema.then(|| version.into()),
             },
             imports: vec![Import {
-                uri: profile.header.id.clone(),
+                uri: format!("{SCHEMA_RELEASES}{version}{SCHEMA_FILE}"),
             }],
             schemas: Map::new(),
             data,
         }
     }
+}
+
+/// Older projects import the bundled profile, later ones a release of the shared schema.
+/// Validation against the bundled profile applies to both.
+pub(super) fn supported_import(uri: &str) -> bool {
+    uri == profile().header.id
+        || uri
+            .strip_prefix(SCHEMA_RELEASES)
+            .and_then(|rest| rest.strip_suffix(SCHEMA_FILE))
+            .is_some_and(|version| {
+                version.split('.').count() == 3
+                    && version.split('.').all(|part| part.parse::<u32>().is_ok())
+            })
+}
+
+// A shared file already has an identity. Derive a stable document path
+// without taking an existing path or replacing the file's header.
+pub(super) fn shared_root(file_id: &str) -> Uuid {
+    Uuid::new_v5(
+        &Uuid::NAMESPACE_URL,
+        format!("openaec::opps::document:{file_id}").as_bytes(),
+    )
 }
 
 pub(super) struct Graph<'a> {
@@ -266,7 +373,7 @@ impl<'a> Graph<'a> {
         if envelope.header.ifcx_version != IFCX_VERSION
             || envelope.header.data_version != profile.header.data_version
             || envelope.imports.len() != 1
-            || envelope.imports[0].uri != profile.header.id
+            || !supported_import(&envelope.imports[0].uri)
             || !envelope.schemas.is_empty()
         {
             return Err(invalid("unsupported IFCX envelope or IFCPP profile"));
@@ -289,7 +396,10 @@ impl<'a> Graph<'a> {
                 .copied()
                 .ok_or_else(|| invalid(format!("missing node {path}")))
         };
-        let root = lookup(&envelope.header.id)?;
+        let root = match nodes.get(envelope.header.id.as_str()) {
+            Some(root) => *root,
+            None => lookup(&shared_root(&envelope.header.id).to_string())?,
+        };
         if root.role()? != DOCUMENT || root.children.len() != 1 {
             return Err(invalid("expected a project with one foundation"));
         }

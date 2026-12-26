@@ -2,6 +2,7 @@ import { evaluateProjectDocumentEditCore, type ProjectDocumentEdit } from "../..
 import { captureProjectContent, restoreProjectContent } from "../../domain/project/projectContent.ts";
 import { createInitialProjectState, type ProjectState } from "../../domain/project/projectState.ts";
 import type { LegendEditorDraft } from "../../domain/legend/legendEditorModel.ts";
+import { projectLegendToDocument } from "../../domain/project/projectContent.ts";
 import { projectDraftFromState, projectStateSignature } from "./projectLifecycleController.ts";
 import { evaluatePileCostCatalogEditCore, type CostCatalogAction, type CostCatalogEditResult } from "../../core/settingsEditCoreClient.ts";
 import type { PileCostSettings } from "../../core/projectTypes.ts";
@@ -120,17 +121,30 @@ export async function prepareProjectDocumentEdit(
 export async function prepareLegendEditorEdit(
   state: ProjectState, draft: LegendEditorDraft, enableTipLevelRegions: boolean,
 ): Promise<PreparedProjectDocumentEdit> {
-  const legend = projectDraftFromState({ ...state, pileLegend: draft.legend }).settings.pile_legend;
-  if (!legend) throw new Error("invalid_legend");
-  const visual = await prepareProjectDocumentEdit(state, {
-    kind: "legend_settings", legend,
-    show_tip_level_regions: enableTipLevelRegions ? true : state.showTipLevelRegions,
-  });
-  const active = await prepareProjectDocumentEdit(visual.update(state), {
-    kind: "active_configurations", plan_id: state.activePilePlanId,
-    pile_sizes_mm: draft.active.pileSizes,
-    pile_tip_levels_mm: draft.active.pileTipLevelMms,
-  });
+  const { configurations, ...legend } = legendEditorParameters(state, draft, enableTipLevelRegions);
+  return prepareLegendChange(state, { kind: "legend_settings", ...legend }, configurations);
+}
+
+export function legendEditorParameters(state: ProjectState, draft: LegendEditorDraft, enableTipLevelRegions: boolean) {
+  return {
+    legend: projectLegendToDocument(draft.legend),
+    show_tip_level_regions: enableTipLevelRegions || state.showTipLevelRegions,
+    configurations: {
+      plan_id: state.activePilePlanId,
+      pile_sizes_mm: draft.active.pileSizes,
+      pile_tip_levels_mm: draft.active.pileTipLevelMms,
+    },
+  };
+}
+
+export async function prepareLegendChange(
+  state: ProjectState,
+  edit: Extract<ProjectDocumentEdit, { kind: "legend_settings" }>,
+  configurations: Omit<Extract<ProjectDocumentEdit, { kind: "active_configurations" }>, "kind">,
+): Promise<PreparedProjectDocumentEdit> {
+  if (configurations.plan_id !== state.activePilePlanId) throw new Error("plan_not_active");
+  const visual = await prepareProjectDocumentEdit(state, edit);
+  const active = await prepareProjectDocumentEdit(visual.update(state), { ...configurations, kind: "active_configurations" });
   const update = (current: ProjectState) => active.update(visual.update(current));
   return { changed: visual.changed || active.changed, next: active.next, update };
 }

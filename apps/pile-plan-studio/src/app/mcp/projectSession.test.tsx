@@ -25,7 +25,7 @@ function fixture() {
     analysisReady: true, groups: { groups: [], topology: { load_point_ids: [], edges: [], faces: [] }, pending: false, error: null },
   };
   const d: ProjectMcpSessionDependencies = {
-    currentState: () => state, currentMarker: () => marker, currentPath: () => "project.ifcpp", canWrite: () => writable,
+    currentState: () => state, currentMarker: () => marker, currentPath: () => "project.ifcx", canWrite: () => writable,
     derivedState: () => derived, language: () => "nl", defaultTimeLimit: () => limit,
     optimization: () => ({ running: false, startWithOptions: vi.fn(), getCurrentRunId: () => null, stopRun: vi.fn(), cancelRun: vi.fn() }),
     sourceImportRequirements: vi.fn(), pilePlanImportRequirements: vi.fn(), isDirty: () => true,

@@ -39,7 +39,7 @@ calculation core.
 - **Explore plan variants.** Group load points, lock assignments, and compare
   different pile counts. Use HiGHS to minimize cost, limit configuration variety,
   and optionally reduce differences between neighboring locations within a cost budget.
-- **Save and share results.** Keep named plan variants in one `.ifcpp` project.
+- **Save and share results.** Keep named plan variants in one `.ifcx` project.
   Export pile lists and revision tables to Excel or CSV.
 - **Review driving records.** Compare site measurements with the selected plan,
   inspect warnings, and review driving status on the drawing.
@@ -48,14 +48,14 @@ calculation core.
 
 Open the browser app or install the desktop edition. From the start screen,
 explore the [bundled sample project](sample_project/README.md), open an existing
-`.ifcpp` project, or choose **New project** to import your own data.
+`.ifcx` project, import an older `.ifcpp` file, or choose **New project** to import your own data.
 
 | Guide | What it covers |
 | --- | --- |
 | [Project data and imports](docs/project-data.md) | Supported columns and profiles, RFEM, source refresh, and importing an existing pile plan |
 | [Driving records](docs/driving-records.md) | Import, matching, checks, and manual status |
 | [Table export](docs/table-export.md) | Excel and CSV output, pile numbering, and change tables |
-| [Desktop AI connection (MCP)](docs/mcp.md) | Connect a local AI client to the open project in the Windows desktop app |
+| [Desktop AI connection (MCP)](docs/mcp.md) | Use the CLI, MCP or local API with or without the desktop window |
 | [Release notes](RELEASE_NOTES.md) | Changes by release |
 
 ## Development

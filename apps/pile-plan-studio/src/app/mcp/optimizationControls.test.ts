@@ -5,7 +5,7 @@ import { canonicalProjectForTest, projectTipLevelKeysForTest } from "../../core/
 import { createInitialProjectState } from "../../domain/project/projectState.ts";
 import { prepareOptimizationStart, requireMatchingRunId } from "./optimizationControls.ts";
 
-const project=canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp","utf8"));
+const project=canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx","utf8"));
 const state=createInitialProjectState(project,{initializeDefaultPiles:false},projectTipLevelKeysForTest(project));
 const snapshot={state,marker:{project_instance_id:"test",project_revision:1},analysisReady:true,
   groups:{groups:[],topology:{load_point_ids:[],edges:[],faces:[]},pending:false,error:null}};
@@ -35,4 +35,16 @@ describe("MCP optimization controls",()=>{
     assert.equal(options.includeBoundaryTransitions,true);
     assert.throws(()=>prepareOptimizationStart(snapshot,{plan_id,limit_scope:"invalid"},600),/invalid_limit_scope/);
   });
+});
+
+it("can optimize every selected point in a large plan", () => {
+  const loadPoints = Array.from({ length: 1001 }, (_, index) => ({ ...state.loadPoints[0], id: index + 1 }));
+  const target_load_point_ids = loadPoints.map(point => point.id);
+  const commands = JSON.parse(readFileSync("src/module/commands.json", "utf8"));
+  const start = commands.find((command: { id: string }) => command.id === "optimization.start");
+  assert.equal(start.params.properties.target_load_point_ids.maxItems, undefined);
+  const input = { ...snapshot, state: { ...state, loadPoints } };
+  assert.deepEqual(prepareOptimizationStart(input, { plan_id, target_load_point_ids }, 600).targetLoadPointIds,
+    target_load_point_ids);
+  assert.throws(() => prepareOptimizationStart(input, { plan_id, target_load_point_ids: [1, 1] }, 600));
 });

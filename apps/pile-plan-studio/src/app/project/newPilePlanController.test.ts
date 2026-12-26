@@ -6,7 +6,7 @@ import { createInitialProjectState, type ProjectState } from "../../domain/proje
 import type { PileConfigurationKey } from "../../core/projectTypes.ts";
 import { createNewPilePlanController } from "./newPilePlanController.ts";
 
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
 function setup() {
   let state = createInitialProjectState(project, { initializeDefaultPiles: true }, projectTipLevelKeysForTest(project));
   let groups = [{ load_point_ids: state.loadPoints.map(point => point.id) }];

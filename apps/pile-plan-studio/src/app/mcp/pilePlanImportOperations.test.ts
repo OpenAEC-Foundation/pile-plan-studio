@@ -7,7 +7,7 @@ import { createPilePlanImportOperations } from "./pilePlanImportOperations.ts";
 import type { PilePlanImportPreview } from "../../core/pilePlanImportContract.ts";
 import type { LoadPointGroupAssignmentBatchResult } from "../../core/loadPointGroupContract.ts";
 
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
 const initial = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
 const marker = { project_instance_id: "project", project_revision: 1 };
 const preview = { patch: { changes: [] }, summary: { matchedRows: 0, skippedRows: 0, conflicts: 0 } } as unknown as PilePlanImportPreview;

@@ -12,12 +12,18 @@ import type { PileSymbol } from "../../core/projectTypes.ts";
 import { PILE_SYMBOL_CATALOG } from "../../viewer/legendSymbols.ts";
 import { pileSymbolGeometry } from "../../viewer/pileSymbols.ts";
 
+import backstage from "../../i18n/locales/en/backstage.json" with { type: "json" };
 import { createCadRegionClipper } from "./cadRegionClipping.ts";
+
+export class PileCapDrawingError extends Error {
+  constructor() { super(backstage.exportPanel.cad.proposals); }
+}
 
 type Point = [number, number];
 type CadLabels = Pick<CadDrawing, "piles_label" | "regions_label" | "unassigned_label" | "legend">;
 
 export async function prepareCadDrawing(state: ProjectState, plan: PilePlanData, labels: CadLabels, locale: string, numbering: CadDrawing["numbering"], options: CadExportOptions): Promise<CadDrawing> {
+  if (plan.pileCapProposals?.length) throw new PileCapDrawingError();
   const { loadPoints, cpts, pileOptionsByLoadPointId } = state;
   const { selectedPileConfigurationsByLoadPoint: assignments, revitMarksByLoadPoint: marks } = plan;
   const shapes = new Map(cadPileTypes(assignments, state.pileCostSettings.items).map(type => [type.size_mm, type.shape]));

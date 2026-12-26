@@ -42,7 +42,8 @@ describe("App Undo integration", () => {
   it("wires the ribbon gesture to the shared history controller", () => {
     assert.match(source, /createSymbolScaleHistory\(\{\s*commit: commitProjectState,\s*amend: amendProjectState/);
     assert.match(source, /onSymbolScaleChangeStart=\{symbolScaleHistory.begin\}/);
-    assert.match(source, /onSymbolScaleChange=\{symbolScaleHistory.change\}/);
+    assert.match(source, /onSymbolScaleChange=\{isDesktop \? symbolScalePercent => updateDrawing\(\{ symbolScalePercent \}\) : symbolScaleHistory\.change\}/);
+    assert.match(source, /runCommand\("drawing\.update", \{ \.\.\.other, \.\.\.viewerUtilizationSettings \}\)/);
     assert.match(source, /onSymbolScaleChangeEnd=\{symbolScaleHistory.end\}/);
   });
 

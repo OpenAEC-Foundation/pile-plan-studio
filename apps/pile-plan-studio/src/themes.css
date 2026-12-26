@@ -1,6 +1,6 @@
 /* Compatibility aliases for existing Pile Plan Studio components.
  * Shared colours and fonts live in openaec/; see openaec/README.md.
- * Based on the Blueprint Tauri template at revision 436f3d7. */
+ * The pinned package revision is recorded in openaec/manifest.json. */
 
 :root {
   --theme-font-body: var(--oa-font-body);

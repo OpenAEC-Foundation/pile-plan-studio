@@ -85,6 +85,10 @@ fn token(s: &str) -> String {
         .filter(|c| c.is_alphanumeric())
         .collect()
 }
+pub(super) fn is_cpt_source_id_header(s: &str) -> bool {
+    ["cptsourceid", "sourceid", "bronid", "sonderingbronid"].contains(&token(s).as_str())
+}
+
 pub(super) fn header_field(s: &str, role: ImportRole) -> Option<&'static str> {
     let v = token(
         s.split('[')
@@ -94,6 +98,9 @@ pub(super) fn header_field(s: &str, role: ImportRole) -> Option<&'static str> {
             .next()
             .unwrap_or(s),
     );
+    if matches!(role, ImportRole::Cpts | ImportRole::BearingCapacities) && is_cpt_source_id_header(s) {
+        return Some("id");
+    }
     if role == ImportRole::BearingCapacities && ["sond","sondnr"].contains(&v.as_str()) { return Some("id"); }
     if role == ImportRole::BearingCapacities && v == "niveau2" { return Some("tip-level"); }
     if role == ImportRole::BearingCapacities && v == "kenmerk" { return Some("pile-size"); }
@@ -359,6 +366,8 @@ pub(crate) fn inspect_table(
     let SourceTablePreview { settings, columns, .. } = &mut preview;
     if settings.columns.is_none() {
         let expected = fields(role, false);
+        let explicit_cpt_id = matches!(role, ImportRole::Cpts | ImportRole::BearingCapacities)
+            && columns.iter().any(|column| is_cpt_source_id_header(&column.header));
         let header_matches = columns
             .iter()
             .filter(|c| header_field(&c.header, role).is_some())
@@ -398,7 +407,9 @@ pub(crate) fn inspect_table(
                         expected.get(column.column - 1).copied().unwrap_or(fifth)
                     };
                     let field =
-                        if column.nonempty_count == 0 || field != "ignore" && !used.insert(field) {
+                        if column.nonempty_count == 0
+                            || field == "id" && explicit_cpt_id && !is_cpt_source_id_header(&column.header)
+                            || field != "ignore" && !used.insert(field) {
                             "ignore"
                         } else {
                             field
@@ -643,9 +654,9 @@ pub(crate) fn preview_transformed_cpts(table: &SourceTable, preview: &mut Source
     }
 }
 pub(crate) fn mapped_table(source: &ImportSource) -> Result<SourceTable, ImportError> {
-    if let Some(settings) = &source.profile_options.table {
+    if source.profile_options.table.is_some() || source.role == ImportRole::Cpts {
         let (table, sheets) = read_import_table(source)?;
-        let preview = inspect_table(&table, source.role, Some(settings), sheets);
+        let preview = inspect_table(&table, source.role, source.profile_options.table.as_ref(), sheets);
         normalize_table(&table, source.role, &preview.settings)
     } else {
         super::read_source_table(&source.file_name, source.format, &source.bytes)

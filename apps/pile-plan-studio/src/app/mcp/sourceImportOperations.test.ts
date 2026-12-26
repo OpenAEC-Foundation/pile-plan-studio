@@ -7,7 +7,7 @@ import { createSourceImportOperations } from "./sourceImportOperations.ts";
 import { SourceImportValidationError } from "./sourceImportSession.ts";
 import type { ImportSourcePreview } from "../../core/coreImportContract.ts";
 
-const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcpp", "utf8"));
+const project = canonicalProjectForTest(readFileSync("../../sample_project/sample_project.ifcx", "utf8"));
 const outcome = { status: "valid" as const, project, keys: projectTipLevelKeysForTest(project) };
 const original = createInitialProjectState(project, { initializeDefaultPiles: false }, outcome.keys);
 const marker = { project_instance_id: "project", project_revision: 1 };

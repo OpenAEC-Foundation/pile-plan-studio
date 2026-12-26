@@ -22,6 +22,7 @@ export default function AboutPanel({ hideLinks = false }: { hideLinks?: boolean 
     <p>{t("aboutPanel.description")}</p>
     <InfoCard title={PRODUCT_INFO.name} facts={[
       [t("aboutPanel.version"),IS_ALPHA_RELEASE ? `${PRODUCT_INFO.version} · ${tCommon("alphaLabel")}` : PRODUCT_INFO.version],
+      [t("aboutPanel.ifcxSchema"),PRODUCT_INFO.ifcxSchema],
       [t("aboutPanel.license"),PRODUCT_INFO.license],
     ]}/>
     <section className="bs-about-company">

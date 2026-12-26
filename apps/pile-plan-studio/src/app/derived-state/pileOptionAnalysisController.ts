@@ -1,3 +1,15 @@
+import type { ProjectState } from "../../domain/project/projectState.ts";
+
+export function analysisLoadPoints(projectState: ProjectState) {
+  const requestedIds = projectState.analysisRequest.loadPointIds;
+  if (requestedIds === null) return projectState.loadPoints;
+  // Starting this run invalidates the previous one, even for disjoint edits.
+  const requested = new Set(requestedIds);
+  return projectState.loadPoints.filter(({ id }) => requested.has(id)
+    || !projectState.pileOptionsByLoadPointId.has(id)
+    || !projectState.selectedCptsByLoadPointId.has(id));
+}
+
 export type PileOptionAnalysisOutcome<Result> =
   | { status: "applied"; result: Result }
   | { status: "failed"; error: unknown }

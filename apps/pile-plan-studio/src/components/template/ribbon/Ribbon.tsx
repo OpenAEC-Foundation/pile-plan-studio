@@ -22,6 +22,7 @@ const TABS: TabId[] = ["plan", "view"];
 interface RibbonProps {
   onFileTabClick?: () => void;
   onOpenProjectInformation?: () => void;
+  onOpenPileNumbering?: () => void;
   onOpenTaskPanel?: (panel: RightTaskPanel) => void;
   isLassoSelectionActive: boolean;
   lassoSelectionDisabled: boolean;
@@ -61,6 +62,7 @@ interface RibbonProps {
 export default function Ribbon({
   onFileTabClick,
   onOpenProjectInformation,
+  onOpenPileNumbering,
   onOpenTaskPanel,
   isLassoSelectionActive,
   lassoSelectionDisabled,
@@ -172,6 +174,8 @@ export default function Ribbon({
             <div className="ribbon-groups">
               <RibbonGroup label={t("project.overview")}>
                 <RibbonButton icon={<BlueprintIcon id="project.properties" size={24} />} label={t("project.information")} wide onClick={onOpenProjectInformation} />
+                <RibbonButton icon={<BlueprintIcon id="object.rename" size={24} />} label={common("pileNumbering.title")}
+                  wide disabled={!onOpenPileNumbering} onClick={onOpenPileNumbering} />
               </RibbonGroup>
               <RibbonGroup label={t("plan.selection")}>
                 <RibbonButton

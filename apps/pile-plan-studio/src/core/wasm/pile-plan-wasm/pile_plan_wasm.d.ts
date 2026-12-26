@@ -68,6 +68,8 @@ export function inspect_foundation_advice(request: any): any;
 
 export function inspect_pile_table(request: any): any;
 
+export function merge_project_document(opened: string, current: string, ours: string): string;
+
 export function prepare_load_point_refresh(request: any): any;
 
 export function preview_configured_pile_plan_export(request: any): any;
@@ -79,6 +81,8 @@ export function preview_load_point_group_edit(request: any): any;
 export function preview_pile_driving_file(request: any): any;
 
 export function preview_pile_driving_files(request: any): any;
+
+export function preview_pile_numbering(request: any): any;
 
 export function preview_pile_plan_import_file(request: any): any;
 
@@ -133,12 +137,14 @@ export interface InitOutput {
     readonly import_project_from_files: (a: any) => [number, number, number];
     readonly inspect_foundation_advice: (a: any) => [number, number, number];
     readonly inspect_pile_table: (a: any) => [number, number, number];
+    readonly merge_project_document: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly prepare_load_point_refresh: (a: any) => [number, number, number];
     readonly preview_configured_pile_plan_export: (a: any) => [number, number, number];
     readonly preview_import_file: (a: any) => [number, number, number];
     readonly preview_load_point_group_edit: (a: any) => [number, number, number];
     readonly preview_pile_driving_file: (a: any) => [number, number, number];
     readonly preview_pile_driving_files: (a: any) => [number, number, number];
+    readonly preview_pile_numbering: (a: any) => [number, number, number];
     readonly preview_pile_plan_import_file: (a: any) => [number, number, number];
     readonly preview_project_import_files: (a: any) => [number, number, number];
     readonly preview_revit_revision: (a: any) => [number, number, number];
@@ -150,7 +156,7 @@ export interface InitOutput {
     readonly wasmilpsession_new: () => number;
     readonly wasmilpsession_run: (a: number, b: any, c: any, d: any) => [number, number, number];
     readonly write_project_document: (a: any) => [number, number, number, number];
-    readonly wasm_bindgen_69962eb6185f1ec6___convert__closures_____invoke___wasm_bindgen_69962eb6185f1ec6___JsValue______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_f3de7fede13b2fa9___convert__closures_____invoke___wasm_bindgen_f3de7fede13b2fa9___JsValue______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;
