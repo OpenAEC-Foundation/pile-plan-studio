@@ -61,7 +61,11 @@ export function DraftNumberField({
     setDraft(value === null ? "" : String(value));
   }, [value]);
 
-  function commit() {
+  function commit(event: React.FocusEvent<HTMLInputElement>) {
+    if (event.currentTarget.validity.badInput) {
+      setDraft(value === null ? "" : String(value));
+      return;
+    }
     const committed = commitNumberDraft(draft, value, { emptyValue, max, min });
     if (committed === null) {
       setDraft("");

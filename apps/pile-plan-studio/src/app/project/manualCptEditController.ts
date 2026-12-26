@@ -7,6 +7,7 @@ export type CptEditCompletion = (state: ProjectState) => ProjectState;
 
 export type ManualCptEditDependencies = {
   currentState: () => ProjectState;
+  submit?: (changes: Parameters<typeof validateManualCptSelectionBatchCore>[0]["changes"]) => Promise<void>;
   evaluate: typeof validateManualCptSelectionBatchCore;
   commit: (update: (state: ProjectState) => ProjectState) => void;
   setPending: (pending: boolean) => void;
@@ -52,9 +53,15 @@ export function createManualCptEditController(dependencies: ManualCptEditDepende
     pending = true;
     dependencies.setPending(true);
     try {
+      const changes = [...updates].map(([load_point_id, cpt_ids]) => ({ load_point_id, cpt_ids }));
+      if (dependencies.submit) {
+        await dependencies.submit(changes);
+        if (request === generation) dependencies.commit(state => complete(cancelManualCptSelection(state)));
+        return;
+      }
       const result = await dependencies.evaluate({
         loadPointIds: captured.loadPoints.map(point => point.id), cptIds: captured.cpts.map(cpt => cpt.id),
-        changes: [...updates].map(([load_point_id, cpt_ids]) => ({ load_point_id, cpt_ids })),
+        changes,
       });
       if (!current(dependencies.currentState())) return;
       if (result.status === "blocked") { dependencies.blocked(); return; }

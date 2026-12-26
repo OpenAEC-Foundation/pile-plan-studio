@@ -1,3 +1,6 @@
+import { isTauriRuntime } from "../../core/coreTransport.ts";
+import { execute } from "../../openaec-kit/session.ts";
+import { revisionParams } from "../session/commandInputs.ts";
 import {useEffect,useRef,useState} from "react";
 import {inspectPileTableCore,previewPilePlanExportCore,previewRevitRevisionCore} from "../../core/exportRevisionCoreClient.ts";
 import {DEFAULT_CHANGE_CODES,toCoreExportPlan,type ExportColumn,type ExportOptions,type RevisionSource,type LocationDecisions,type RevitRevisionInput,type PileNumberingRule,type PileTableMapping,type PileTableInspection,type ExportPreview,type RevisionPreview} from "../../core/exportRevisionContract.ts";
@@ -22,8 +25,10 @@ export function usePilePlanExportPreview(input:PilePlanExportInput|null,options:
   const inputKey=input?JSON.stringify(toCoreExportPlan(input,true)):"";
   const sourceKey=(source:RevisionSource|null,side:"old"|"new")=>source?JSON.stringify([fileTokens.current[side],source.file_name,source.sheet_name,source.header_row]):null;
   const oldKey=sourceKey(oldSource,"old"),newKey=sourceKey(newSource,"new");
-  const oldInspection=useCorePreview(oldKey,()=>inspectPileTableCore(oldSource!));
-  const newInspection=useCorePreview(useFile?newKey:null,()=>inspectPileTableCore(newSource!));
+  const inspect = (source: RevisionSource) => isTauriRuntime()
+    ? execute("export.inspect", { source }) as Promise<PileTableInspection> : inspectPileTableCore(source);
+  const oldInspection=useCorePreview(oldKey,()=>inspect(oldSource!));
+  const newInspection=useCorePreview(useFile?newKey:null,()=>inspect(newSource!));
   // Keep interpretation controls available after an invalid sheet/header choice;
   // requests below still require a fresh successful inspection.
   const editorCache=useRef<Partial<Record<"old"|"new",{token:number;inspection:PileTableInspection}>>>({});
@@ -48,7 +53,9 @@ export function usePilePlanExportPreview(input:PilePlanExportInput|null,options:
   }
   const chosenColumns=layout?.key===layoutKey?layout.columns:inherited;
   const outputColumns=localizeExportColumns(options.include_proposals?chosenColumns:withoutProposalExportColumns(chosenColumns),headers);
-  const normal=useCorePreview(mode==="normal"&&input?JSON.stringify([contextKey,inputKey,options]):null,()=>previewPilePlanExportCore(input!,options));
+  const normal=useCorePreview(mode==="normal"&&input?JSON.stringify([contextKey,inputKey,options]):null,()=>isTauriRuntime() ? execute("export.preview", {
+    plan_id: input!.projectContext?.plan_id, size_format: input!.pileSizeFormat, options,
+  }) as Promise<ExportPreview> : previewPilePlanExportCore(input!,options));
   const normalDisplayKey=JSON.stringify([contextKey,inputKey]);
   const normalCache=useRef<{key:string;preview:ExportPreview}|null>(null);
   if(normal.result)normalCache.current={key:normalDisplayKey,preview:normal.result};
@@ -60,7 +67,9 @@ export function usePilePlanExportPreview(input:PilePlanExportInput|null,options:
     options:ruleOverride?.identity===identity?{...options,mark:{...options.mark,rule:ruleOverride.rule}}:options,
     toleranceMm:tolerance,decisions:review?.identity===identity?review.decisions:null,useDetectedNumbering:ruleOverride?.identity!==identity,
   }:null;
-  const revision=useCorePreview(request?JSON.stringify([identity,request.options,request.sourceDecisions,request.decisions,request.useDetectedNumbering,request.outputColumns,request.changeCodes]):null,()=>previewRevitRevisionCore(request!));
+  const revision=useCorePreview(request?JSON.stringify([identity,request.options,request.sourceDecisions,request.decisions,request.useDetectedNumbering,request.outputColumns,request.changeCodes]):null,()=>isTauriRuntime() ? execute("export.preview", {
+    plan_id: input?.projectContext?.plan_id, ...revisionParams(request!),
+  }) as Promise<RevisionPreview> : previewRevitRevisionCore(request!));
   const revisionCache=useRef<{key:string;preview:RevisionPreview}|null>(null);
   if(revision.result)revisionCache.current={key:comparisonIdentity,preview:revision.result};
   const revisionDisplay=revision.result??(revision.pending&&revisionCache.current?.key===comparisonIdentity?revisionCache.current.preview:null);

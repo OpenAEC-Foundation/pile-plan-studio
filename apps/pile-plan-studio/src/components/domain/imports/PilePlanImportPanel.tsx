@@ -38,7 +38,7 @@ export default function PilePlanImportPanel({
   loadPoints: LoadPoint[];
   cpts: Cpt[];
   availablePileConfigurations: PileConfigurationKey[];
-  onImportPilePlan: (patch: PilePlanImportPatch, fileName: string) => void;
+  onImportPilePlan: (patch: PilePlanImportPatch, fileName: string, file?: import("../../../app/session/commandInputs.ts").PlanFile) => void;
 }) {
   const { t } = useTranslation("backstage");
   const {t:common}=useTranslation("common");
@@ -47,7 +47,7 @@ export default function PilePlanImportPanel({
   const importWarningId = useId();
   useEffect(()=>setMatchingOpen(false),[loadPoints,cpts,availablePileConfigurations]);
   const [draft, setDraft] = useState(() => createPilePlanImportDraft<File>());
-  const { preview } = usePilePlanImportPreview({ loadPoints, cpts, availablePileConfigurations }, setDraft);
+  const { preview, fileFor } = usePilePlanImportPreview({ loadPoints, cpts, availablePileConfigurations }, setDraft);
 
   const changeFile = (file: File | null) => {
     void preview(setPilePlanImportFile(draft, file));
@@ -183,7 +183,7 @@ export default function PilePlanImportPanel({
         aria-describedby={missingPileColumns ? importWarningId : undefined}
         onClick={() => {
           if (result && draft.file && canImport) {
-            onImportPilePlan(result.patch, draft.file.name);
+            onImportPilePlan(result.patch, draft.file.name, fileFor(result));
           }
         }}
       >

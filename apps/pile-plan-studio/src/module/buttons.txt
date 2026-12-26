@@ -7,10 +7,7 @@ src/app/session/AppSession.tsx: () => applyInterfaceScale(stepInterfaceScale( us
 src/app/session/AppSession.tsx: () => applyInterfaceScale(stepInterfaceScale( userSettingsRef.current.preferences.interfaceScalePercent, 1, )) # screen scale
 src/app/session/AppSession.tsx: () => applyInterfaceScale(DEFAULT_INTERFACE_SCALE) # screen scale
 src/app/session/AppSession.tsx: event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void runStartAction(() # browser file chooser
-src/app/session/AppSession.tsx: () => void runStartAction(() => openSampleProject()) # not yet: open the bundled example and tour
-src/app/session/AppSession.tsx: () => void runStartAction(() => openSampleProject(true)) # not yet: open the bundled example and tour
 src/app/session/AppSession.tsx: removeRecentProject # manage the recent files list
-src/app/session/AppSession.tsx: (_mode, name, sources, properties) => importNewProject(name, sources, properties) # not yet: import wizard, mapped source refresh and location review
 src/app/session/AppSession.tsx: () => { if (!readOnly) startLockEditing(); } # preview the lock draft before Apply
 src/app/session/AppSession.tsx: unlockAllInDraft # preview the lock draft before Apply
 src/app/session/AppSession.tsx: symbolScaleHistory.begin # begin or end the browser slider gesture
@@ -19,32 +16,19 @@ src/app/session/AppSession.tsx: (explorerVisible) => updateWorkspaceLayout({ exp
 src/app/session/AppSession.tsx: readOnly ? undefined : setDrivingColorVisibility # gives drawing.update
 src/app/session/AppSession.tsx: (propertiesVisible) => updateWorkspaceLayout({ propertiesVisible }) # personal panel layout
 src/app/session/AppSession.tsx: (group, expanded) => updateWorkspaceLayout( group === "inputSources" ? { inputSourcesExpanded: expanded } : { pilePlansE # personal panel layout
-src/app/session/AppSession.tsx: handleDisplayedStateChange # not yet: connect the remaining panel edits individually
-src/app/session/AppSession.tsx: handleViewerSelectionChange # not yet: CPT and load point selection drafts
-src/app/session/AppSession.tsx: handleSourceLoadPointSelection # not yet: CPT and load point selection drafts
-src/app/session/AppSession.tsx: handleSourceCptSelection # not yet: CPT and load point selection drafts
-src/app/session/AppSession.tsx: clearSourceSelection # not yet: CPT and load point selection drafts
-src/app/session/AppSession.tsx: (file) => { setInitialImportSource({ role: importRoleForSource(activeSourceKind), file }); setBackstageOpen(true); } # not yet: import wizard, mapped source refresh and location review
+src/app/session/AppSession.tsx: (file) => { setInitialImportSource({ role: importRoleForSource(activeSourceKind), file }); setBackstageOpen(true); } # choose a file for the import wizard, no import until confirmation
 src/app/session/AppSession.tsx: (mode, layout) => { const next = patchUserSettings(userSettingsRef.current, { pileOptionColumns: { ...userSettingsRef.cu # personal panel layout
 src/app/session/AppSession.tsx: patch => updateWorkspaceLayout({ ...(patch.rows === undefined ? {} : { selectionOverviewRows: patch.rows }), ...(patch.c # personal panel layout
 src/app/session/AppSession.tsx: propertiesSplitRatio => updateWorkspaceLayout({ propertiesSplitRatio }) # personal panel layout
 src/app/session/AppSession.tsx: ilp.setNewPlanName # draft name and time limit passed to optimization.start
-src/app/session/AppSession.tsx: handleProjectStateChange # not yet: connect the remaining panel edits individually
 src/app/session/AppSession.tsx: seconds=>commitUserSettings(patchUserSettings(userSettingsRef.current,{optimizationTimeLimitSeconds:seconds})) # draft name and time limit passed to optimization.start
-src/app/session/AppSession.tsx: ilp.enableSkipUnsolvable # not yet: apply solver proposals and rerun options
-src/app/session/AppSession.tsx: ilp.applyProposal # not yet: apply solver proposals and rerun options
-src/app/session/AppSession.tsx: saveCptSelection # not yet: CPT and load point selection drafts
-src/app/session/AppSession.tsx: applyCptSelectionMethod # not yet: CPT and load point selection drafts
-src/app/session/AppSession.tsx: previewGroupEdit # not yet: preview a group edit
-src/app/session/AppSession.tsx: importPilePlan # not yet: import wizard, mapped source refresh and location review
-src/app/session/AppSession.tsx: async (mode, sources) => { const marker = mcpProjectMarkerRef.current!.observe(projectStateRef.current); const currentPr # not yet: import wizard, mapped source refresh and location review
-src/app/session/AppSession.tsx: async (sources, toleranceMm, decisions) => { const marker = mcpProjectMarkerRef.current!.observe(projectStateRef.current # not yet: import wizard, mapped source refresh and location review
-src/app/session/AppSession.tsx: async (sources: ImportSourceInput[], selection?: LoadPointRefreshSelection) => { if (docsSession.file?.readOnly) return # not yet: import wizard, mapped source refresh and location review
+src/app/session/AppSession.tsx: ilp.enableSkipUnsolvable # gives optimization.settings to skip unsolvable targets
+src/app/session/AppSession.tsx: ilp.applyProposal # gives optimization.settings to accept proposed limits
+src/app/session/AppSession.tsx: saveCptSelection # gives cpt.selectBatch to save the complete draft
+src/app/session/AppSession.tsx: applyCptSelectionMethod # gives cpt.selectBatch for automatic or nearest selection
+src/app/session/AppSession.tsx: previewGroupEdit # gives group.preview
 src/app/session/AppSession.tsx: async () => { await guardSave(downloadProject); } # browser download dialog
-src/app/session/AppSession.tsx: projectState.loadPoints.length > 0 ? exportCadDrawing : undefined # not yet: configured CAD export and browser CAD tab
-src/app/session/AppSession.tsx: (pileSizeFormat,options) => exportPilePlan("xlsx", pileSizeFormat,options) # not yet: configured columns and revision export
-src/app/session/AppSession.tsx: (pileSizeFormat,options) => exportPilePlan("csv", pileSizeFormat,options) # not yet: configured columns and revision export
-src/app/session/AppSession.tsx: exportRevision # not yet: configured columns and revision export
+src/app/session/AppSession.tsx: projectState.loadPoints.length > 0 ? exportCadDrawing : undefined # gives export.dxf, export.dwg, export.ifcx or export.pdf for the chosen plan
 src/app/session/AppSession.tsx: pilePlanExportOptions => { const next = patchUserSettings(userSettingsRef.current, { pilePlanExportOptions }); userSetti # personal preferences
 src/app/session/AppSession.tsx: pileSizeExportFormat => { const next = patchUserSettings(userSettingsRef.current, { pileSizeExportFormat }); userSetting # personal preferences
 src/app/session/AppSession.tsx: async () => { await projectActionRef.current?.(); } # gives file.save or file.saveAs
@@ -59,33 +43,33 @@ src/components/template/backstage/Backstage.tsx: () => void onSaveProject().then
 src/components/template/backstage/Backstage.tsx: () => void onSaveProjectAs().then(onClose) # gives file.saveAs
 src/components/template/backstage/Backstage.tsx: () => { onClose(); import("@tauri-apps/api/window").then(({ getCurrentWindow }) => getCurrentWindow().close() ); } # close the window
 src/components/template/backstage/Backstage.tsx: () => runExport(onDownloadProject) # browser download dialog
-src/components/template/backstage/Backstage.tsx: quadrant_symbols => { setQuadrantsByPlan(previous => new Map(previous).set(cadPlanId, quadrant_symbols)); closeQuadrants # not yet: configured CAD export and browser CAD tab
-src/components/template/backstage/Backstage.tsx: () => runExport(() => onExportCadDrawing(cadFormat, drawingOptions, cadPlanId)) # not yet: configured CAD export and browser CAD tab
-src/components/template/backstage/Backstage.tsx: () => runExport(() => onExportCadDrawing("pdf", drawingOptions, cadPlanId)) # not yet: configured CAD export and browser CAD tab
-src/components/template/backstage/Backstage.tsx: () => runExport(() => onOpenCadDrawing(drawingOptions, cadPlanId)) # not yet: configured CAD export and browser CAD tab
+src/components/template/backstage/Backstage.tsx: quadrant_symbols => { setQuadrantsByPlan(previous => new Map(previous).set(cadPlanId, quadrant_symbols)); closeQuadrants # gives export.dxf, export.dwg, export.ifcx or export.pdf the per-plan quadrant draft on export
+src/components/template/backstage/Backstage.tsx: () => runExport(() => onExportCadDrawing(cadFormat, drawingOptions, cadPlanId)) # gives export.dxf, export.dwg or export.ifcx
+src/components/template/backstage/Backstage.tsx: () => runExport(() => onExportCadDrawing("pdf", drawingOptions, cadPlanId)) # gives export.pdf
+src/components/template/backstage/Backstage.tsx: () => runExport(() => onOpenCadDrawing(drawingOptions, cadPlanId)) # opens the development browser's CAD viewer, desktop writes drawings with export.dxf
 src/app/supercloud/DocsSaveAsDialog.tsx # SuperCloud host file chooser
-src/components/domain/exports/CadQuadrantDialog.tsx # not yet: custom quadrant patterns for export.dwg and export.dxf
-src/components/domain/exports/ExportColumnsEditor.tsx # not yet: configurable table and revision export
-src/components/domain/exports/PilePlanExportPanel.tsx # not yet: configurable table and revision export
-src/components/domain/exports/PileTableSourceEditor.tsx # not yet: configurable table and revision export
-src/components/domain/imports/AdviceImportSources.tsx # not yet: connect mapped source imports and previews to source.*
-src/components/domain/imports/PilePlanImportPanel.tsx # not yet: connect file mapping and partial approvals to planImport.*
-src/components/domain/imports/ProjectImportPanel.tsx # not yet: connect mapped source imports and previews to source.*
-src/components/domain/imports/SourceTableEditor.tsx # not yet: connect mapped source imports and previews to source.*
-src/components/domain/location-matching/LocationMatchingCanvas.tsx # not yet: review location matches and resolve ambiguous locations
-src/components/domain/location-matching/LocationMatchingWorkspace.tsx # not yet: review location matches and resolve ambiguous locations
-src/components/domain/pile-plan-viewer/PilePlanViewer.tsx # not yet: pointer selections, inspection and filtering in the window
+src/components/domain/exports/CadQuadrantDialog.tsx # gives export.dxf, export.dwg, export.ifcx or export.pdf the chosen quadrant symbols on confirmation
+src/components/domain/exports/ExportColumnsEditor.tsx # gives export.preview the column order and formatting for export.csv and export.xlsx
+src/components/domain/exports/PilePlanExportPanel.tsx # gives export.preview and exports the reviewed options with export.csv or export.xlsx
+src/components/domain/exports/PileTableSourceEditor.tsx # gives export.inspect and export.preview the mapped revision sources
+src/components/domain/imports/AdviceImportSources.tsx # gives source.preview the chosen capacity inputs before source.create or source.apply
+src/components/domain/imports/PilePlanImportPanel.tsx # gives planImport.validate before confirming planImport.apply
+src/components/domain/imports/ProjectImportPanel.tsx # gives source.create or source.apply after review
+src/components/domain/imports/SourceTableEditor.tsx # gives source.preview the edited column mappings
+src/components/domain/location-matching/LocationMatchingCanvas.tsx # select and zoom to review possible location links
+src/components/domain/location-matching/LocationMatchingWorkspace.tsx # gives location.match or source.match the reviewed links before applying the selection
+src/components/domain/pile-plan-viewer/PilePlanViewer.tsx # pan, zoom, hover and select in the viewer
 src/components/domain/pile-plan-viewer/ViewerFocusButton.tsx # keep focus and viewport resolution in sync with the display
-src/components/domain/pile-plan-viewer/useViewerPointerInteractions.ts # not yet: pointer selections, inspection and filtering in the window
+src/components/domain/pile-plan-viewer/useViewerPointerInteractions.ts # pointer gestures and lasso selection
 src/components/domain/pile-plan-viewer/useViewerViewport.ts # keep focus and viewport resolution in sync with the display
 src/components/domain/pile-plans/Legend.tsx # gives legend.update when the draft is applied
 src/components/domain/pile-plans/LegendColorPicker.tsx # gives legend.update when the draft is applied
 src/components/domain/pile-plans/LegendColorSchemeSelect.tsx # gives legend.update when the draft is applied
 src/components/domain/pile-plans/LegendSymbolPicker.tsx # gives legend.update when the draft is applied
 src/components/domain/pile-plans/PileNumberingDialog.tsx # keep keyboard events inside this control
-src/components/domain/pile-plans/ilp-optimization/IlpCandidateSelector.tsx # not yet: connect the candidate and limit editors to optimization.settings
-src/components/domain/pile-plans/ilp-optimization/IlpOptimizationSettingsPanel.tsx # not yet: connect the candidate and limit editors to optimization.settings
-src/components/domain/pile-plans/ilp-optimization/IlpPileCountSelector.tsx # not yet: connect the candidate and limit editors to optimization.settings
+src/components/domain/pile-plans/ilp-optimization/IlpCandidateSelector.tsx # gives optimization.settings the chosen candidates on confirmation
+src/components/domain/pile-plans/ilp-optimization/IlpOptimizationSettingsPanel.tsx # gives optimization.settings and supplies scope, duration and destination to optimization.start
+src/components/domain/pile-plans/ilp-optimization/IlpPileCountSelector.tsx # gives optimization.settings the accepted pile counts
 src/components/domain/pile-plans/legend-editor/LegendConflictNotice.tsx # gives legend.update when the draft is applied
 src/components/domain/pile-plans/legend-editor/LegendEditor.tsx # gives legend.update when the draft is applied
 src/components/domain/pile-plans/legend-editor/LegendEditorItemRow.tsx # gives legend.update when the draft is applied
@@ -95,28 +79,28 @@ src/components/domain/project/UnsavedChangesDialog.tsx # keep keyboard events in
 src/components/domain/right-panel/CombinedStatusPill.tsx # keep keyboard events inside this control
 src/components/domain/right-panel/CostCatalogEditor.tsx # draft rows are local until Apply gives cost.edit
 src/components/domain/right-panel/CptAlgorithmChoice.tsx # keep keyboard events inside this control
-src/components/domain/right-panel/CptEditScope.tsx # not yet: connect draft selection and rule editors to cpt.*
-src/components/domain/right-panel/CptPanel.tsx # not yet: connect draft selection and rule editors to cpt.*
-src/components/domain/right-panel/CptSettingsPanel.tsx # not yet: connect draft selection and rule editors to cpt.*
-src/components/domain/right-panel/CptUsageButton.tsx # not yet: connect draft selection and rule editors to cpt.*
-src/components/domain/right-panel/GroupingSettingsPanel.tsx # not yet: connect automatic grouping to group.settings
-src/components/domain/right-panel/LoadPointPanel.tsx # not yet: filtering, sorting and preview controls in the load point panel
-src/components/domain/right-panel/MissingCptPopover.tsx # not yet: connect draft selection and rule editors to cpt.*
-src/components/domain/right-panel/PanelControls.tsx # not yet: shared panel fields commit through their owning editors
+src/components/domain/right-panel/CptEditScope.tsx # navigate between members of the current selection draft
+src/components/domain/right-panel/CptPanel.tsx # gives cpt.selectBatch on Save, selection previews stay local
+src/components/domain/right-panel/CptSettingsPanel.tsx # gives cpt.settings or cpt.settingsBatch according to scope
+src/components/domain/right-panel/CptUsageButton.tsx # highlight the locations that use a CPT
+src/components/domain/right-panel/GroupingSettingsPanel.tsx # gives group.settings, group.reset and drawing.update
+src/components/domain/right-panel/LoadPointPanel.tsx # gives pile.assignBatch for selected locations, otherwise inspects individual points
+src/components/domain/right-panel/MissingCptPopover.tsx # show the missing CPT details
+src/components/domain/right-panel/PanelControls.tsx # gives group.settings or cpt.settings through the owning panel on blur
 src/components/domain/right-panel/PileCapChangesPanel.tsx # proposal drafts and comparison display, confirmed edits give cap.edit
 src/components/domain/right-panel/PileCapProposalControl.tsx # proposal drafts and comparison display, confirmed edits give cap.edit
-src/components/domain/right-panel/PileDrivingChecks.tsx # not yet: import driving records, review matches and change check settings
-src/components/domain/right-panel/PileDrivingPanel.tsx # not yet: import driving records, review matches and change check settings
+src/components/domain/right-panel/PileDrivingChecks.tsx # gives driving.update the confirmed check settings
+src/components/domain/right-panel/PileDrivingPanel.tsx # gives driving.update for files and mappings, driving.status for manual decisions and reasons
 src/components/domain/right-panel/PileOptionColumns.tsx # local column layout, selection list and panel size
-src/components/domain/right-panel/RightPanel.tsx # not yet: pointer selections, inspection and filtering in the window
+src/components/domain/right-panel/RightPanel.tsx # choose a panel, expand groups or highlight members, editors listed separately
 src/components/domain/right-panel/SelectionOverview.tsx # local column layout, selection list and panel size
 src/components/domain/right-panel/SplitRightPanel.tsx # local column layout, selection list and panel size
-src/components/domain/right-panel/TechnicalAssignmentNotice.tsx # not yet: pointer selections, inspection and filtering in the window
-src/components/domain/shared/EditableTableHeading.tsx # not yet: saved presets, column mapping and input file selection
-src/components/domain/shared/NamedDefaults.tsx # not yet: saved presets, column mapping and input file selection
-src/components/domain/shared/SourceColumnPopover.tsx # not yet: saved presets, column mapping and input file selection
-src/components/domain/shared/SourceFileButton.tsx # not yet: saved presets, column mapping and input file selection
-src/components/domain/source-data/SourceDataViewer.tsx # not yet: pointer selections, inspection and filtering in the window
+src/components/domain/right-panel/TechnicalAssignmentNotice.tsx # show why a configuration could not be assigned
+src/components/domain/shared/EditableTableHeading.tsx # open the column editor and restore focus
+src/components/domain/shared/NamedDefaults.tsx # gives cost.load or legend.update when applying a preset, the personal list belongs to the user
+src/components/domain/shared/SourceColumnPopover.tsx # position and dismiss the column editor
+src/components/domain/shared/SourceFileButton.tsx # choose a local file for review without applying it
+src/components/domain/source-data/SourceDataViewer.tsx # filter the input table, highlight rows or open the import wizard
 src/components/template/ApplicationTooltip.tsx # local focus, keyboard handling and input preview
 src/components/template/InterfaceScaleNotice.tsx # local focus, keyboard handling and input preview
 src/components/template/NumericValueInput.tsx # local focus, keyboard handling and input preview

@@ -1,3 +1,5 @@
+import { mappedFiles, reviewedProject, revisionParams, type PlanFile } from "./commandInputs.ts";
+import type { ImportSummary } from "../../core/projectFile.ts";
 import { openCadStudioTab } from "../exports/openCadStudioTab.ts";
 import { exportCadDrawingCore, type CadExportOptions, type CadFormat } from "../../core/cadExportCoreClient.ts";
 import { PileCapDrawingError, prepareCadDrawing } from "../exports/prepareCadDrawing.ts";
@@ -41,8 +43,8 @@ import PileNumberingDialog from "../../components/domain/pile-plans/PileNumberin
 import { applyPileNumbers, captureNumberingScope, numberingScopeIsCurrent, type NumberingScope } from "../../domain/pile-plans/pileNumbering.ts";
 import {useIlpOptimization} from "../optimization/useIlpOptimization.ts";
 import { createProjectMarker } from "../mcp/projectMarker.ts";
-import { connectScreen, commitPanel } from "./desktopCommands.ts";
-import { execute, getState, NotNow, openText, runCommand, subscribe } from "../../openaec-kit/session.ts";
+import { connectScreen, commitPanel, submitCptSelection } from "./desktopCommands.ts";
+import { execute, getState, NotNow, runCommand, subscribe } from "../../openaec-kit/session.ts";
 import { getMarker, setImportCosts } from "../../module/module.ts";
 import { useSyncExternalStore } from "react";
 import { useMcpDerivedState } from "../mcp/useMcpDerivedState.ts";
@@ -161,7 +163,7 @@ import {
   createBrowserRecoveryWriter,
   type BrowserRecoveryStore,
 } from "../../domain/project/recovery/browserRecoveryStore.ts";
-import { createAppShortcutHandler, dispatchHistoryShortcut, releasePointerActivatedControlFocus } from "./sessionShortcuts.ts";
+import { finishField, createAppShortcutHandler, dispatchHistoryShortcut, releasePointerActivatedControlFocus } from "./sessionShortcuts.ts";
 import { DEFAULT_INTERFACE_SCALE, normalizeInterfaceScale, stepInterfaceScale } from "../../domain/settings/interfaceScale.ts";
 import { applyDesktopInterfaceScale } from "../../domain/settings/interfaceScaleRuntime.ts";
 import {
@@ -394,6 +396,30 @@ export default function AppSession({
       dispatchProject({ type: "runtime", update: next });
       return;
     }
+    if (before.loadPointGroupingSettings !== next.loadPointGroupingSettings) {
+      const previous = before.loadPointGroupingSettings;
+      const { automatic, maxEdgeDistanceM } = next.loadPointGroupingSettings;
+      if (automatic !== previous.automatic || maxEdgeDistanceM !== previous.maxEdgeDistanceM) {
+        return runCommand("group.settings", {
+          ...(automatic !== previous.automatic && { automatic }),
+          ...(maxEdgeDistanceM !== previous.maxEdgeDistanceM && { max_edge_distance_m: maxEdgeDistanceM }),
+        });
+      }
+    }
+    if (before.showLoadPointGroups !== next.showLoadPointGroups) {
+      return runCommand("drawing.update", { showLoadPointGroups: next.showLoadPointGroups });
+    }
+    if (before.ilpOptimizationSettings !== next.ilpOptimizationSettings) {
+      const previous = before.ilpOptimizationSettings;
+      const settings: Record<string, unknown> = Object.fromEntries(Object.entries(next.ilpOptimizationSettings)
+        .filter(([key, value]) => JSON.stringify(previous[key as keyof typeof previous]) !== JSON.stringify(value)));
+      if (settings.transition_weights) {
+        const previousWeights = previous.transition_weights;
+        settings.transition_weights = Object.fromEntries(Object.entries(next.ilpOptimizationSettings.transition_weights)
+          .filter(([key, value]) => previousWeights[key as keyof typeof previousWeights] !== value));
+      }
+      if (Object.keys(settings).length) return runCommand("optimization.settings", { settings });
+    }
     const identity = getMarker().project_instance_id;
     commitPanel(current => {
       if (identity !== getMarker().project_instance_id) throw new Error(t("projectEdit.projectChanged"));
@@ -420,6 +446,7 @@ export default function AppSession({
   const { pending: cptEditPending, save: saveCptSelection, applyMethod: applyCptSelectionMethod } = useManualCptSelectionEdit({
     currentState: () => projectStateRef.current,
     commit: update => commitProjectState(update),
+    submit: isDesktop && !docsSession.file?.readOnly ? submitCptSelection : undefined,
     blocked: () => showActionNotice(t("rightPanel:cpts.saveBlocked"), "error"),
     failed: () => showActionNotice(t("rightPanel:cpts.saveFailed"), "error"),
   });
@@ -830,7 +857,7 @@ export default function AppSession({
   };
 
   const guardSave = async (save: () => Promise<boolean>) => {
-    try { return await save(); }
+    try { finishField(); return await save(); }
     catch (error) { if (!(error instanceof NotNow)) saveError(error); return false; }
   };
 
@@ -866,8 +893,12 @@ export default function AppSession({
       currentScale: () => userSettingsRef.current.preferences.interfaceScalePercent,
       applyScale: applyInterfaceScale,
     });
-    window.addEventListener("keydown", handleAppShortcut);
-    return () => window.removeEventListener("keydown", handleAppShortcut);
+    window.addEventListener("keydown", handleAppShortcut, true);
+    document.addEventListener("pointerdown", finishField, true);
+    return () => {
+      window.removeEventListener("keydown", handleAppShortcut, true);
+      document.removeEventListener("pointerdown", finishField, true);
+    };
   }, [isDesktop]);
 
   const activePilePlanName = projectState.pilePlans.find(
@@ -892,12 +923,7 @@ export default function AppSession({
 
   const exportDestination = PLATFORM_BUILD ? { isDesktop: false, browser: { downloadFile: downloadBlob } } : undefined;
 
-  const generateCadFile = async (format: CadFormat, options: CadExportOptions, planId: string) => {
-    const plan = resolvePilePlanForExport(projectState, planId);
-    if (!plan) throw new Error(t("exportTools.projectChanged"));
-    let bytes: Uint8Array;
-    try {
-      const drawing = await prepareCadDrawing(projectState, plan, {
+  const cadLabels = () => ({
         piles_label: t("backstage:exportPanel.cad.piles"),
         regions_label: t("backstage:exportPanel.cad.regions"),
         unassigned_label: t("backstage:exportPanel.cad.unassigned"),
@@ -908,7 +934,14 @@ export default function AppSession({
           count: t("backstage:exportPanel.cad.legendCount"),
           cpts: t("backstage:exportPanel.cad.legendCpts"),
         },
-      }, i18n.resolvedLanguage ?? i18n.language, userSettings.preferences.pilePlanExportOptions.mark, options);
+      });
+  const generateCadFile = async (format: CadFormat, options: CadExportOptions, planId: string) => {
+    const plan = resolvePilePlanForExport(projectState, planId);
+    if (!plan) throw new Error(t("exportTools.projectChanged"));
+    let bytes: Uint8Array;
+    try {
+      const drawing = await prepareCadDrawing(projectState, plan, cadLabels(), i18n.resolvedLanguage ?? i18n.language,
+        userSettings.preferences.pilePlanExportOptions.mark, options);
       bytes = await exportCadDrawingCore(drawing, format);
     } catch (error) {
       if (error instanceof PileCapDrawingError) throw new Error(t("backstage:exportPanel.cad.proposals"));
@@ -928,6 +961,20 @@ export default function AppSession({
   };
 
   const exportCadDrawing = async (format: CadFormat, options: CadExportOptions, planId: string): Promise<void> => {
+    if (isDesktop) {
+      const params = { ...reviewedProject(), plan_id: planId, options, labels: cadLabels(), language: i18n.resolvedLanguage ?? i18n.language,
+        mark: userSettings.preferences.pilePlanExportOptions.mark };
+      if (format !== "ifcx") {
+        await execute("export." + format, params);
+        return;
+      }
+      // An IFCX drawing must use the exclusive create-new writer, even if a
+      // native save dialog would otherwise grant overwrite permission.
+      const { data } = await execute("export.ifcx", { ...params, return_bytes: true }) as { data: number[] };
+      await saveBinaryExport({ fileName: pilePlanExportFileName(resolvePilePlanForExport(projectState, planId)!.name, format),
+        mimeType: "application/json", extensions: [".ifcx"] }, Uint8Array.from(data));
+      return;
+    }
     const { fileName, bytes } = await generateCadFile(format, options, planId);
     await saveBinaryExport({
       fileName,
@@ -937,6 +984,10 @@ export default function AppSession({
   };
 
   const exportPilePlan = async (format: "xlsx" | "csv", pileSizeFormat: PileSizeExportFormat = "numeric", options?: ExportOptions): Promise<void> => {
+    if (isDesktop) {
+      await execute("export." + format, { ...reviewedProject(), plan_id: exportPlanId, size_format: pileSizeFormat, options });
+      return;
+    }
     const input = buildPilePlanExportInputForPlan(projectState, exportPlanId, pileSizeFormat, !!options);
     const bytes = options ? await exportConfiguredPilePlanCore(format, input, options) : format === "xlsx"
       ? await exportPilePlanXlsxCore(input)
@@ -958,6 +1009,10 @@ export default function AppSession({
   const exportRevision = async (format: "xlsx" | "csv", request: RevitRevisionInput, capturedContext: string): Promise<void> => {
     const currentContext = () => JSON.stringify([mcpProjectMarkerRef.current!.observe(projectStateRef.current), exportPlanIdRef.current]);
     if (currentContext() !== capturedContext) throw new Error(t("exportTools.projectChanged"));
+    if (isDesktop) {
+      await execute("export." + format, { ...reviewedProject(), plan_id: exportPlanId, ...revisionParams(request) });
+      return;
+    }
     const bytes = await exportRevitRevisionCore(format, request);
     if (currentContext() !== capturedContext) throw new Error(t("exportTools.projectChanged"));
     await saveBinaryExport({fileName:pilePlanExportFileName(`${exportPilePlanName}-changes${request.options.include_proposals && request.newPlan.hasProposals && !request.newSource ? "-proposals" : ""}`,format),
@@ -1065,7 +1120,10 @@ export default function AppSession({
     applyValidatedProjectEdit((state) => preparePileCostCatalogEdit(state, actions), false);
 
   const loadCostCatalogDefault = (catalog: PileCostSettings) =>
-    applyValidatedProjectEdit((state) => preparePileCostCatalogDefaultEdit(state, catalog));
+    isDesktop ? execute("cost.load", { items: catalog.items }).then(() => true, () => {
+      showActionNotice(t("projectEdit.failed"), "error");
+      return false;
+    }) : applyValidatedProjectEdit((state) => preparePileCostCatalogDefaultEdit(state, catalog));
 
   const handleSourceLoadPointSelection = (intent: SourceLoadPointSelection) => {
     if (projectState.loadPointLockDraft !== null || cptEditPending) return;
@@ -1091,7 +1149,11 @@ export default function AppSession({
     handleProjectStateChange({ ...projectState, ...clearReactViewerSelection(projectState) });
   };
 
-  const importPilePlan = (patch: PilePlanImportPatch, fileName: string) => {
+  const importPilePlan = (patch: PilePlanImportPatch, fileName: string, file?: PlanFile) => {
+    if (isDesktop) {
+      if (!file) throw new Error(t("projectEdit.projectChanged"));
+      return runCommand("planImport.apply", { ...file, allow_partial_import: true });
+    }
     commitProjectState((current) => applyPilePlanImportAsNewPlan(
       current,
       patch,
@@ -1507,6 +1569,9 @@ export default function AppSession({
     runCommand("optimization.start", {
       plan_id: projectState.activePilePlanId, local_only: local,
       ...(projectState.ilpOptimizationTargetScope === "all" ? {} : { target_load_point_ids: projectState.selectedLoadPointIds }),
+      limit_scope: projectState.ilpOptimizationLimitScope,
+      include_boundary_transitions: projectState.ilpIncludeBoundaryTransitions,
+      time_limit_seconds: userSettingsRef.current.preferences.optimizationTimeLimitSeconds,
       create_new_plan: projectState.ilpOptimizationCreatesPilePlan,
       ...(projectState.ilpOptimizationCreatesPilePlan && ilp.newPlanName.trim() ? { new_plan_name: ilp.newPlanName } : {}),
     });
@@ -1521,6 +1586,12 @@ export default function AppSession({
     update => {
       const marker = mcpProjectMarkerRef.current!.observe(projectStateRef.current);
       if (docsSession.file?.readOnly || marker.project_instance_id !== exportMarker.project_instance_id) return false;
+      if (isDesktop) {
+        const previous = projectStateRef.current.pileDriving ?? { files: [] };
+        const { manual_statuses: _manual, ...records } = update(previous);
+        runCommand("driving.update", { records });
+        return true;
+      }
       commitProjectState(current => {
         const previous = current.pileDriving ?? { files: [] };
         const next = update(previous);
@@ -1668,13 +1739,18 @@ export default function AppSession({
       showOpenedProject(true, true);
       return;
     }
+    if (isDesktop) {
+      await execute("project.sample");
+      showOpenedProject(true, tour);
+      showStatusMessage(t("recovery.sampleOpened"));
+      return;
+    }
     if (!await confirmProjectReplacement()) return;
     const sampleState = createInitialProjectState(sample.project, {
       initializeDefaultPiles: true,
       defaultPilePlanName: pilePlanLanguage() === "nl" ? "Basisplan" : "Base plan",
     }, sample.keys);
-    if (isDesktop) await openText(await writeProjectDocumentCore(projectDraftFromState(sampleState)), "ifcx");
-    else installOpenedProject(sampleState, null);
+    installOpenedProject(sampleState, null);
     showOpenedProject(true, tour);
     showStatusMessage(t("recovery.sampleOpened"));
   };
@@ -1740,6 +1816,16 @@ export default function AppSession({
     projectName: string | null, sources: ImportSourceInput[], properties: ProjectImportProperties | null,
   ) => {
     if (docsSession.file?.readOnly) return null;
+    if (isDesktop) {
+      const summary = await execute("source.create", {
+        sources: mappedFiles(sources), project_name: projectName ?? projectState.name,
+        pile_head_level_m: properties?.pileHeadLevelM ?? 0,
+        currency_code: properties?.currencyCode ?? userSettings.preferences.defaultCurrencyCode,
+        plan_name: pilePlanLanguage() === "nl" ? "Basisplan" : "Base plan",
+      }) as ImportSummary;
+      showOpenedProject();
+      return summary;
+    }
     if (!await confirmProjectReplacement()) return null;
     const marker = mcpProjectMarkerRef.current!.observe(projectStateRef.current);
     const imported = await importProjectFromFilesCore({
@@ -1760,10 +1846,7 @@ export default function AppSession({
       throw new Error(t("projectEdit.projectChanged"));
     }
     defaultSelectionKeepsDirtyRef.current = false;
-    if (isDesktop) {
-      await openText(await writeProjectDocumentCore(projectDraftFromState(costs.update(importedState))), "ifcx");
-      setProjectState(current => ({ ...current, defaultPileSelectionPending: true }));
-    } else replaceProjectState(costs.update(importedState));
+    replaceProjectState(costs.update(importedState));
     source.current = null;
     setProjectPath(null);
     setBrowserRecentPath(null);
@@ -2348,6 +2431,9 @@ export default function AppSession({
         importPreviewContextKey={JSON.stringify(mcpProjectMarkerRef.current!.observe(projectState))}
         storedCptTransform={storedCptCoordinateTransform(projectState.importLog)}
         onPreviewProjectImport={async (mode, sources) => {
+          if (isDesktop) return await execute("source.preview", {
+            sources: mappedFiles(sources), refresh: mode === "refresh",
+          }) as Awaited<ReturnType<typeof previewProjectImportCore>>;
           const marker = mcpProjectMarkerRef.current!.observe(projectStateRef.current);
           const currentProject = mode === "refresh" ? requireValidProjectDocument(await readProjectDocumentCore(await writeProjectDocumentCore(projectDraftFromState(projectStateRef.current)))).project : null;
           const result = await previewProjectImportCore({ sources, currentProject });
@@ -2356,6 +2442,9 @@ export default function AppSession({
           return result;
         }}
         onPrepareLoadPointRefresh={async (sources, toleranceMm, decisions) => {
+          if (isDesktop) return await execute("source.match", {
+            sources: mappedFiles(sources), tolerance_mm: toleranceMm, decisions,
+          }) as Awaited<ReturnType<typeof prepareLoadPointRefreshCore>>;
           const marker = mcpProjectMarkerRef.current!.observe(projectStateRef.current);
           const currentProject = requireValidProjectDocument(await readProjectDocumentCore(await writeProjectDocumentCore(projectDraftFromState(projectStateRef.current)))).project;
           const result = await prepareLoadPointRefreshCore({currentProject, sources, toleranceMm, decisions});
@@ -2365,6 +2454,12 @@ export default function AppSession({
         }}
         onRefreshSources={async (sources: ImportSourceInput[], selection?: LoadPointRefreshSelection) => {
           if (docsSession.file?.readOnly) return null;
+          if (isDesktop) {
+            if (selection && selection.contextKey !== JSON.stringify(mcpProjectMarkerRef.current!.observe(projectStateRef.current))) {
+              throw new Error(t("projectEdit.projectChanged"));
+            }
+            return await execute("source.apply", { ...reviewedProject(), sources: mappedFiles(sources), decisions: selection?.decisions }) as ImportSummary;
+          }
           return applyProjectRefresh({
             context: () => JSON.stringify(mcpProjectMarkerRef.current!.observe(projectStateRef.current)),
             snapshot: async () => requireValidProjectDocument(await readProjectDocumentCore(

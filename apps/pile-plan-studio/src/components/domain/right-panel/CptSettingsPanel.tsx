@@ -1,3 +1,5 @@
+import { runCommand } from "../../../openaec-kit/session.ts";
+import { isTauriRuntime } from "../../../core/coreTransport.ts";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectState } from "../../../domain/project/projectState.ts";
@@ -19,6 +21,20 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
   const [overwriteManualSelections, setOverwriteManualSelections] = useState(false);
   const selectedLoadPoints = getSelectedLoadPoints(state);
   const settingsScope = selectedLoadPoints.length === 0 ? "all" : state.cptSettingsScope;
+  function apply(patch: Parameters<typeof applyCptSelectionSettingsPatch>[1]) {
+    if (!isTauriRuntime()) return onStateChange(applyCptSelectionSettingsPatch(state, patch, overwriteManualSelections));
+    const settings = {
+      ...(patch.algorithm !== undefined && { algorithm: patch.algorithm }),
+      ...(patch.maxDistanceM !== undefined && { max_distance_m: patch.maxDistanceM }),
+      ...(patch.monopolyDistanceM !== undefined && { monopoly_distance_m: patch.monopolyDistanceM }),
+      ...(patch.maxAngleDegrees !== undefined && { max_angle_degrees: patch.maxAngleDegrees }),
+    };
+    const edit = { settings, overwrite_manual_selections: overwriteManualSelections };
+    if (settingsScope === "all") runCommand("cpt.settings", edit);
+    else runCommand("cpt.settingsBatch", {
+      changes: selectedLoadPoints.map(({ id }) => ({ load_point_id: id, ...edit })),
+    });
+  }
   const settings = getCptSelectionSettingsAggregate(state);
   const settingsLoadPoints = selectedLoadPoints;
   const manualCptCount = settingsLoadPoints.reduce(
@@ -68,7 +84,7 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
             step={1}
             suffix="m"
             value={settings.maxDistanceM}
-            onCommit={(value) => onStateChange(applyCptSelectionSettingsPatch(state, { maxDistanceM: value }, overwriteManualSelections))}
+            onCommit={(value) => apply({ maxDistanceM: value })}
           />
           <DraftNumberField variant="blueprint"
             ariaLabel={t("cptSettings.monopolyDistance")}
@@ -80,13 +96,13 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
             step={1}
             suffix="m"
             value={settings.monopolyDistanceM}
-            onCommit={(value) => onStateChange(applyCptSelectionSettingsPatch(state, { monopolyDistanceM: value }, overwriteManualSelections))}
+            onCommit={(value) => apply({ monopolyDistanceM: value })}
           />
         </SettingsGroup>
 
         <SettingsGroup title={t("cptSettings.algorithm")} variant="blueprint">
           <CptAlgorithmChoice value={settings.algorithm}
-            onChange={algorithm => onStateChange(applyCptSelectionSettingsPatch(state, { algorithm }, overwriteManualSelections))} />
+            onChange={algorithm => apply({ algorithm })} />
           <div>
             <DraftNumberField variant="blueprint"
               ariaLabel={t("cptSettings.maximumAngle")}
@@ -99,7 +115,7 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
               step={1}
               suffix="°"
               value={settings.maxAngleDegrees}
-              onCommit={(value) => onStateChange(applyCptSelectionSettingsPatch(state, { maxAngleDegrees: value }, overwriteManualSelections))}
+              onCommit={(value) => apply({ maxAngleDegrees: value })}
             />
           </div>
         </SettingsGroup>

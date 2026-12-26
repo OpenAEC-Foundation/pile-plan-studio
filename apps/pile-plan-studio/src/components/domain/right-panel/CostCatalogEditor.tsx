@@ -215,11 +215,11 @@ function CostValueField({ currencyCode, item, onEditCosts }: {
       <NumberField label={`${t("cost.costPerM3")}, ${formatNumber(item.pile_size_mm)} mm (${currencyCode})`}
         type="number" className="oa-number" min="0" step="1" value={costDraft}
         onValueChange={setCostDraft}
-        onBlur={async () => {
-          const cost = commitCostInput(costDraft);
-          if (cost === null) return setCostDraft(String(item.cost_per_m3));
+        onBlur={async event => {
+          const cost = event.currentTarget.validity.badInput ? null : commitCostInput(costDraft);
+          if (cost === null || cost === item.cost_per_m3) return setCostDraft(String(item.cost_per_m3));
           const applied = await onEditCosts([{ action: "update", pile_size_mm: item.pile_size_mm, cost_per_m3: cost }]);
-          setCostDraft(String(applied ? cost : item.cost_per_m3));
+          setCostDraft(current => current === costDraft ? String(applied ? cost : item.cost_per_m3) : current);
         }}
         onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />
     </div>

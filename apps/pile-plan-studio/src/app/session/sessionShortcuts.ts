@@ -12,11 +12,22 @@ type Dependencies = {
   applyScale: (scale: number) => void;
 };
 
+// A canvas may prevent the native focus change. Queue the field's blur
+// edit before the next action, even for Save and the native window close.
+export function finishField(event?: PointerEvent) {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)) return;
+  if (event && (event.button !== 0 || event.target === active)) return;
+  if (event?.target instanceof Node && active.closest(".oa-number-input")?.contains(event.target)) return;
+  if (!active.matches("input[type=checkbox], input[type=radio], input[type=range], input[type=file]")) active.blur();
+}
+
 export function createAppShortcutHandler(dependencies: Dependencies) {
   return (event: KeyboardEvent) => {
     const action = classifyAppShortcut(event, dependencies.isDesktop, dependencies.canOpen);
     if (!action) return;
     event.preventDefault();
+    if (action === "save" || action === "open") finishField();
     if (action === "save") {
       const save = dependencies.save();
       if (dependencies.saveInFlight.current || !save) return;

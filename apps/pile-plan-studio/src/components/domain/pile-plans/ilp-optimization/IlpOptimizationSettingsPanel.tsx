@@ -170,7 +170,8 @@ function LimitField({ label, value, maximum, onChange }: { label: string; value:
   const [invalid, setInvalid] = useState(false);
   const { t } = useTranslation("ribbon");
   useEffect(() => { setText(value === null ? "" : String(value)); setInvalid(false); }, [value]);
-  const commit = () => {
+  const commit = (event: React.FocusEvent<HTMLInputElement>) => {
+    if (event.currentTarget.validity.badInput) { setInvalid(true); return; }
     const parsed = text.trim() === "" ? null : parseScaledDecimal(text, 0);
     const valid = text.trim() === "" || (parsed !== null && parsed > 0);
     setInvalid(!valid);
