@@ -304,3 +304,24 @@ test("mapped import, matching, custom export and driving records use one documen
   await run("driving.status", { load_point_ids: [point.id], status: null });
   assert.equal(getProject().pileDriving, undefined);
 });
+
+test("510 configurations can be selected and retained when changing another setting", async () => {
+  await create();
+  await run("cpt.edit", { actions: [{ action: "add", item: { id: 1, name: "A", x_mm: 0, y_mm: 0 } }] });
+  const custom_configurations = Array.from({ length: 510 }, (_, i) => ({
+    pile_size_mm: 300 + 10 * (i % 10), pile_tip_level_mm: -10000 - 100 * Math.floor(i / 10),
+  }));
+  for (const batch of [custom_configurations.slice(0, 300), custom_configurations.slice(300)]) {
+    await run("advice.edit", { actions: batch.map(({ pile_size_mm, pile_tip_level_mm }) => ({
+      action: "add", item: { cpt_id: 1, pile_size_mm, pile_tip_level_m: pile_tip_level_mm / 1000, frd_kn: 700 },
+    })) });
+  }
+  await run("optimization.settings", { settings: { candidate_source: "custom", custom_configurations } });
+  await open(write("ifcx"), "ifcx");
+  await run("optimization.settings", { settings: { max_utilization: 0.9 } });
+  assert.equal(getProject().ilpOptimizationSettings.custom_configurations?.length, 510);
+  assert.equal(getProject().ilpOptimizationSettings.max_utilization, 0.9);
+  for (const extra of [custom_configurations[0], { pile_size_mm: 999, pile_tip_level_mm: -10000 }]) {
+    await assert.rejects(run("optimization.settings", { settings: { custom_configurations: [...custom_configurations, extra] } }));
+  }
+});
