@@ -37,7 +37,9 @@ describe("Plan and View ribbon", () => {
     assert.match(source, /onLoadPointGroupVisibilityChange/);
     assert.match(source, /view\.showGroups/);
     assert.match(app, /showLoadPointGroups=\{projectState\.showLoadPointGroups\}/);
-    assert.match(app, /showLoadPointGroups,\s*\}\)/);
+    assert.match(app, /onLoadPointGroupVisibilityChange=\{\(showLoadPointGroups\) => updateDrawing\(\{ showLoadPointGroups \}\)\}/);
+    assert.match(app, /runCommand\("drawing\.update", \{ \.\.\.other, \.\.\.viewerUtilizationSettings \}\)/);
+    assert.match(app, /else commitProjectState\(current => \(\{ \.\.\.current, \.\.\.patch \}\)\)/);
   });
 
   it("keeps the tip-level region subject intact above its toggle action", () => {

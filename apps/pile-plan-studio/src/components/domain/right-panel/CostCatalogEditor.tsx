@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDraft } from "../../../openaec-kit/useDraft.ts";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BearingCapacity, PileCostSettings, PileCostSettingsItem } from "../../../core/projectTypes.ts";
 import { partitionPileCostItems } from "../../../domain/pile-plans/pileCostCatalog.ts";
@@ -96,7 +97,7 @@ export default function CostCatalogEditor({
       }}>
         <Panel className="oa-app cost-settings-panel cost-settings-blueprint" title={t("cost.title")}
           actions={<IconButton small icon="ui.close" label={t("actions.close")} onClick={onClose} />}>
-          <fieldset className="cost-catalog-scroll" disabled={pending}>
+          <div className="cost-catalog-scroll">
             <p className="cost-settings-subtitle oa-secondary">{t("cost.subtitle")}</p>
             {error && <p className="cost-settings-error" role="alert">{error}</p>}
             <SettingsGroup title={t("cost.projectSizes")} variant="blueprint">
@@ -107,15 +108,16 @@ export default function CostCatalogEditor({
                 </div>
               )}
               <CostTable label={t("cost.projectSizes")} currencyCode={currencyCode} items={used}
-                usedPileSizes={usedPileSizes} onEditCosts={editCosts} />
+                usedPileSizes={usedPileSizes} pending={pending} onEditCosts={editCosts} />
             </SettingsGroup>
 
             <details className="blueprint-settings-group cost-other-sizes">
               <summary>{t("cost.otherSizes", { count: other.length })}</summary>
               <CostTable label={t("cost.otherSizes", { count: other.length })} currencyCode={currencyCode} items={other}
-                usedPileSizes={usedPileSizes} onEditCosts={editCosts} />
+                usedPileSizes={usedPileSizes} pending={pending} onEditCosts={editCosts} />
             </details>
 
+            <fieldset className="cost-catalog-actions" disabled={pending}>
             <SettingsGroup title={t("cost.addSize")} variant="blueprint">
               <div className="cost-add-grid">
                 <div className="cost-field-with-unit">
@@ -158,14 +160,16 @@ export default function CostCatalogEditor({
                 <p className="oa-secondary">{t("cost.builtInSourceDescription")}</p>
               </div>
             </SettingsGroup>
-          </fieldset>
+            </fieldset>
+          </div>
         </Panel>
       </div>
     </OpenAECProvider>
   );
 }
 
-function CostTable({ label, currencyCode, items, usedPileSizes, onEditCosts }: {
+function CostTable({ label, currencyCode, items, usedPileSizes, pending, onEditCosts }: {
+  pending: boolean;
   label: string;
   currencyCode: string;
   items: PileCostSettingsItem[];
@@ -179,12 +183,12 @@ function CostTable({ label, currencyCode, items, usedPileSizes, onEditCosts }: {
     const used = usedPileSizes.has(item.pile_size_mm);
     return {
       size,
-      shape: <Select label={`${t("cost.shape")}, ${size}`} value={item.shape} options={shapeOptions(t)}
+      shape: <Select disabled={pending} label={`${t("cost.shape")}, ${size}`} value={item.shape} options={shapeOptions(t)}
         onChange={event => { void onEditCosts([{ action: "update", pile_size_mm: item.pile_size_mm,
           shape: event.currentTarget.value === "round" ? "round" : "square" }]); }} />,
-      cost: <CostValueField item={item} currencyCode={currencyCode} onEditCosts={onEditCosts} />,
+      cost: <CostValueField pending={pending} item={item} currencyCode={currencyCode} onEditCosts={onEditCosts} />,
       remove: <IconButton small className="cost-remove-button" icon="ui.close"
-        label={`${t("cost.removeSize")}, ${size}`} disabled={used}
+        label={`${t("cost.removeSize")}, ${size}`} disabled={used || pending}
         title={used ? t("cost.inUse") : t("cost.removeSize")}
         onClick={() => { void onEditCosts([{ action: "remove", pile_size_mm: item.pile_size_mm }]); }} />,
     };
@@ -201,27 +205,25 @@ function CostTable({ label, currencyCode, items, usedPileSizes, onEditCosts }: {
   );
 }
 
-function CostValueField({ currencyCode, item, onEditCosts }: {
+function CostValueField({ currencyCode, item, pending, onEditCosts }: {
+  pending: boolean;
   currencyCode: string;
   item: PileCostSettingsItem;
   onEditCosts: (actions: CostCatalogAction[]) => Promise<boolean>;
 }) {
   const { t } = useTranslation("rightPanel");
-  const [costDraft, setCostDraft] = useState(String(item.cost_per_m3));
-  useEffect(() => setCostDraft(String(item.cost_per_m3)), [item.cost_per_m3]);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { onChange, ...draft } = useDraft({
+    of: item.pile_size_mm, shown: String(item.cost_per_m3),
+    valid: text => !inputRef.current?.validity.badInput && (commitCostInput(text) ?? -1) >= 0,
+    commit: text => onEditCosts([{ action: "update", pile_size_mm: item.pile_size_mm, cost_per_m3: Number(text) }]),
+  });
   return (
     <div className="cost-table-value">
       <span className="oa-secondary">{currencyCode}</span>
       <NumberField label={`${t("cost.costPerM3")}, ${formatNumber(item.pile_size_mm)} mm (${currencyCode})`}
-        type="number" className="oa-number" min="0" step="1" value={costDraft}
-        onValueChange={setCostDraft}
-        onBlur={async event => {
-          const cost = event.currentTarget.validity.badInput ? null : commitCostInput(costDraft);
-          if (cost === null || cost === item.cost_per_m3) return setCostDraft(String(item.cost_per_m3));
-          const applied = await onEditCosts([{ action: "update", pile_size_mm: item.pile_size_mm, cost_per_m3: cost }]);
-          setCostDraft(current => current === costDraft ? String(applied ? cost : item.cost_per_m3) : current);
-        }}
-        onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+        type="number" className="oa-number" min="0" step="1"
+        {...draft} readOnly={pending} inputRef={inputRef} onValueChange={onChange} />
     </div>
   );
 }

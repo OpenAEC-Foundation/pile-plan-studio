@@ -1,4 +1,5 @@
 import { flushSync } from "react-dom";
+import { giveDrafts } from "../../openaec-kit/draft.ts";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { classifyAppShortcut } from "../../domain/workspace/appShortcuts.ts";
 import { DEFAULT_INTERFACE_SCALE, stepInterfaceScale } from "../../domain/settings/interfaceScale.ts";
@@ -24,22 +25,20 @@ export function trackFieldEdit<T>(edit: Promise<T>) {
 }
 
 export async function finishPendingFields() {
-  finishField();
-  while (pending.size) await Promise.all(pending);
+  for (;;) {
+    flushSync(() => giveDrafts());
+    if (!pending.size) return;
+    await Promise.all(pending);
+  }
 }
 
-// A canvas may prevent the native focus change. Queue the field's blur
-// edit before the next action, even for Save and the native window close.
+// A canvas can prevent a native focus change. A stepper still belongs to
+// the field under edit, so it must not submit an intermediate number.
 export function finishField(event?: PointerEvent) {
   const active = document.activeElement;
-  if (!(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)) return;
   if (event && (event.button !== 0 || event.target === active)) return;
-  if (event?.target instanceof Node && active.closest(".oa-number-input")?.contains(event.target)) return;
-  if (!active.matches("input[type=checkbox], input[type=radio], input[type=range], input[type=file]")) {
-    // Blur consumes the draft. Publish React state before reading a save
-    // callback or letting another command inspect the project.
-    flushSync(() => active.blur());
-  }
+  if (event?.target instanceof Node && active?.closest(".oa-number-input")?.contains(event.target)) return;
+  flushSync(() => giveDrafts());
 }
 
 export function createAppShortcutHandler(dependencies: Dependencies) {
@@ -47,7 +46,7 @@ export function createAppShortcutHandler(dependencies: Dependencies) {
     const action = classifyAppShortcut(event, dependencies.isDesktop, dependencies.canOpen);
     if (!action) return;
     event.preventDefault();
-    if (action === "save" || action === "open") finishField();
+    if (!dependencies.isDesktop && (action === "save" || action === "open")) finishField();
     if (action === "save") {
       const save = dependencies.save();
       if (dependencies.saveInFlight.current || !save) return;

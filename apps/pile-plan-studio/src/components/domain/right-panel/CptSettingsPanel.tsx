@@ -1,5 +1,4 @@
 import { execute } from "../../../openaec-kit/session.ts";
-import { trackFieldEdit } from "../../../app/session/sessionShortcuts.ts";
 import { isTauriRuntime } from "../../../core/coreTransport.ts";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,6 +22,7 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
   const [overwriteManualSelections, setOverwriteManualSelections] = useState(false);
   const selectedLoadPoints = getSelectedLoadPoints(state);
   const settingsScope = selectedLoadPoints.length === 0 ? "all" : state.cptSettingsScope;
+  const scope = settingsScope === "all" ? "all" : JSON.stringify(selectedLoadPoints.map(point => point.id));
   function apply(patch: Parameters<typeof applyCptSelectionSettingsPatch>[1]) {
     if (!isTauriRuntime()) return onStateChange(applyCptSelectionSettingsPatch(state, patch, overwriteManualSelections));
     const settings = {
@@ -37,7 +37,7 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
       : execute("cpt.settingsBatch", {
         changes: selectedLoadPoints.map(({ id }) => ({ load_point_id: id, ...edit })),
       });
-    void trackFieldEdit(command).catch(reason => setError(reason instanceof Error ? reason.message : String(reason)));
+    void command.catch(reason => setError(reason instanceof Error ? reason.message : String(reason)));
   }
   const settings = getCptSelectionSettingsAggregate(state);
   const settingsLoadPoints = selectedLoadPoints;
@@ -79,7 +79,7 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
         </SettingsGroup>
 
         <SettingsGroup title={t("cptSettings.distances")} variant="blueprint">
-          <DraftNumberField variant="blueprint"
+          <DraftNumberField variant="blueprint" of={scope}
             ariaLabel={t("cptSettings.maxDistance")}
             emptyValue={0}
             helpText={t("cptSettings.maxDistanceHelp")}
@@ -91,7 +91,7 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
             value={settings.maxDistanceM}
             onCommit={(value) => apply({ maxDistanceM: value })}
           />
-          <DraftNumberField variant="blueprint"
+          <DraftNumberField variant="blueprint" of={scope}
             ariaLabel={t("cptSettings.monopolyDistance")}
             emptyValue={0}
             helpText={t("cptSettings.monopolyDistanceHelp")}
@@ -109,7 +109,7 @@ export default function CptSettingsPanel({ state, onStateChange, onClose }: CptS
           <CptAlgorithmChoice value={settings.algorithm}
             onChange={algorithm => apply({ algorithm })} />
           <div>
-            <DraftNumberField variant="blueprint"
+            <DraftNumberField variant="blueprint" of={scope}
               ariaLabel={t("cptSettings.maximumAngle")}
               disabled={settings.algorithm !== null && settings.algorithm !== "maximum-angle"}
               emptyValue={1}

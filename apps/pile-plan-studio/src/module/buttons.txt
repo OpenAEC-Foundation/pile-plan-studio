@@ -62,6 +62,8 @@ src/components/domain/pile-plan-viewer/PilePlanViewer.tsx # pan, zoom, hover and
 src/components/domain/pile-plan-viewer/ViewerFocusButton.tsx # keep focus and viewport resolution in sync with the display
 src/components/domain/pile-plan-viewer/useViewerPointerInteractions.ts # pointer gestures and lasso selection
 src/components/domain/pile-plan-viewer/useViewerViewport.ts # keep focus and viewport resolution in sync with the display
+src/components/domain/pile-plans/PilePlanExplorer.tsx: () => { draft.onBlur(); close(); } # gives plan.rename through the draft on leaving the field
+src/components/domain/pile-plans/PilePlanExplorer.tsx: event => { draft.onKeyDown(event); if (event.key === "Escape" || event.key === "Enter") close(); } # gives plan.rename on Enter and cancels on Escape
 src/components/domain/pile-plans/Legend.tsx # gives legend.update when the draft is applied
 src/components/domain/pile-plans/LegendColorPicker.tsx # gives legend.update when the draft is applied
 src/components/domain/pile-plans/LegendColorSchemeSelect.tsx # gives legend.update when the draft is applied
@@ -107,7 +109,6 @@ src/components/template/NumericValueInput.tsx # local focus, keyboard handling a
 src/components/template/backstage/AboutPanel.tsx # window controls and external links
 src/components/template/feedback/FeedbackDialog.tsx # personal feedback and screen capture require a person
 src/components/template/ribbon/Ribbon.tsx # ribbon mode and native keyboard handling
-src/components/template/ribbon/RibbonNumericValue.tsx # local focus, keyboard handling and input preview
 src/components/template/ribbon/UtilizationRangeSlider.tsx # local focus, keyboard handling and input preview
 src/components/template/settings/SettingsDialog.tsx # personal preferences, agent permission and folder choices belong to the person
 src/openaec/react/src/feedback-studio.tsx # personal feedback and screen capture require a person

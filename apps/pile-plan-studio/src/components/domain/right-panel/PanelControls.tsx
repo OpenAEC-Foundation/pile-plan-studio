@@ -1,5 +1,6 @@
 import {useLoadDirection} from "../../../app/derived-state/LoadDirectionContext.tsx";
-import { useEffect, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useDraft } from "../../../openaec-kit/useDraft.ts";
 import { useTranslation } from "react-i18next";
 import type { ProjectState } from "../../../domain/project/projectState.ts";
 import { switchRightPanelMode, type RightPanelMode } from "../../../domain/workspace/selectionState.ts";
@@ -27,6 +28,7 @@ export function SettingsGroup({ title, muted = false, variant, children }: {
 }
 
 export function DraftNumberField({
+  of = "project",
   ariaLabel,
   disabled = false,
   emptyValue,
@@ -41,6 +43,7 @@ export function DraftNumberField({
   value,
   variant,
 }: {
+  of?: string;
   ariaLabel: string;
   disabled?: boolean;
   emptyValue: number;
@@ -55,26 +58,16 @@ export function DraftNumberField({
   value: number | null;
   variant?: "blueprint";
 }) {
-  const [draft, setDraft] = useState(value === null ? "" : String(value));
-
-  useEffect(() => {
-    setDraft(value === null ? "" : String(value));
-  }, [value]);
-
-  function commit(event: React.FocusEvent<HTMLInputElement>) {
-    if (event.currentTarget.validity.badInput) {
-      setDraft(value === null ? "" : String(value));
-      return;
-    }
-    const committed = commitNumberDraft(draft, value, { emptyValue, max, min });
-    if (committed === null) {
-      setDraft("");
-      return;
-    }
-
-    setDraft(String(committed));
-    if (committed !== value) onCommit(committed);
-  }
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { onChange, ...draft } = useDraft({
+    of, shown: value === null ? "" : String(value),
+    valid: text => !inputRef.current?.validity.badInput && (text === "" ||
+      (Number.isFinite(Number(text)) && Number(text) >= (min ?? -Infinity) && Number(text) <= (max ?? Infinity))),
+    commit(text) {
+      const committed = commitNumberDraft(text, value, { emptyValue, max, min });
+      if (committed !== null) onCommit(committed);
+    },
+  });
 
   if (variant === "blueprint") {
     return (
@@ -89,11 +82,8 @@ export function DraftNumberField({
           max={max}
           step={step}
           placeholder={placeholder}
-          value={draft}
+          {...draft} inputRef={inputRef} onValueChange={onChange}
           help={helpText}
-          onValueChange={setDraft}
-          onBlur={commit}
-          onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
         />
         <span className="blueprint-number-unit oa-secondary">{suffix}</span>
       </div>
@@ -121,12 +111,7 @@ export function DraftNumberField({
         min={min}
         placeholder={placeholder}
         step={step}
-        value={draft}
-        onBlur={commit}
-        onValueChange={setDraft}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-        }}
+        {...draft} inputRef={inputRef} onValueChange={onChange}
       />
       <span className="settings-number-unit">{suffix}</span>
     </label>

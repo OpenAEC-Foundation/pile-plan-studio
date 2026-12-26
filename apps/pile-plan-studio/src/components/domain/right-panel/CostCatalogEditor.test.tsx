@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import { createSiteMcpTools } from "../../../app/supercloud/siteMcpTools.ts";
+import { trackFieldEdit } from "../../../app/session/sessionShortcuts.ts";
 import CostCatalogEditor from "./CostCatalogEditor.tsx";
 import { projectFixture } from "../../../test/projectFixture.ts";
 import type { ComponentProps } from "react";
@@ -33,12 +35,15 @@ test("row drafts commit on blur, roll back rejected edits and synchronize restor
   fireEvent.change(price, { target: { value: "600" } });
   expect(p.onEditCosts).not.toHaveBeenCalled();
   fireEvent.blur(price);
-  await waitFor(() => expect(price.value).toBe("545"));
+  await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+  expect(price.value).toBe("545");
   expect(p.onEditCosts).toHaveBeenLastCalledWith([{ action: "update", pile_size_mm: 290, cost_per_m3: 600 }]);
   fireEvent.change(price, { target: { value: "620" } });
   act(() => price.focus());
   fireEvent.keyDown(price, { key: "Enter" });
-  await waitFor(() => expect(price.value).toBe("620"));
+  await waitFor(() => expect(p.onEditCosts).toHaveBeenLastCalledWith([{ action: "update", pile_size_mm: 290, cost_per_m3: 620 }]));
+  view.rerender(<CostCatalogEditor {...p} settings={{ ...p.settings, items: p.settings.items.map(item => ({ ...item, cost_per_m3: 620 })) }} />);
+  expect(price.value).toBe("620");
   view.rerender(<CostCatalogEditor {...p} settings={{ ...p.settings, items: p.settings.items.map(item => ({ ...item, cost_per_m3: 500 })) }} />);
   expect(price.value).toBe("500");
   expect(p.settings.items[0].cost_per_m3).toBe(545);
@@ -91,4 +96,25 @@ test("catalog activation keys do not reach viewer shortcuts, while Undo remains 
   expect(keyDown).not.toHaveBeenCalled();
   fireEvent.keyDown(add, { key: "z", ctrlKey: true });
   expect(keyDown).toHaveBeenCalledOnce();
+});
+
+test("an embedded read waits for cost validation without disabling the focused price", async () => {
+  const p = props();
+  let resolve!: (accepted: boolean) => void;
+  p.onEditCosts.mockImplementation(() => trackFieldEdit(new Promise<boolean>(done => { resolve = done; })));
+  render(<CostCatalogEditor {...p} />);
+  const price = screen.getByRole("spinbutton", { name: "Cost per m³, 290 mm (EUR)" });
+  price.focus();
+  fireEvent.change(price, { target: { value: "642" } });
+  const dispatch = vi.fn(async () => JSON.stringify({ result: { structuredContent: {} } }));
+  const site = createSiteMcpTools(dispatch);
+  let read!: Promise<unknown>;
+  act(() => { read = site.run("pileplan_project_overview"); });
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(price.matches(":disabled")).toBe(false);
+  expect(document.activeElement).toBe(price);
+  await act(async () => { resolve(true); await read; });
+  expect(dispatch).toHaveBeenCalledOnce();
+  fireEvent.blur(price);
+  expect(p.onEditCosts).toHaveBeenCalledExactlyOnceWith([{ action: "update", pile_size_mm: 290, cost_per_m3: 642 }]);
 });

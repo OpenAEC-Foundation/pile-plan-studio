@@ -1,3 +1,5 @@
+import { createSiteMcpTools } from "../supercloud/siteMcpTools.ts";
+import { useDraft } from "../../openaec-kit/useDraft.ts";
 import { useState } from "react";
 import { act, fireEvent, render } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
@@ -56,14 +58,19 @@ test("pointer activation releases control focus but preserves focus in text edit
   expect(document.activeElement).toBe(input);
 });
 
+function Draft({ commit }: { commit: (text: string) => void }) {
+  const draft = useDraft({ of: "distance", shown: "old", commit });
+  return <input {...draft} />;
+}
+
 test.each(["save", "close", "canvas", "blur"])("commit the focused field once before %s", async action => {
   const events: string[] = [];
   const screen = render(<div onKeyDown={event => event.stopPropagation()}>
-    <input defaultValue="old" onBlur={event => events.push(event.currentTarget.value)} />
+    <Draft commit={text => events.push(text)} />
     <canvas onPointerDown={event => event.preventDefault()} />
   </div>);
   const field = screen.getByDisplayValue("old");
-  const handler = createAppShortcutHandler({ isDesktop: true, saveInFlight: { current: false },
+  const handler = createAppShortcutHandler({ isDesktop: false, saveInFlight: { current: false },
     save: () => async () => { events.push("save"); }, open: () => null, currentScale: () => 100, applyScale: vi.fn() });
   window.addEventListener("keydown", handler, true);
   document.addEventListener("pointerdown", finishField, true);
@@ -71,7 +78,7 @@ test.each(["save", "close", "canvas", "blur"])("commit the focused field once be
     field.focus();
     fireEvent.change(field, { target: { value: "edited" } });
     if (action === "save") fireEvent.keyDown(field, { key: "s", ctrlKey: true });
-    if (action === "close") { finishField(); events.push("close"); }
+    if (action === "close") { await act(finishPendingFields); events.push("close"); }
     if (action === "canvas") fireEvent.pointerDown(screen.container.querySelector("canvas")!, { button: 0 });
     if (action === "blur") field.blur();
     expect(events).toEqual(["edited", ...(["save", "close"].includes(action) ? [action] : [])]);
@@ -104,6 +111,9 @@ test("stepping inside an edited distance stays one commit and bad native input c
     Object.defineProperty(field, "validity", { value: { badInput: true } });
     act(() => finishField());
     expect(commit).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe("");
+    fireEvent.blur(field);
     expect(field.value).toBe("3");
   } finally {
     document.removeEventListener("pointerdown", finishField, true);
@@ -156,7 +166,7 @@ test("Save waits for asynchronous validation even if a pointer has already blurr
   expect(snapshots).toEqual([200]);
 });
 
-test.each(["assistant", "close"])("%s waits for one field command, including on a second before call", async action => {
+test.each(["assistant", "close"])("%s waits for one field command, even when the session checks again", async action => {
   const changes: string[] = [];
   let distance = "1.2";
   const mayDrop = vi.fn(async () => false);
@@ -176,14 +186,54 @@ test.each(["assistant", "close"])("%s waits for one field command, including on 
         return distance;
       },
     },
-    before: finishPendingFields, mayDrop, say: vi.fn(),
+    mayDrop, say: vi.fn(),
   });
-  const screen = render(<input defaultValue="7.5" onBlur={event => trackFieldEdit(execute("test.write", { distance: event.currentTarget.value }))} />);
-  screen.getByRole("textbox").focus();
+  const screen = render(<Draft commit={distance => execute("test.write", { distance })} />);
+  const field = screen.getByRole("textbox");
+  field.focus();
+  fireEvent.change(field, { target: { value: "7.5" } });
   if (action === "assistant") expect(await execute("test.read", {}, "assistant")).toBe("7.5");
   else {
     expect(await mayClose()).toBe(false);
     expect(mayDrop).toHaveBeenCalledOnce();
   }
+  expect(document.activeElement).toBe(field);
+  fireEvent.blur(field);
   expect(changes).toEqual(["7.5"]);
+});
+
+test("embedded assistant reads the latest typed distance and can change it without a stale blur", async () => {
+  const writes: number[] = [];
+  let distance = 1.2;
+  let change!: (next: number) => void;
+  function Panel() {
+    const [value, set] = useState(1.2);
+    distance = value;
+    change = set;
+    return <DraftNumberField variant="blueprint" ariaLabel="Distance" label="Distance"
+      value={value} emptyValue={0} step={0.1} min={0} suffix="m" onCommit={next => { writes.push(next); set(next); }} />;
+  }
+  const screen = render(<Panel />);
+  const tools = createSiteMcpTools(async body => {
+    if (JSON.parse(body).params.name === "pile_set_grouping_settings") change(8);
+    return JSON.stringify({ result: { structuredContent: { distance } } });
+  });
+  const field = screen.getByRole("spinbutton") as HTMLInputElement;
+  field.focus();
+  fireEvent.change(field, { target: { value: "7.5" } });
+  await act(async () => { expect(await tools.run("pileplan_project_overview")).toEqual({ distance: 7.5 }); });
+  expect(document.activeElement).toBe(field);
+  await act(async () => { await tools.run("pileplan_set_grouping_settings", { max_edge_distance_m: 8 }); });
+  expect(field.value).toBe("8");
+  fireEvent.blur(field);
+  expect(writes).toEqual([7.5]);
+});
+
+test("a typed edit is handed over when the panel unmounts without blur", () => {
+  const commit = vi.fn();
+  const screen = render(<DraftNumberField variant="blueprint" ariaLabel="Distance" label="Distance"
+    value={1} emptyValue={0} step={0.1} min={0} suffix="m" onCommit={commit} />);
+  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "7.5" } });
+  screen.unmount();
+  expect(commit).toHaveBeenCalledExactlyOnceWith(7.5);
 });

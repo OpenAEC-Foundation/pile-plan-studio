@@ -1,3 +1,4 @@
+import { finishPendingFields } from "../session/sessionShortcuts.ts";
 import { SITE_TOOL_SCHEMAS } from "../mcp/protocol.ts";
 
 const DESKTOP_TOOLS = new Set([
@@ -31,6 +32,7 @@ export function createSiteMcpTools(dispatch: (body: string) => Promise<string>) 
       const tool = siteTools.get(name);
       if (!tool) throw new Error("unknown_tool");
       if (DESKTOP_TOOLS.has(tool.name)) throw new Error("niet_in_browser: " + name);
+      await finishPendingFields();
       const body = await dispatch(JSON.stringify({
         jsonrpc: "2.0", id: 1, method: "tools/call",
         params: { name: tool.name, arguments: args },

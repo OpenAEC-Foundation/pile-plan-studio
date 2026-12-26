@@ -1,5 +1,4 @@
 import { cancelManualCptSelection } from "../../domain/cpt-selection/cptSettingsModel.ts";
-import { finishPendingFields } from "./sessionShortcuts.ts";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { startAgent } from "../../openaec-kit/agent.ts";
 import {
@@ -43,7 +42,6 @@ export function commitPanel(apply: (current: ProjectState) => ProjectState, typi
 
 export async function connectScreen(screen: Screen) {
   await startSession({
-    before: finishPendingFields,
     commands: [...commands as Command[], panelEdit, { ...panelEdit, id: "editor.type", typing: true }],
     module: { ...module, async run(id: string, params: Params) {
       if (id === "editor.commit" || id === "editor.type") {
