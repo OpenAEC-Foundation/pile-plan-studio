@@ -31,6 +31,13 @@ test("build, validate, save and reopen the project through commands", async () =
   await change("group.join", { load_point_ids: [1, 2] });
   await change("pile.assign", { plan_id, load_point_id: 1, pile_size_mm: 350, pile_tip_level_mm: -12000 });
   await change("pile.lock", { plan_id, load_point_id: 2, locked: true });
+  await change("drawing.update", { showGrid: false, symbolScalePercent: 120, maximum: 0.9 });
+  await change("pile.number", { mode: "renumber", start: "01", prefix: "A" });
+  assert.equal(getProject().pilePlans[0].revitMarksByLoadPoint?.size, 2);
+  await change("cap.edit", { proposal: { load_point_ids: [1, 2], pile_count: 2, quarter_turns: 0, configuration: null } });
+  await change("cap.reset", {});
+  await change("plan.create", {});
+  await change("plan.delete", { plan_id: getProject().activePilePlanId });
   await change("plan.duplicate", { plan_id });
   await change("plan.rename", { plan_id, name: "First" });
   assert.equal(getProject().pilePlans.length, 2);

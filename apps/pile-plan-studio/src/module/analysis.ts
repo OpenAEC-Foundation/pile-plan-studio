@@ -12,7 +12,7 @@ export async function snapshot(state: ProjectState, marker: ProjectMarkerValue, 
     state, marker, groups: { ...groups, pending: false, error: null },
     calculateCost: calculatePileCostCore, assessGroupAssignments: assessLoadPointGroupAssignmentsCore,
   };
-  if (!id.startsWith("export.") && !["project.overview", "loadPoint.get", "pile.options", "project.assess",
+  if (!id.startsWith("export.") && !["plan.create", "project.overview", "loadPoint.get", "pile.options", "project.assess",
     "pile.assign", "pile.assignBatch", "optimization.start", "optimization.settings", "plan.configurations"].includes(id)) return result;
   const analysis = await calculatePileOptionAnalysisCore({
     loadPoints: state.loadPoints, cpts: state.cpts, bearingCapacities: state.bearingCapacities,

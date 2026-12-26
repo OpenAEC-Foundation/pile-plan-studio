@@ -56,9 +56,7 @@ use analysis_transport::run_analysis_payload;
 mod dispatch_tests;
 mod ilp_optimization;
 mod ilp_worker;
-mod mcp_bridge;
 use ilp_optimization::{cancel_ilp_optimization, ilp_optimize, IlpJobs};
-use mcp_bridge::{mcp_bridge_start, mcp_bridge_stop, McpBridgeState};
 
 const PROJECT_OPEN_REQUESTED_EVENT: &str = "project-open-requested";
 
@@ -516,16 +514,9 @@ pub fn run() {
         .manage(openaec_update::Ready::default())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(IlpJobs::default())
-        .manage(McpBridgeState::default())
-        .setup(|app| {
-            app.state::<McpBridgeState>()
-                .install_response_listener(&app.handle());
-            Ok(())
-        })
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 window.state::<IlpJobs>().cancel();
-                window.state::<McpBridgeState>().stop();
             }
         })
         .plugin(tauri_plugin_store::Builder::default().build())
@@ -597,8 +588,6 @@ pub fn run() {
             write_project_file,
             write_binary_file,
             take_pending_project_paths,
-            mcp_bridge_start,
-            mcp_bridge_stop,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Open Pile Plan Studio")

@@ -284,6 +284,13 @@ jobs:
       - name: Build Linux packages
         working-directory: apps/pile-plan-studio
         run: npm run tauri -- build --bundles deb,appimage
+      - name: Check CLI, MCP, API, desktop handover and shared IFCX saves
+        run: >-
+          python3 openaec/check/check_tool.py apps/pile-plan-studio/src-tauri/target/release/pile-cli
+          --app apps/pile-plan-studio/src-tauri/target/release/pile-plan-studio
+          --file openaec/everything.ifcx
+          --change 'project.update={"name":"Quay","pile_head_level_m":-0.8,"currency_code":"EUR"}'
+          --change 'drawing.update={"showGrid":false,"symbolScalePercent":140}'
       - name: Collect exact package pair
         shell: bash
         run: |

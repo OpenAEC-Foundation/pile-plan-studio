@@ -35,8 +35,9 @@ export function preview(state: ProjectState) {
   const min = (values: number[]) => values.reduce((a, b) => Math.min(a, b), values[0] ?? 0);
   const max = (values: number[]) => values.reduce((a, b) => Math.max(a, b), values[0] ?? 0);
   const scale = Math.min(900 / Math.max(1, max(xs) - min(xs)), 560 / Math.max(1, max(ys) - min(ys)));
-  const x = (n: number) => 480 + (n - (min(xs) + max(xs)) / 2) * scale;
-  const y = (n: number) => 330 - (n - (min(ys) + max(ys)) / 2) * scale;
+  const midX = (min(xs) + max(xs)) / 2, midY = (min(ys) + max(ys)) / 2;
+  const x = (n: number) => 480 + (n - midX) * scale;
+  const y = (n: number) => 330 - (n - midY) * scale;
   const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   const plan = state.pilePlans.find(p => p.id === state.activePilePlanId)!;
   const points = state.loadPoints.map(p => {

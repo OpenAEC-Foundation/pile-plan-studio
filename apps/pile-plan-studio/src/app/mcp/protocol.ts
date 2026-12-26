@@ -374,3 +374,5 @@ export function createMcpDispatcher(getSnapshot: () => McpSnapshot, write?: McpW
     }
   };
 }
+
+export type McpSession = { dispatch: (body: string) => Promise<string>; dispose: () => void };

@@ -14,7 +14,7 @@ describe("App group editing and assessment wiring", () => {
   it("delegates MCP construction to the connection-scoped project factory", () => {
     assert.match(source, /createProjectMcpSession\(dependencies,/);
     assert.match(source, /installSiteMcp\(isActive => createMcpSessionRef\.current\(isActive\)\)/);
-    assert.match(source, /useMcpConnection\(isDesktop, createMcpSession/);
+    assert.match(source, /connectScreen\(\{/);
     assert.doesNotMatch(source, /createSourceImportSession|createPilePlanImportSession|createSessionMcpDispatcher/);
   });
 

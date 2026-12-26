@@ -1,5 +1,7 @@
+import { caps, drawingSettings, freshPlan, numberPiles } from "./edits.ts";
 import commands from "./commands.json" with { type: "json" };
 import type { Params } from "../openaec-kit/session.ts";
+import { projectOpenFilter } from "../domain/project/projectDestination.ts";
 import { newId } from "../openaec-kit/ids.ts";
 import { blank, inspect, read } from "./document.ts";
 import { snapshot } from "./analysis.ts";
@@ -8,7 +10,7 @@ import { optimize } from "./optimization.ts";
 import { writeProjectDocumentCore } from "../core/projectCoreClient.ts";
 import { sourceImportRequirements, pilePlanImportRequirements } from "../core/importRequirementsClient.ts";
 import type { ProjectState } from "../domain/project/projectState.ts";
-import { projectDraftFromState } from "../app/project/projectLifecycleController.ts";
+import { projectDraftFromState, projectStateSignature } from "../app/project/projectLifecycleController.ts";
 import { routePileTool, type McpSnapshot } from "../app/mcp/protocol.ts";
 import { prepareMcpWrite } from "../app/mcp/writeModel.ts";
 import { createSourceImportOperations } from "../app/mcp/sourceImportOperations.ts";
@@ -19,6 +21,7 @@ import { createPilePlanImportSession } from "../app/mcp/pilePlanImportSession.ts
 let project: ProjectState;
 let marker = { project_instance_id: "", project_revision: 0 };
 let serialized: string;
+let fresh = false;
 let currentOptimization: McpSnapshot["currentOptimization"];
 let groups: McpSnapshot["groups"]["groups"] = [];
 
@@ -28,6 +31,7 @@ const encode = (state: ProjectState) => writeProjectDocumentCore(projectDraftFro
 
 async function replace(state: ProjectState) {
   const text = await encode(state);
+  fresh = false;
   serialized = text;
   project = state;
   marker = { project_instance_id: newId(), project_revision: 0 };
@@ -38,10 +42,10 @@ async function replace(state: ProjectState) {
   plans = planSession();
 }
 
-export async function create() { await replace(await blank()); }
+export async function create() { await replace(await blank()); fresh = true; }
 
 function checkKind(kind: string) {
-  if (kind !== "ifcx" && kind !== "ifcpp") throw new Error("Choose an .ifcx or .ifcpp project.");
+  if (!projectOpenFilter.extensions.includes(kind)) throw new Error("Choose an IFCX or IFCPP project.");
 }
 export async function open(text: string, kind: string) {
   checkKind(kind);
@@ -52,11 +56,12 @@ export function write(kind: string) {
   return serialized;
 }
 
-async function commit(state: ProjectState) {
+export async function commit(state: ProjectState) {
   const before = project;
   const text = await encode(state);
   if (before !== project) throw new Error("The project changed. Read it again before editing.");
   if (text === serialized) return;
+  fresh = false;
   serialized = text;
   project = state;
   marker = { ...marker, project_revision: marker.project_revision + 1 };
@@ -69,30 +74,54 @@ function sourceSession() {
   return createSourceImportSession(createSourceImportOperations({
     ...access, requirements: sourceImportRequirements, defaultPlanName: () => "Base plan",
     // Import into a new document only. Never replace the identity of an open file.
-    isDirty: () => !project || project.loadPoints.length !== 0 || project.cpts.length !== 0 || marker.project_revision !== 0,
+    isDirty: () => !fresh,
     personalCostDefault: () => null, builtInCostDefault: { schema_version: 2, items: [] },
     installRefresh: state => { staged = state; },
     installNewProject: state => { staged = state; },
-  }));
+  }), true);
 }
 function planSession() {
   return createPilePlanImportSession(createPilePlanImportOperations({
     ...access, requirements: pilePlanImportRequirements, currentGroups: () => groups,
     commit: update => { staged = update(project); },
-  }));
+  }), true);
 }
 let sources = sourceSession();
 let plans = planSession();
+
+// Derived results, selections and unfinished panel drafts belong to the window.
+// Only accept those from the same saved content.
+export function attachRuntime(state: ProjectState) {
+  if (state !== project && projectStateSignature(state) === projectStateSignature(project)) project = state;
+}
 
 export async function run(id: string, params: Params) {
   if (id === "document.inspect") return { ...inspect(project), ...marker };
   if (id === "document.preview") return preview(project);
   const command = commands.find(entry => entry.id === id);
   if (!command) throw new Error(`Unknown command ${id}.`);
+  if (id === "drawing.update") {
+    await commit(drawingSettings(project, params));
+    return { ...marker };
+  }
+  if (id === "cap.edit" || id === "cap.reset") {
+    const { next, plan } = await caps(project, params, id === "cap.reset");
+    await commit(next);
+    return plan;
+  }
+  if (id === "pile.number") {
+    const { next, preview } = await numberPiles(project, params);
+    await commit(next);
+    return preview;
+  }
   const before = project;
   const view = await snapshot(before, marker, id);
   view.isCurrent = () => before === project;
   view.currentOptimization = currentOptimization;
+  if (id === "plan.create") {
+    await commit(await freshPlan(view));
+    return { plan_id: project.activePilePlanId, ...marker };
+  }
   if (id.startsWith("export.")) return exportPlan(view.state, id.slice(7), params);
   if (!command.operation) throw new Error(`The session handles ${id}.`);
   const args = "expected_project_instance_id" in command.params.properties ? {

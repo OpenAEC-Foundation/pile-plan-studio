@@ -2,7 +2,7 @@ import { assessLoadPointGroupAssignmentsCore, calculatePileCostCore } from "../.
 import type { ProjectState } from "../../domain/project/projectState.ts";
 import type { HistoryAction } from "../../domain/project/history/historyAction.ts";
 import { getLoadPointGroupEditHistoryAction } from "../session/appSessionSupport.ts";
-import type { McpSession } from "./connectionController.ts";
+import type { McpSession } from "./protocol.ts";
 import type { McpSnapshot } from "./protocol.ts";
 import { createSessionMcpDispatcher } from "./sessionDispatcher.ts";
 import { createSourceImportSession } from "./sourceImportSession.ts";

@@ -11,6 +11,7 @@ jobs:
         with:
           node-version: 24
       - run: node tools/check-ifcx-destinations.mjs
+      - run: python3 openaec/check/check_buttons.py
       - working-directory: apps/pile-plan-studio
         run: npm ci --ignore-scripts
       - working-directory: apps/pile-plan-studio
@@ -21,5 +22,6 @@ jobs:
           src/app/mcp/projectFileOperations.test.ts
           src/app/supercloud/docsSession.test.ts
           src/core/projectIfcxWasm.test.ts
+          src/module/module.test.ts
           src/test/bundledSample.test.ts
           ../../schemas/ifcpp/profile.test.mjs

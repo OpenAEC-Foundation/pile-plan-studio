@@ -33,10 +33,8 @@
 .settings-interface-scale p, .settings-description { color: var(--oa-text-secondary); }
 .settings-interface-scale p { margin: 8px 0 0; }
 .settings-mcp-section > .oa-check { display: flex; margin: 12px 0; }
-.settings-mcp-status { margin: 12px 0; color: var(--oa-text-secondary); }
-.settings-mcp-connection { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.settings-mcp-connection { margin: 8px 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .settings-mcp-connection code { font-family: var(--oa-font-mono); overflow-wrap: anywhere; min-width: 0; }
-.settings-mcp-token-action { margin-top: 8px; }
 .settings-mcp-error { color: var(--oa-error); overflow-wrap: anywhere; }
 .settings-about { line-height: 1.8; }
 .settings-about p { margin: 0 0 8px; }
