@@ -2,7 +2,9 @@ import type { InvokeArgs } from "@tauri-apps/api/core";
 import { host } from "../openaec-kit/host.ts";
 
 // The command bundle has the native kernel but no Tauri webview or event loop.
-const headless = "openaecHost" in globalThis;
+// An embedded site also supplies openaecHost, but only the native command
+// host can dispatch Rust calls. Document hosts run the browser WASM kernel.
+const headless = typeof (globalThis as { openaecHost?: { call?: unknown } }).openaecHost?.call === "function";
 type Desktop = { invoke: typeof invokeDesktop; listen: typeof listenDesktop };
 let desktop: Desktop;
 export function setDesktopTransport(transport: Desktop) {

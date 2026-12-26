@@ -1,4 +1,4 @@
-import { PILE_TOOL_SCHEMAS } from "../mcp/protocol.ts";
+import { SITE_TOOL_SCHEMAS } from "../mcp/protocol.ts";
 
 const DESKTOP_TOOLS = new Set([
   "pile_open_project", "pile_save_project", "pile_save_project_as",
@@ -6,7 +6,7 @@ const DESKTOP_TOOLS = new Set([
 ]);
 
 const siteName = (name: string) => "pileplan_" + name.slice("pile_".length);
-const siteTools = new Map(PILE_TOOL_SCHEMAS.map(tool => [siteName(tool.name), tool]));
+const siteTools = new Map(SITE_TOOL_SCHEMAS.map(tool => [siteName(tool.name), tool]));
 
 export function siteToolDefinitions() {
   return [...siteTools]

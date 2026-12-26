@@ -32,3 +32,22 @@ test("SuperCloud forwards validated calls to the shared dispatcher and surfaces 
   await assert.rejects(tools.run("pileplan_save_project"), /^Error: niet_in_browser:/);
   await assert.rejects(tools.run("pile_list_plans"), /unknown_tool/);
 });
+
+test("site advertises the same batch limits and staged import contracts as tools/list", async () => {
+  const { createMcpDispatcher } = await import("../mcp/protocol.ts");
+  const dispatch = createMcpDispatcher(() => { throw new Error("metadata needs no document"); });
+  const listed = JSON.parse(await dispatch(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }))).result.tools;
+  for (const tool of siteToolDefinitions()) {
+    const original = listed.find((entry: { name: string }) => entry.name === tool.name.replace("pileplan_", "pile_"));
+    assert.deepEqual(tool.inputSchema, original.inputSchema, tool.name);
+    assert.equal(tool.description, original.description);
+    if (tool.name.includes("import")) assert.doesNotMatch(tool.description, /source\.create|mapped (sources|CSV)|Excel/);
+  }
+});
+
+test("site advertises the 500 change bound on both CPT batch tools", () => {
+  for (const name of ["pileplan_set_cpt_selections_bulk", "pileplan_set_cpt_selection_settings_bulk"]) {
+    const tool = siteToolDefinitions().find(tool => tool.name === name);
+    assert.equal((tool?.inputSchema.properties.changes as { maxItems: number }).maxItems, 500);
+  }
+});
