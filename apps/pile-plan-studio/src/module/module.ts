@@ -1,3 +1,6 @@
+import { drivingRecords, previewDriving } from "./driving.ts";
+import type { ProjectPileDriving } from "../core/pileDrivingCoreClient.ts";
+import { preparePileCostCatalogDefaultEdit } from "../app/project/projectEditOperations.ts";
 import { drivingStatus, caps, drawingSettings, freshPlan, numberPiles } from "./edits.ts";
 import commands from "./commands.json" with { type: "json" };
 import { host } from "../openaec-kit/host.ts";
@@ -8,13 +11,18 @@ import { newId } from "../openaec-kit/ids.ts";
 import { blank, inspect, read } from "./document.ts";
 import { finishImport, snapshot } from "./analysis.ts";
 import { exportPlan, preview } from "./outputs.ts";
+import { mappedPlan, mappedSources } from "./imports.ts";
+import { previewLoadPointGroupEditCore } from "../core/pilePlanCoreClient.ts";
+import { reconcileLocationsCore, inspectPileTableCore } from "../core/exportRevisionCoreClient.ts";
+import type { LocationMatchingRequest, RevisionSource } from "../core/exportRevisionContract.ts";
+import type { LoadPointGroupEditAction } from "../core/loadPointGroupContract.ts";
 import { optimize } from "./optimization.ts";
 import { writeProjectDocumentCore } from "../core/projectCoreClient.ts";
 import { sourceImportRequirements, pilePlanImportRequirements } from "../core/importRequirementsClient.ts";
 import { analysisInvalidation, captureProjectContent } from "../domain/project/projectContent.ts";
 import { applyAnalysisInvalidation } from "../domain/project/history/projectHistoryReducer.ts";
 import type { PileCostSettings } from "../core/projectTypes.ts";
-import type { ProjectState } from "../domain/project/projectState.ts";
+import { createInitialProjectState, type ProjectState } from "../domain/project/projectState.ts";
 import { projectDraftFromState, projectStateSignature } from "../app/project/projectLifecycleController.ts";
 import { routePileTool, type McpSnapshot } from "../app/mcp/protocol.ts";
 import { prepareMcpWrite } from "../app/mcp/writeModel.ts";
@@ -115,15 +123,15 @@ async function personalCosts() {
   return getCostImportDefault(normalizeUserSettings({ defaults }));
 }
 
-function sourceSession() {
-  return createSourceImportSession(createSourceImportOperations({
-    ...access, requirements: sourceImportRequirements, defaultPlanName: () => "Base plan",
+function sourceOperations(planName = "Base plan") {
+  return createSourceImportOperations({
+    ...access, requirements: sourceImportRequirements, defaultPlanName: () => planName,
     // Import into a new document only. Never replace the identity of an open file.
     isDirty: () => !initializing,
     personalCostDefault: personalCosts, builtInCostDefault: builtInCosts,
     installRefresh: state => { staged = state; },
     installNewProject: state => { staged = state; },
-  }), true);
+  });
 }
 function planSession() {
   return createPilePlanImportSession(createPilePlanImportOperations({
@@ -133,7 +141,7 @@ function planSession() {
     commit: update => { staged = update(project); },
   }), true);
 }
-const sources = sourceSession();
+const sources = createSourceImportSession(sourceOperations(), true);
 let plans = planSession();
 
 // Derived results, selections and unfinished panel drafts belong to the window.
@@ -147,6 +155,51 @@ export async function run(id: string, params: Params) {
   if (id === "document.preview") return preview(project);
   const command = commands.find(entry => entry.id === id);
   if (!command) throw new Error(`Unknown command ${id}.`);
+  if ((id.startsWith("export.") || id === "source.apply" || id === "planImport.apply")
+    && ((params.expected_project_instance_id !== undefined && params.expected_project_instance_id !== marker.project_instance_id)
+      || (params.expected_project_revision !== undefined && params.expected_project_revision !== marker.project_revision))) {
+    throw new Error("The project changed. Review the preview again.");
+  }
+  if (id === "project.sample") {
+    const sample = await import("../../../../sample_project/sample_project.ifcx?raw");
+    await commit(await read(sample.default));
+    return { name: project.name, ...marker };
+  }
+  if (id === "group.preview") {
+    return previewLoadPointGroupEditCore({ loadPoints: project.loadPoints, settings: project.loadPointGroupingSettings,
+      selectedLoadPointIds: params.load_point_ids as number[], action: params.action as LoadPointGroupEditAction });
+  }
+  if (id === "location.match") return reconcileLocationsCore(params.request as LocationMatchingRequest);
+  if (id === "export.inspect") return inspectPileTableCore(params.source as RevisionSource);
+  if (["source.create", "source.apply", "planImport.validate", "planImport.apply"].includes(id)
+    && !params.transaction_id && !params.sources && !params.file) {
+    throw new Error("Provide mapped files or a staged import transaction.");
+  }
+  if (["source.create", "source.apply", "source.preview", "source.match"].includes(id) && params.sources) {
+    const result = await mappedSources(id, params, serialized);
+    if (!result.outcome) return result.answer;
+    const creating = id === "source.create";
+    if (creating) {
+      await sourceOperations(params.plan_name as string | undefined).apply({
+        mode: "new_project", validated: { outcome: result.outcome }, marker,
+      });
+      if (!staged) throw new Error("The new project was not initialized.");
+      await commit(await finishImport(staged, marker));
+      staged = undefined;
+    } else {
+      await commit(createInitialProjectState(result.outcome.project, { initializeDefaultPiles: false }, result.outcome.keys));
+    }
+    return result.answer;
+  }
+  if (id === "cost.load") {
+    const prepared = await preparePileCostCatalogDefaultEdit(project, { schema_version: 2, items: params.items as PileCostSettings["items"] });
+    if (prepared.changed) await commit(prepared.update(project));
+    return { ...marker };
+  }
+  if (id === "driving.update") {
+    await commit(drivingRecords(project, params.records as ProjectPileDriving | null));
+    return { ...marker };
+  }
   if (id === "driving.status") {
     await commit(drivingStatus(project, params));
     return { ...marker };
@@ -169,6 +222,13 @@ export async function run(id: string, params: Params) {
   const view = await snapshot(before, marker, id);
   view.isCurrent = () => before === project;
   view.currentOptimization = currentOptimization;
+  if ((id === "planImport.validate" || id === "planImport.apply") && params.file) {
+    const result = await mappedPlan(view.state, view.groups.groups, params, id === "planImport.apply");
+    if (!result.next) return result.preview;
+    await commit(result.next);
+    return { plan_id: project.activePilePlanId, ...marker };
+  }
+  if (id === "driving.preview") return previewDriving(view.state);
   if (id === "plan.create") {
     await commit(await freshPlan(view));
     return { plan_id: project.activePilePlanId, ...marker };
@@ -176,7 +236,9 @@ export async function run(id: string, params: Params) {
   if (id.startsWith("export.")) return exportPlan(view.state, id.slice(7), params);
   const operation = id === "source.create" ? "pile_apply_source_import" : command.operation;
   if (!operation) throw new Error(`The session handles ${id}.`);
-  const args = "expected_project_instance_id" in command.params.properties ? {
+  const stagedImport = id === "source.apply" || id === "planImport.apply";
+  const args = stagedImport ? Object.fromEntries(Object.entries(params).filter(([key]) => !key.startsWith("expected_project_")))
+    : "expected_project_instance_id" in command.params.properties ? {
     expected_project_instance_id: marker.project_instance_id, expected_project_revision: marker.project_revision, ...params,
   } : params;
   groups = view.groups.groups;

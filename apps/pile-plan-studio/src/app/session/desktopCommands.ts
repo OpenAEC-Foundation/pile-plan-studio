@@ -1,7 +1,8 @@
+import { cancelManualCptSelection } from "../../domain/cpt-selection/cptSettingsModel.ts";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { startAgent } from "../../openaec-kit/agent.ts";
 import {
-  getState, mayClose, onCommand, runCommand, startSession, subscribe,
+  execute, getState, mayClose, onCommand, runCommand, startSession, subscribe,
   type About, type Command, type State, type Params,
 } from "../../openaec-kit/session.ts";
 import commands from "../../module/commands.json" with { type: "json" };
@@ -18,9 +19,19 @@ type Screen = Pick<ProjectMcpSessionDependencies, "currentState" | "derivedState
   say: (message: string, wrong: boolean, about?: About) => void;
 };
 
-// While panels are being converted, their immutable edits still enter the
-// session queue. Only the local editor can pass a function. Never expose a
-// raw project replacement to the CLI, or let a stale panel overwrite an edit.
+// Only the screen's own Save may consume its unfinished draft. Remote
+// batches still meet the normal editing_in_progress guard.
+const draftSubmissions = new WeakSet<object>();
+export async function submitCptSelection(changes: readonly unknown[]) {
+  draftSubmissions.add(changes);
+  const marker = module.getMarker();
+  await execute("cpt.selectBatch", {
+    changes, expected_project_instance_id: marker.project_instance_id, expected_project_revision: marker.project_revision,
+  });
+}
+
+// Only internal work, such as publishing a completed solver run, can pass
+// an updater. Never expose raw project replacement to a remote caller.
 const panelEdit: Command = {
   id: "editor.commit", description: "Commit a pending panel edit.", changes: true, needsApp: false,
   params: { type: "object", properties: { apply: {} }, required: ["apply"], additionalProperties: false },
@@ -37,7 +48,9 @@ export async function connectScreen(screen: Screen) {
         if (typeof params.apply !== "function") throw new Error("A local panel edit is required.");
         return module.commit(params.apply(screen.currentState()));
       }
-      module.attachRuntime(screen.currentState());
+      const state = screen.currentState();
+      module.attachRuntime(id === "cpt.selectBatch" && draftSubmissions.has(params.changes as object)
+        ? cancelManualCptSelection(state) : state);
       return module.run(id, params);
     } },
     kinds: ["ifcx"], name: () => module.getProject().name,
@@ -73,7 +86,10 @@ export async function connectScreen(screen: Screen) {
       screen.focus(ids, fit);
       return { load_point_ids: ids };
     }),
-    onCommand("optimization.start", (params) => {
+    onCommand("optimization.start", async (params) => {
+      // Window handlers run outside the session queue. Wait for settings
+      // committed by the field that lost focus when Start was clicked.
+      await execute("document.inspect");
       const marker = module.getMarker();
       if ((params.expected_project_instance_id !== undefined && params.expected_project_instance_id !== marker.project_instance_id)
         || (params.expected_project_revision !== undefined && params.expected_project_revision !== marker.project_revision)) {

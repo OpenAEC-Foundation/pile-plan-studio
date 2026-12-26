@@ -33,6 +33,8 @@
     "fromTemplateDesc": "Bekijk hoe kolommen uit bronnen aan het projectmodel gekoppeld zijn. Volledig bronbeheer volgt later."
   },
   "pilePlanImport": {
+    "locked": "Deze import wijzigt een vergrendelde paal. Ontgrendel de paal of pas de import aan.",
+    "group": "Deze import wijzigt slechts een deel van een groep. Neem alle groepsleden op of pas de groepering aan.",
     "title": "Palenplan importeren",
     "intro": "Importeer paaltoewijzingen en sonderingselecties als een nieuw palenplan. Het bestaande palenplan blijft behouden.",
     "fileTitle": "Palenplantabel",

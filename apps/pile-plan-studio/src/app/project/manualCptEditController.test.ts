@@ -10,7 +10,7 @@ import type { ManualCptSelectionBatchResult } from "../../core/locationBulkCoreC
 import { validateManualCptSelectionBatchCore } from "../../core/locationBulkCoreClient.ts";
 import initWasm from "../../core/wasm/pile-plan-wasm/pile_plan_wasm.js";
 
-function setup() {
+function setup(submit?: Parameters<typeof createManualCptEditController>[0]["submit"]) {
   const project = canonicalProjectForTest(readFileSync(new URL("../../../../../sample_project/sample_project.ifcx", import.meta.url), "utf8"));
   let state = createInitialProjectState(project, { initializeDefaultPiles: false }, projectTipLevelKeysForTest(project));
   const id = state.loadPoints[0]!.id, cpt = state.cpts[0]!.id;
@@ -20,7 +20,7 @@ function setup() {
   const inputs: Parameters<import("../../core/locationBulkCoreClient.ts").validateManualCptSelectionBatchCore>[0][] = [];
   let queued: ((state: ProjectState) => ProjectState) | null = null;
   let delayed = false;
-  const controller = createManualCptEditController({ currentState: () => state,
+  const controller = createManualCptEditController({ submit, currentState: () => state,
     evaluate: input => { inputs.push(input); return new Promise(resolve => { finish = resolve; }); },
     commit: update => { if (delayed) queued = update; else state = update(state); commits++; },
     setPending: () => {}, blocked: () => { blocked++; }, failed: () => { throw Error("unexpected failure"); },
@@ -148,4 +148,22 @@ test("no-op save closes only the draft without validation or analysis", async ()
   assert.equal(h.inputs.length, 0); assert.equal(h.state().cptSelectionEditDraft, null);
   assert.equal(h.state().analysisRequest, before.analysisRequest);
   assert.equal(h.state().manualCptIdsByLoadPoint, before.manualCptIdsByLoadPoint);
+});
+
+test("desktop Save queues one batch before returning and completes navigation only after acceptance", async () => {
+  const submitted: unknown[] = [];
+  let finish!: () => void;
+  const h = setup(changes => {
+    submitted.push(changes);
+    return new Promise<void>(resolve => { finish = resolve; });
+  });
+  const task = h.controller.save(state => ({ ...state, selectedLoadPointIds: [] }));
+  await h.controller.save();
+  assert.deepEqual(submitted, [[{ load_point_id: h.id, cpt_ids: [h.cpt] }]]);
+  assert.ok(h.state().cptSelectionEditDraft);
+  assert.equal(h.inputs.length, 0);
+  finish();
+  await task;
+  assert.equal(h.state().cptSelectionEditDraft, null);
+  assert.deepEqual(h.state().selectedLoadPointIds, []);
 });

@@ -1,3 +1,5 @@
+import { flushSync } from "react-dom";
+import { giveDrafts } from "../../openaec-kit/draft.ts";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { classifyAppShortcut } from "../../domain/workspace/appShortcuts.ts";
 import { DEFAULT_INTERFACE_SCALE, stepInterfaceScale } from "../../domain/settings/interfaceScale.ts";
@@ -12,11 +14,39 @@ type Dependencies = {
   applyScale: (scale: number) => void;
 };
 
+// A cost field validates asynchronously, including when a pointer gesture
+// already blurred it before the Save or Close request arrived.
+const pending = new Set<Promise<unknown>>();
+export function trackFieldEdit<T>(edit: Promise<T>) {
+  pending.add(edit);
+  const done = () => pending.delete(edit);
+  void edit.then(done, done);
+  return edit;
+}
+
+export async function finishPendingFields() {
+  for (;;) {
+    flushSync(() => giveDrafts());
+    if (!pending.size) return;
+    await Promise.all(pending);
+  }
+}
+
+// A canvas can prevent a native focus change. A stepper still belongs to
+// the field under edit, so it must not submit an intermediate number.
+export function finishField(event?: PointerEvent) {
+  const active = document.activeElement;
+  if (event && (event.button !== 0 || event.target === active)) return;
+  if (event?.target instanceof Node && active?.closest(".oa-number-input")?.contains(event.target)) return;
+  flushSync(() => giveDrafts());
+}
+
 export function createAppShortcutHandler(dependencies: Dependencies) {
   return (event: KeyboardEvent) => {
     const action = classifyAppShortcut(event, dependencies.isDesktop, dependencies.canOpen);
     if (!action) return;
     event.preventDefault();
+    if (!dependencies.isDesktop && (action === "save" || action === "open")) finishField();
     if (action === "save") {
       const save = dependencies.save();
       if (dependencies.saveInFlight.current || !save) return;

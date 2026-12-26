@@ -249,3 +249,105 @@ test("no drawing export can silently drop a proposed pile cap", async () => {
     await assert.rejects(run("export." + kind, { plan_id: other, path: "result." + kind }), /contains pile cap proposals/);
   }
 });
+
+test("mapped import, matching, custom export and driving records use one document", async t => {
+  await open(example("sample_project/sample_project.ifcx"), "ifcx");
+  setImportCosts({ builtIn: getProject().pileCostSettings, personal: () => null });
+  t.after(() => setImportCosts(undefined));
+  await create();
+  const sources = (await run("source.requirements", {})).roles.map(({ role, example }: { role: string; example: string }) => ({
+    role, fileName: role + ".csv", format: "csv", profile: "standard-table",
+    profileOptions: { coordinateSheet: null, reactionSheet: null }, bytes: [...new TextEncoder().encode(example)],
+  }));
+  const before = write("ifcx");
+  await run("source.preview", { sources });
+  assert.equal(write("ifcx"), before);
+  await create();
+  await run("source.create", { project_name: "Mapped", currency_code: "EUR", pile_head_level_m: -0.5, sources });
+  const point = getProject().loadPoints[0];
+  const snapshot = write("ifcx");
+  const loads = sources.filter(({ role }: { role: string }) => role === "load-points");
+  const match = await run("source.match", { sources: loads, tolerance_mm: 1 });
+  assert.equal(match.matching.complete, true);
+  assert.equal(write("ifcx"), snapshot);
+  const links = [{ old_id: point.id, new_id: match.new_locations[0].id }];
+  const decisions = { links, added: [], removed: [] };
+  await assert.rejects(run("source.apply", { sources: loads, decisions, expected_project_revision: 999 }), /changed/);
+  assert.equal(write("ifcx"), snapshot);
+  await run("source.apply", { sources: loads, decisions });
+  const options = (await import("../core/exportRevisionContract.ts")).DEFAULT_EXPORT_OPTIONS;
+  const preview = await run("export.preview", { options: { ...options, columns: [
+    { field: "load_point_id", key: "id", header: "Point", enabled: true },
+  ] } });
+  assert.deepEqual(preview.table.headers, ["Point"]);
+  assert.equal(preview.table.rows.length, 1);
+  const csv = (await run("planImport.requirements", {})).example.replace("1,1000,1500,80", "1,0,0,1200");
+  const file = { fileName: "Pier.csv", format: "csv", profile: "standard-table",
+    bytes: [...new TextEncoder().encode(csv)],
+    options: { importPileAssignments: true, importCptSelections: false, coordinateToleranceMm: 0 } };
+  const reviewed = await run("planImport.validate", { file });
+  assert.equal(reviewed.canApply, true);
+  await run("planImport.apply", { file, allow_partial_import: false });
+  assert.equal(getProject().pilePlans.length, 2);
+  const records = { files: [{ file_name: "driver.csv", id: "driving-1", format: "csv",
+    data_base64: btoa("Pile,Blows\n1,20\n") }], shared_match_by: "location-id" };
+  await run("driving.update", { records });
+  await open(write("ifcx"), "ifcx");
+  assert.equal(getProject().pileDriving?.files[0].file_name, "driver.csv");
+  const checked = await run("driving.preview", {});
+  assert.equal(checked.files.length, 1);
+  await run("driving.status", { load_point_ids: [point.id], status: "deviation", reason: "Recheck" });
+  await run("driving.update", { records: null });
+  await open(write("ifcx"), "ifcx");
+  assert.deepEqual(getProject().pileDriving?.files, []);
+  assert.equal(getProject().pileDriving?.manual_statuses?.[0].reason, "Recheck");
+  await run("driving.status", { load_point_ids: [point.id], status: null });
+  assert.equal(getProject().pileDriving, undefined);
+});
+
+for (const locked of [true, false]) {
+  const refusal = locked ? "locked_load_points" : "group_assignment_expansion_required";
+  test("mapped plan refuses " + refusal + " without changing the saved project", async () => {
+    await create();
+    const plan_id = getProject().activePilePlanId;
+    await run("loadPoint.edit", { actions: [1, 2].map(id => ({
+      action: "add", item: { id, name: "Point " + id, x_mm: id * 1000, y_mm: 1500, design_load_kn: 80 },
+    })) });
+    await run("cpt.edit", { actions: [{ action: "add", item: { id: 1, name: "A", x_mm: 1100, y_mm: 1500 } }] });
+    await run("advice.edit", { actions: [320, 350].map(pile_size_mm => ({
+      action: "add", item: { cpt_id: 1, pile_size_mm, pile_tip_level_m: -18.5, frd_kn: 700 },
+    })) });
+    await run("group.settings", { automatic: !locked, max_edge_distance_m: 2 });
+    await run("pile.assign", { plan_id, load_point_id: 1, pile_size_mm: 320, pile_tip_level_mm: -18500 });
+    if (locked) await run("pile.lock", { plan_id, load_point_id: 1, locked: true });
+    else assert.equal(getProject().selectedPileConfigurationsByLoadPoint.get(2)?.pile_size_mm, 320);
+    const csv = (await run("planImport.requirements", {})).example.replace(",320,", ",350,");
+    const file = { fileName: "Pier.csv", format: "csv", profile: "standard-table",
+      bytes: [...new TextEncoder().encode(csv)],
+      options: { importPileAssignments: true, importCptSelections: false, coordinateToleranceMm: 0 } };
+    const before = write("ifcx");
+    await assert.rejects(run("planImport.apply", { file, allow_partial_import: true }), new RegExp(refusal));
+    assert.equal(write("ifcx"), before);
+  });
+}
+
+test("510 configurations can be selected and retained when changing another setting", async () => {
+  await create();
+  await run("cpt.edit", { actions: [{ action: "add", item: { id: 1, name: "A", x_mm: 0, y_mm: 0 } }] });
+  const custom_configurations = Array.from({ length: 510 }, (_, i) => ({
+    pile_size_mm: 300 + 10 * (i % 10), pile_tip_level_mm: -10000 - 100 * Math.floor(i / 10),
+  }));
+  for (const batch of [custom_configurations.slice(0, 300), custom_configurations.slice(300)]) {
+    await run("advice.edit", { actions: batch.map(({ pile_size_mm, pile_tip_level_mm }) => ({
+      action: "add", item: { cpt_id: 1, pile_size_mm, pile_tip_level_m: pile_tip_level_mm / 1000, frd_kn: 700 },
+    })) });
+  }
+  await run("optimization.settings", { settings: { candidate_source: "custom", custom_configurations } });
+  await open(write("ifcx"), "ifcx");
+  await run("optimization.settings", { settings: { max_utilization: 0.9 } });
+  assert.equal(getProject().ilpOptimizationSettings.custom_configurations?.length, 510);
+  assert.equal(getProject().ilpOptimizationSettings.max_utilization, 0.9);
+  for (const extra of [custom_configurations[0], { pile_size_mm: 999, pile_tip_level_mm: -10000 }]) {
+    await assert.rejects(run("optimization.settings", { settings: { custom_configurations: [...custom_configurations, extra] } }));
+  }
+});

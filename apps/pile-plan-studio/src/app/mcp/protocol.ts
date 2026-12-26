@@ -55,9 +55,24 @@ function definition(name: PileMcpToolName | OptimizationControlToolName | FileOp
   };
 }
 
-export const PILE_TOOL_SCHEMAS: ToolDefinition[] = [
+const toolSchemas: ToolDefinition[] = [
   ...commands.flatMap(({ operation, description, params }) => {
     if (!operation) return [];
+    // The embedded site uses staged transactions. Mapped files go straight
+    // through the command module and never through this legacy transport.
+    if (operation === "pile_apply_source_import" || operation === "pile_validate_pile_plan_import" || operation === "pile_apply_pile_plan_import") {
+      const fields = ["transaction_id"];
+      if (operation !== "pile_validate_pile_plan_import") fields.push("validation_id");
+      const required = [...fields];
+      if (operation === "pile_apply_pile_plan_import") fields.push("allow_partial_import");
+      const source: Record<string, unknown> = params.properties;
+      const stagedDescription = {
+        pile_apply_source_import: "Apply a validated CSV transaction. A refresh updates the current project. Save any changes before a new_project import.",
+        pile_validate_pile_plan_import: "Validate a staged pile-plan CSV. Poll import status for counts and diagnostics.",
+        pile_apply_pile_plan_import: "Apply a validated CSV transaction as a new plan. Allow partial import explicitly for skipped or conflicting rows.",
+      }[operation];
+      return [definition(operation, stagedDescription, Object.fromEntries(fields.map(key => [key, source[key]])), required, false)];
+    }
     const properties: Record<string, unknown> = params.properties;
     const guarded = "expected_project_instance_id" in properties;
     const readOnly = !guarded && !/^pile_(append|validate|apply|discard|stop|cancel)_/.test(operation);
@@ -73,7 +88,7 @@ export const PILE_TOOL_SCHEMAS: ToolDefinition[] = [
   definition("pile_get_file_operation_status", "Read a file operation's pending, completed, cancelled, or failed status. Local paths are never returned.", { operation_id: { type: "string" } }, ["operation_id"]),
 ];
 
-const definitions = new Map(PILE_TOOL_SCHEMAS.map((tool) => [tool.name, tool]));
+const definitions = new Map(toolSchemas.map((tool) => [tool.name, tool]));
 const sourceNames = new Set<ProjectSourceToolName>([
   "pile_get_project_settings", "pile_list_cpts", "pile_get_cpt_advice", "pile_list_groups", "pile_get_technical_assessment",
 ]);
@@ -329,6 +344,16 @@ function error(id: string | number | null, code: number, message: string) {
   return JSON.stringify({ jsonrpc: "2.0", id, error: { code, message } });
 }
 
+// Keep the embedded site's existing transport limit. The command module
+// also handles a person's entire selection as a single validated edit.
+const siteBatchLimit = 500;
+export const SITE_TOOL_SCHEMAS: ToolDefinition[] = toolSchemas.map(tool => {
+  const { properties } = tool.inputSchema;
+  if (!properties.changes) return tool;
+  const changes = { ...properties.changes, maxItems: siteBatchLimit };
+  return { ...tool, inputSchema: { ...tool.inputSchema, properties: { ...properties, changes } } };
+});
+
 export function createMcpDispatcher(getSnapshot: () => McpSnapshot, write?: McpWriteHandler, canWrite: () => boolean = () => true, optimize?: OptimizationControlHandler, importSource?: SourceImportHandler, fileOperation?: FileOperationHandler, importPilePlan?: PilePlanImportHandler) {
   return async (body: string): Promise<string> => {
     let request: Record<string, unknown>;
@@ -347,7 +372,7 @@ export function createMcpDispatcher(getSnapshot: () => McpSnapshot, write?: McpW
       });
     }
     if (request.method === "ping") return response(id, {});
-    if (request.method === "tools/list") return response(id, { tools: PILE_TOOL_SCHEMAS });
+    if (request.method === "tools/list") return response(id, { tools: SITE_TOOL_SCHEMAS });
     if (request.method !== "tools/call") return error(id, -32601, "Method not found");
     const params = request.params;
     if (!params || typeof params !== "object" || Array.isArray(params)
@@ -359,6 +384,8 @@ export function createMcpDispatcher(getSnapshot: () => McpSnapshot, write?: McpW
         || sourceImportWriteNames.has(values.name as SourceImportToolName)
         || fileOperationWriteNames.has(values.name as FileOperationToolName)
         || pilePlanImportWriteNames.has(values.name as PilePlanImportToolName)) && !canWrite()) throw new McpReadError("write_access_disabled");
+      const changes = (values.arguments as Record<string, unknown> | undefined)?.changes;
+      if (Array.isArray(changes) && changes.length > siteBatchLimit) throw new McpReadError("invalid_arguments");
       const payload = await routePileTool(getSnapshot(), values.name, values.arguments, write, optimize, importSource, fileOperation, importPilePlan);
       return response(id, {
         content: [{ type: "text", text: JSON.stringify(payload) }],

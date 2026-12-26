@@ -1,4 +1,5 @@
-import {useLayoutEffect,useRef,useState} from "react";
+import { useDraft } from "../../../openaec-kit/useDraft.ts";
+import {useLayoutEffect,useState,useRef} from "react";
 import {useTranslation} from "react-i18next";
 import { NumberInput } from "../NumberInput.tsx";
 import { Button } from "../../../openaec/react/src/index";
@@ -7,32 +8,28 @@ type Props={label:string;value:number;min:number;max:number;suffix?:string;onCom
 
 export default function RibbonNumericValue({label,value,min,max,suffix="%",onCommit}:Props){
   const {t}=useTranslation("ribbon");
-  const [editing,setEditing]=useState(false),[draft,setDraft]=useState("");
-  const active=useRef(false);
-  const input=useRef<HTMLInputElement>(null);
+  const [editing,setEditing]=useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const { onChange, ...draft } = useDraft({
+    of: label, shown: String(value),
+    valid: text => !!text.trim() && Number.isFinite(Number(text)),
+    commit: text => onCommit(Math.max(min, Math.min(max, Math.round(Number(text))))),
+  });
   useLayoutEffect(()=>{
     if(editing){input.current?.focus();input.current?.select();}
   },[editing]);
-  const finish=(save:boolean)=>{
-    if(!active.current)return;
-    active.current=false;setEditing(false);
-    const number=draft.trim()?Number(draft):NaN;
-    if(save&&Number.isFinite(number)){
-      const next=Math.max(min,Math.min(max,Math.round(number)));
-      if(next!==value)onCommit(next);
-    }
-  };
   if(editing)return <span className="ribbon-numeric-editor">
     <NumberInput inputRef={input} compact type="number" inputMode="numeric" aria-label={label} min={min} max={max} step="1"
-      value={draft} onValueChange={setDraft} onBlur={()=>finish(true)}
+      {...draft} onValueChange={onChange} onBlur={() => { draft.onBlur(); setEditing(false); }}
       onKeyDown={event=>{
         event.stopPropagation();
-        if(event.key==="Enter"||event.key==="Escape"){event.preventDefault();finish(event.key==="Enter");}
+        draft.onKeyDown(event);
+        if(event.key==="Enter"||event.key==="Escape"){event.preventDefault();setEditing(false);}
       }}/>
     {suffix&&<span aria-hidden="true">{suffix}</span>}
   </span>;
   return <Button kind="quiet" className="ribbon-numeric-value"
-    aria-label={t("view.editValue",{label})} onClick={()=>{setDraft(String(value));active.current=true;setEditing(true);}}>
+    aria-label={t("view.editValue",{label})} onClick={()=>setEditing(true)}>
     {value}{suffix}
   </Button>;
 }

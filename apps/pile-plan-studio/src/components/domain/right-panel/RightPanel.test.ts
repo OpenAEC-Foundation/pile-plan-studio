@@ -172,9 +172,13 @@ describe("React CPT settings panel", () => {
     assert.match(panel, /placeholder=\{settings\.maxDistanceM === null \? t\("cptSettings\.mixed"\) : undefined\}/);
     assert.match(panel, /placeholder=\{settings\.monopolyDistanceM === null \? t\("cptSettings\.mixed"\) : undefined\}/);
     assert.match(panel, /placeholder=\{settings\.maxAngleDegrees === null \? t\("cptSettings\.mixed"\) : undefined\}/);
-    assert.match(panel, /applyCptSelectionSettingsPatch\(state, \{ maxDistanceM:[\s\S]*?\}, overwriteManualSelections\)/);
-    assert.match(panel, /applyCptSelectionSettingsPatch\(state, \{ monopolyDistanceM:[\s\S]*?\}, overwriteManualSelections\)/);
-    assert.match(panel, /applyCptSelectionSettingsPatch\(state, \{\s*maxAngleDegrees:[\s\S]*?\}, overwriteManualSelections\)/);
+    assert.match(panel, /applyCptSelectionSettingsPatch\(state, patch, overwriteManualSelections\)/);
+    for (const [field, parameter] of [["maxDistanceM", "max_distance_m"], ["monopolyDistanceM", "monopoly_distance_m"], ["maxAngleDegrees", "max_angle_degrees"]]) {
+      assert.ok(panel.includes(`onCommit={(value) => apply({ ${field}: value })}`));
+      assert.ok(panel.includes(`patch.${field} !== undefined && { ${parameter}: patch.${field} }`));
+    }
+    assert.match(panel, /execute\("cpt\.settings", edit\)/);
+    assert.match(panel, /execute\("cpt\.settingsBatch", \{\s*changes: selectedLoadPoints\.map/);
     assert.doesNotMatch(panel, /applyCptSelectionSettings\(/);
   });
 

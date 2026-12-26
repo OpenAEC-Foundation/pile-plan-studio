@@ -1,4 +1,5 @@
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
+import { useDraft } from "../../../openaec-kit/useDraft.ts";
 import { useTranslation } from "react-i18next";
 import { Button, IconButton, MonoLabel, OpenAECProvider, Panel, Status, TextField } from "../../../openaec/react/src/index";
 import spriteUrl from "../../../openaec/studioSprite.ts";
@@ -59,7 +60,6 @@ export default function PilePlanExplorer({
 }: Props) {
   const { t, i18n } = useTranslation();
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState("");
 
   const formatCurrency = (value: number) => new Intl.NumberFormat(i18n.language, {
     style: "currency",
@@ -70,17 +70,6 @@ export default function PilePlanExplorer({
   const startRename = (plan: PilePlanData) => {
     if (managementDisabled) return;
     setRenamingId(plan.id);
-    setRenameValue(plan.name);
-  };
-
-  const finishRename = (plan: PilePlanData) => {
-    if (!managementDisabled) onRename(plan.id, renameValue);
-    setRenamingId(null);
-  };
-
-  const handleRenameKey = (event: KeyboardEvent<HTMLInputElement>, plan: PilePlanData) => {
-    if (event.key === "Enter") finishRename(plan);
-    if (event.key === "Escape") setRenamingId(null);
   };
 
   return (
@@ -134,14 +123,8 @@ export default function PilePlanExplorer({
                 <div className={`pile-plan-row${active ? " active" : ""}`} key={plan.id}>
                   {renamingId === plan.id && !managementDisabled ? (
                     <div className="pile-plan-select pile-plan-rename">
-                      <TextField
-                        label={t("projectExplorer.rename")}
-                        autoFocus
-                        onBlur={() => finishRename(plan)}
-                        onChange={(event) => setRenameValue(event.currentTarget.value)}
-                        onKeyDown={(event) => handleRenameKey(event, plan)}
-                        value={renameValue}
-                      />
+                      <PlanName label={t("projectExplorer.rename")} plan={plan}
+                        onRename={onRename} close={() => setRenamingId(null)} />
                     </div>
                   ) : (
                     <Button
@@ -236,4 +219,20 @@ function ActionButton({
   return <IconButton small icon={icon}
     disabled={disabled} label={label} onClick={onClick}
     data-oa-tip={undefined} data-tooltip={disabled?undefined:label} />;
+}
+
+function PlanName({ label, plan, onRename, close }: {
+  label: string; plan: PilePlanData; onRename: Props["onRename"]; close: () => void;
+}) {
+  const draft = useDraft({
+    of: plan.id, shown: plan.name,
+    valid: name => !!name.trim(),
+    commit: name => onRename(plan.id, name),
+  });
+  return <TextField label={label} autoFocus {...draft}
+    onBlur={() => { draft.onBlur(); close(); }}
+    onKeyDown={event => {
+      draft.onKeyDown(event);
+      if (event.key === "Escape" || event.key === "Enter") close();
+    }} />;
 }

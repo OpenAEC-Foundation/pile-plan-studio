@@ -33,6 +33,8 @@
     "fromTemplateDesc": "Review how source columns connect to the project model. Full source management follows later."
   },
   "pilePlanImport": {
+    "locked": "This import changes a locked pile. Unlock it or adjust the import.",
+    "group": "This import changes only part of a group. Include all group members or adjust the grouping.",
     "title": "Import pile plan",
     "intro": "Import pile assignments and CPT selections as a new pile plan. The existing pile plan is preserved.",
     "fileTitle": "Pile plan table",
