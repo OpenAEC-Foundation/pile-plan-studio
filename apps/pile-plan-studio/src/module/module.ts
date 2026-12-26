@@ -1,5 +1,7 @@
 import { drivingStatus, caps, drawingSettings, freshPlan, numberPiles } from "./edits.ts";
 import commands from "./commands.json" with { type: "json" };
+import { host } from "../openaec-kit/host.ts";
+import { getCostImportDefault, normalizeUserSettings } from "../domain/settings/userSettings.ts";
 import type { Params } from "../openaec-kit/session.ts";
 import { projectOpenFilter, projectSaveFilter } from "../domain/project/projectDestination.ts";
 import { newId } from "../openaec-kit/ids.ts";
@@ -31,7 +33,9 @@ let serialized: string;
 // Both shared sessions request the source-format baseline once during open,
 // before asking for the IFCX undo snapshot. A legacy source is never a destination.
 let openingKind: string | undefined;
-let fresh = false;
+// A newDocument command runs between create() and the session's first
+// snapshot. A blank project that already has a snapshot is an existing document.
+let initializing = false;
 let currentOptimization: McpSnapshot["currentOptimization"];
 let groups: McpSnapshot["groups"]["groups"] = [];
 
@@ -41,20 +45,19 @@ const encode = (state: ProjectState) => writeProjectDocumentCore(projectDraftFro
 
 async function replace(state: ProjectState) {
   const text = await encode(state);
-  fresh = false;
+  initializing = false;
   openingKind = undefined;
   serialized = text;
   project = state;
   marker = { project_instance_id: newId(), project_revision: 0 };
   currentOptimization = undefined;
   staged = importView = undefined;
-  sources.dispose();
+  sources.resetDocument(marker);
   plans.dispose();
-  sources = sourceSession();
   plans = planSession();
 }
 
-export async function create() { await replace(await blank()); fresh = true; }
+export async function create() { await replace(await blank()); initializing = true; }
 
 function checkKind(kind: string) {
   if (!projectOpenFilter.extensions.includes(kind)) throw new Error("Choose an IFCX or IFCPP project.");
@@ -65,6 +68,7 @@ export async function open(text: string, kind: string) {
   openingKind = kind;
 }
 export function write(kind: string) {
+  initializing = false;
   const baseline = kind === openingKind;
   openingKind = undefined;
   if (!baseline && !projectSaveFilter.extensions.includes(kind)) {
@@ -78,7 +82,7 @@ export async function commit(state: ProjectState) {
   const text = await encode(state);
   if (before !== project) throw new Error("The project changed. Read it again before editing.");
   if (text === serialized) return;
-  fresh = false;
+  initializing = false;
   openingKind = undefined;
   serialized = text;
   // A command bypasses the screen's history reducer. Use the same input
@@ -105,12 +109,18 @@ async function builtInCosts() {
   return (await read(sample.default)).pileCostSettings;
 }
 
+async function personalCosts() {
+  if (desktopCosts) return desktopCosts.personal();
+  const defaults = await host.call("pile_cost_defaults", {});
+  return getCostImportDefault(normalizeUserSettings({ defaults }));
+}
+
 function sourceSession() {
   return createSourceImportSession(createSourceImportOperations({
     ...access, requirements: sourceImportRequirements, defaultPlanName: () => "Base plan",
     // Import into a new document only. Never replace the identity of an open file.
-    isDirty: () => !fresh,
-    personalCostDefault: () => desktopCosts?.personal() ?? null, builtInCostDefault: builtInCosts,
+    isDirty: () => !initializing,
+    personalCostDefault: personalCosts, builtInCostDefault: builtInCosts,
     installRefresh: state => { staged = state; },
     installNewProject: state => { staged = state; },
   }), true);
@@ -123,7 +133,7 @@ function planSession() {
     commit: update => { staged = update(project); },
   }), true);
 }
-let sources = sourceSession();
+const sources = sourceSession();
 let plans = planSession();
 
 // Derived results, selections and unfinished panel drafts belong to the window.
@@ -164,14 +174,15 @@ export async function run(id: string, params: Params) {
     return { plan_id: project.activePilePlanId, ...marker };
   }
   if (id.startsWith("export.")) return exportPlan(view.state, id.slice(7), params);
-  if (!command.operation) throw new Error(`The session handles ${id}.`);
+  const operation = id === "source.create" ? "pile_apply_source_import" : command.operation;
+  if (!operation) throw new Error(`The session handles ${id}.`);
   const args = "expected_project_instance_id" in command.params.properties ? {
     expected_project_instance_id: marker.project_instance_id, expected_project_revision: marker.project_revision, ...params,
   } : params;
   groups = view.groups.groups;
   importView = id === "planImport.validate" ? view.state : undefined;
   staged = undefined;
-  const answer = await routePileTool(view, command.operation, args, async (input, name, values) => {
+  const answer = await routePileTool(view, operation, args, async (input, name, values) => {
     const prepared = await prepareMcpWrite(input, name, values, { language: "en" });
     if (prepared.changed) staged = prepared.update(before);
     return { ...marker, data: prepared.data };
@@ -182,11 +193,11 @@ export async function run(id: string, params: Params) {
     if (result.next !== before) await commit(result.next);
     currentOptimization = result.current;
     return { ...marker, data: result.data };
-  }, (_, name, values) => sources.call(name, values, marker), undefined,
+  }, (_, name, values) => sources.call(name, values, marker, id === "source.create" ? "new_project" : "refresh"), undefined,
   (_, name, values) => plans.call(name, values, marker));
   if (staged) {
     if (!view.isCurrent()) throw new Error("The project changed during the command.");
-    await commit(id === "source.apply" ? await finishImport(staged, marker) : staged);
+    await commit(operation === "pile_apply_source_import" ? await finishImport(staged, marker) : staged);
   }
   staged = importView = undefined;
   return { ...answer.data, ...marker };

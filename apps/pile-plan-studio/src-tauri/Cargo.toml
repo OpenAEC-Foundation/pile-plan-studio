@@ -16,6 +16,7 @@ openaec-command = { path = "../../../openaec/crates/openaec-command" }
 openaec-file = { path = "../../../openaec/crates/openaec-file" }
 openaec-session = { path = "../../../openaec/crates/openaec-session", features = ["js"] }
 base64 = "0.22"
+dirs = "6"
 tauri-plugin-updater = "2"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"

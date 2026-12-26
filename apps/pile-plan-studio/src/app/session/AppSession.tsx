@@ -153,7 +153,7 @@ import {
   createProjectPersistenceSelector,
   projectStateSignature,
 } from "../project/projectLifecycleController.ts";
-import { createPileOptionAnalysisController } from "../derived-state/pileOptionAnalysisController.ts";
+import { analysisLoadPoints, createPileOptionAnalysisController } from "../derived-state/pileOptionAnalysisController.ts";
 import { describeHistoryAction, describeHistoryResult } from "../../domain/project/history/historyMessage.ts";
 import type { HistoryAction } from "../../domain/project/history/historyAction.ts";
 import { createBrowserRecoveryRecord } from "../../domain/project/recovery/browserRecovery.ts";
@@ -1232,16 +1232,11 @@ export default function AppSession({
   useEffect(() => {
     if (!hasOpenedProject) return;
     const analysisRequest = projectState.analysisRequest;
-    const requestedIds = analysisRequest.loadPointIds;
-    const analysisLoadPoints = requestedIds === null
-      ? projectState.loadPoints
-      : projectState.loadPoints.filter((loadPoint) => requestedIds.includes(loadPoint.id));
-
     void analysisPipeline.run({
       bearingCapacities: projectState.bearingCapacities,
       cpts: projectState.cpts,
       globalSettings: projectState.globalCptSelectionSettings,
-      loadPoints: analysisLoadPoints,
+      loadPoints: analysisLoadPoints(projectState),
       manualCptIdsByLoadPoint: projectState.manualCptIdsByLoadPoint,
       settingsByLoadPoint: projectState.cptSelectionSettingsByLoadPoint,
       includeCptFrdRows: projectState.cptFrdRowsByCptId.size === 0,

@@ -143,12 +143,23 @@ def check_imports(cli, folder):
     from check_tool import Tool, Assistant
 
     tool = Tool(cli, folder)
+    # The desktop store lives in the platform's AppData directory.
+    base = {"darwin": "Library/Application Support", "win32": ""}.get(sys.platform, ".local/share")
+    store = folder / base / "com.openaec.pile-plan-studio" / "preferences.json"
+    store.parent.mkdir(parents=True)
+    own = {"pile_size_mm": 320, "shape": "square", "cost_per_m3": 123}
+    profile = {"name": "Pier", "value": {"schema_version": 2, "items": [own]}}
+    store.write_text(json.dumps({"user-settings": {"schemaVersion": 1, "defaults": {
+        "costProfiles": [profile], "costImportDefaultName": "Pier"}}}))
     with Assistant(tool, "--headless", "--read-root", folder, "--write-root", folder) as session:
         def call(command, **params):
             good, text = session.call("pile_command_run", commands=[{"command": command, "params": params}])
             assert good, (command, text)
             return json.loads(text)["results"][0]
 
+        blank = folder / "blank.ifcx"
+        call("file.saveAs", path=str(blank))
+        original = blank.read_bytes()
         source = call("source.begin", mode="new_project", project_name="Jetty", pile_head_level_m=-0.5,
                       currency_code="EUR")["transaction_id"]
         for role in call("source.requirements")["roles"]:
@@ -156,11 +167,20 @@ def check_imports(cli, folder):
                  chunk_index=0, final=True, text=role["example"])
         preview = call("source.validate", transaction_id=source)
         assert preview["status"] == "ready", preview
-        call("source.apply", transaction_id=source, validation_id=preview["validation_id"])
-        assert call("project.overview")["load_point_count"] == 1
+        validated = {"transaction_id": source, "validation_id": preview["validation_id"]}
+        good, error = session.call("pile_command_run", commands=[{"command": "source.apply", "params": validated}])
+        assert not good and "source.create" in error, error
+        assert call("document.inspect")["path"] == str(blank)
+        call("source.create", **validated)
         project = call("document.inspect")
-        assert project["settings"]["pile_costs"]["items"]
-        assert project["active_selected_piles"]
+        assert project["path"] is None and project["unsaved"] is True
+        good, error = session.call("pile_command_run", commands=[{"command": "file.save", "params": {}}])
+        assert blank.read_bytes() == original, "Save overwrote blank.ifcx"
+        assert not good and "no file" in error, error
+        assert call("project.overview")["load_point_count"] == 1
+        item = next(i for i in project["settings"]["pile_costs"]["items"] if i["pile_size_mm"] == 320)
+        assert item == own, (item, own)
+        assert project["active_selected_piles"]["1"]["pile_size_mm"] == 320
         plan = call("planImport.begin", file_name="pier.csv", coordinate_tolerance_mm=0,
                     import_pile_assignments=True, import_cpt_selections=False)["transaction_id"]
         example = call("planImport.requirements")["example"].replace("1,1000,1500,80", "1,0,0,1200")
@@ -172,7 +192,7 @@ def check_imports(cli, folder):
         path = folder / "imported.ifcx"
         call("file.saveAs", path=str(path))
     assert run(cli, ("project.overview", {}), source=path)[0]["plan_count"] == 2
-    print("Native CSV source and plan imports, default prices and automatic assignment passed.")
+    print("Native CSV imports preserved the old file and used the saved personal prices for automatic assignment.")
 
 
 if __name__ == "__main__":

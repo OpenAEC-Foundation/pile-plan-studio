@@ -388,7 +388,7 @@ returns the local project number as `id` and the imported source ID as
 `source_id` where available. Tools that operate on project CPTs take the local
 number from the current revision.
 
-For a new project start with `file.new` in a clean session. Then follow these steps.
+Start the import in the current session. A new project gets its own document when you apply the import.
 
 1. Read `project.overview` and pass its instance ID and revision to
    `source.begin`. Use `mode: "refresh"` to update one or more of
@@ -405,9 +405,13 @@ For a new project start with `file.new` in a clean session. Then follow these st
    `failed`. The status includes Rust diagnostics, source counts, warnings,
    and for refresh, before/after, remapped, and lost counts for assignments,
    locks, and manual CPT selections. Validation does not change the project.
-4. Use the returned `validation_id` in `source.apply`. Refresh is
-   one Undo step. New project creation requires a fresh document and leaves it unsaved.
-   Use `source.discard` to abandon the transaction.
+4. Pass the transaction ID and returned `validation_id` to `source.apply` for
+   a refresh (one Undo step) or `source.create` for a new project. The latter
+   uses the saved personal price catalogue for automatic pile selection, also
+   without a window. The project is unsaved and has no path. Choose its file
+   with `file.saveAs`. In a session without tabs, save outstanding work first
+   or explicitly pass `discard: true` to discard it. Use `source.discard` to
+   abandon the transaction.
 
 All three roles (`load-points`, `cpts`, `bearing-capacities`) are required for
 a new project. Refresh needs at least one completed role. Transactions are

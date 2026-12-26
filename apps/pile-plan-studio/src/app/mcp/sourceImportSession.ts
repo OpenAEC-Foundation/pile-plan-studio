@@ -76,7 +76,21 @@ export function createSourceImportSession(dependencies: Dependencies, waitForVal
     const content = [...transaction.sources].map(([role, source]) => [role, source.name, source.chunks,source.options]);
     return JSON.stringify(content);
   }
-  async function call(name: SourceImportToolName, args: Record<string, unknown>, marker: ProjectMarkerValue): Promise<ToolPayload> {
+  // Only a validated new project is independent of the current document.
+  // It must survive both rollback after a refused command and the session's
+  // create() before source.create. Refreshes always belong to their original file.
+  function resetDocument(marker: ProjectMarkerValue) {
+    prune();
+    for (const [id, transaction] of transactions) {
+      if (transaction.mode === "new_project" && transaction.status === "ready" && !transaction.applying) {
+        transaction.marker = marker;
+      } else {
+        transactions.delete(id);
+      }
+    }
+  }
+  async function call(name: SourceImportToolName, args: Record<string, unknown>, marker: ProjectMarkerValue,
+    applyMode?: Mode): Promise<ToolPayload> {
     if (name === "pile_get_import_requirements") return { ...marker, data: await dependencies.requirements() as Record<string, unknown> };
     if (name === "pile_begin_source_import") {
       prune();
@@ -184,6 +198,11 @@ export function createSourceImportSession(dependencies: Dependencies, waitForVal
       return { ...marker, data: status(transaction) };
     }
     if (name === "pile_apply_source_import") {
+      if (applyMode && transaction.mode !== applyMode) {
+        throw new Error(transaction.mode === "new_project"
+          ? "Use source.create for a new_project import."
+          : "Use source.apply to refresh the open project.");
+      }
       if (transaction.applying || transaction.status !== "ready" || !transaction.validated
         || args.validation_id !== transaction.validationId) throw new McpReadError("import_not_validated");
       const validated = transaction.validated;
@@ -200,5 +219,5 @@ export function createSourceImportSession(dependencies: Dependencies, waitForVal
     }
     throw new McpReadError("unknown_tool");
   }
-  return { call, dispose: () => transactions.clear() };
+  return { call, resetDocument, dispose: () => transactions.clear() };
 }

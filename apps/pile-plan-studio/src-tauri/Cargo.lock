@@ -3444,6 +3444,7 @@ name = "pile-plan-studio"
 version = "2026.49.0"
 dependencies = [
  "base64 0.22.1",
+ "dirs",
  "flate2",
  "getrandom 0.3.4",
  "openaec-command",

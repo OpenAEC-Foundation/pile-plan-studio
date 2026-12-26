@@ -112,7 +112,16 @@ test("validate source files and a plan in the command session without background
   }
   const validated = await run("source.validate", source);
   assert.equal(validated.status, "ready", JSON.stringify(validated.error));
-  await run("source.apply", { ...source, validation_id: validated.validation_id });
+  const params = { ...source, validation_id: validated.validation_id };
+  const blank = write("ifcx");
+  await assert.rejects(run("source.apply", params), /source.create/);
+  assert.equal(write("ifcx"), blank);
+  // A failed command restores the session snapshot. A newDocument command
+  // then starts a new document before invoking the module.
+  await open(blank, "ifcx");
+  await assert.rejects(run("source.create", params), /unsaved_project_changes/);
+  await create();
+  await run("source.create", params);
   const imported = write("ifcx");
   await open(imported, "ifcx");
   assert.equal(getProject().name, "Jetty");
@@ -120,6 +129,15 @@ test("validate source files and a plan in the command session without background
   assert.deepEqual(getProject().pileCostSettings.items.find(item => item.pile_size_mm === 320), own);
   assert.equal(getProject().selectedPileConfigurationsByLoadPoint.get(1)?.pile_size_mm, 320);
   assert.equal(getProject().loadPoints.length, 1);
+  const refresh = await run("source.begin", { mode: "refresh" });
+  const point = (await run("source.requirements", {})).roles.find((role: { role: string }) => role.role === "load-points");
+  await run("source.append", { transaction_id: refresh.transaction_id, role: point.role,
+    file_name: "points.csv", chunk_index: 0, text: point.example, final: true });
+  const checked = await run("source.validate", { transaction_id: refresh.transaction_id });
+  assert.equal(checked.status, "ready", JSON.stringify(checked.error));
+  const applied = await run("source.apply", { transaction_id: refresh.transaction_id, validation_id: checked.validation_id });
+  assert.equal(applied.mode, "refresh");
+  assert.equal(applied.project_instance_id, refresh.project_instance_id);
   const { transaction_id } = await run("planImport.begin", { file_name: "pier.csv", coordinate_tolerance_mm: 0,
     import_pile_assignments: true, import_cpt_selections: false });
   await run("planImport.append", { transaction_id, chunk_index: 0, final: true,
@@ -150,6 +168,19 @@ async function twoPoints() {
   await run("group.settings", { automatic: false });
   return getProject().activePilePlanId;
 }
+
+test("a second CPT edit also requests points still awaiting the first calculation", async () => {
+  const { analysisLoadPoints } = await import("../app/derived-state/pileOptionAnalysisController.ts");
+  const { snapshot } = await import("./analysis.ts");
+  const { attachRuntime, getMarker } = await import("./module.ts");
+  await twoPoints();
+  attachRuntime((await snapshot(getProject(), getMarker(), "pile.options")).state);
+  const requested = () => analysisLoadPoints(getProject()).map(point => point.id);
+  await run("cpt.select", { load_point_id: 1, cpt_ids: [2] });
+  assert.deepEqual(requested(), [1]);
+  await run("cpt.select", { load_point_id: 2, cpt_ids: [1] });
+  assert.deepEqual(requested(), [1, 2]);
+});
 
 test("group commands invalidate cached capacities before the screen and solver use them", async () => {
   const { snapshot } = await import("./analysis.ts");

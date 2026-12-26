@@ -22,6 +22,32 @@ pub fn tool(headless: fn(Folders, Option<&str>) -> Result<Box<dyn Host>, String>
     }
 }
 
+// Match the desktop plugin store's AppData location without opening a window.
+// Only return the fields needed by normalizeUserSettings, including legacy prices.
+fn pile_cost_defaults() -> Result<serde_json::Value, String> {
+    use serde_json::{json, Value};
+    let config: Value = serde_json::from_str(include_str!("../tauri.conf.json"))
+        .map_err(|error| error.to_string())?;
+    let identifier = config["identifier"]
+        .as_str()
+        .ok_or("Missing app identifier")?;
+    let base = dirs::data_dir().ok_or("Cannot locate the app data directory")?;
+    let path = base.join(identifier).join("preferences.json");
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Value::Null),
+        Err(error) => return Err(format!("Cannot read pile cost preferences: {error}")),
+    };
+    let store: Value = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("Cannot parse pile cost preferences: {error}"))?;
+    let defaults = &store["user-settings"]["defaults"];
+    Ok(json!({
+        "costProfiles": defaults["costProfiles"],
+        "costImportDefaultName": defaults["costImportDefaultName"],
+        "pileCostCatalog": defaults["pileCostCatalog"],
+    }))
+}
+
 /// What the tool does in Rust, such as its calculation, for `host.call(name, input)` in the module: in the app and without
 /// a window. Both are JSON.
 pub fn call(name: &str, input: &str) -> Result<String, String> {
@@ -38,8 +64,9 @@ pub fn call(name: &str, input: &str) -> Result<String, String> {
             Err(error) => json!({ "error": error }),
         }
     }
-    // Only pure kernel calls. Files and window operations never cross this boundary.
+    // The settings store has a fixed location. No operation accepts a file path.
     let response = match name {
+        "pile_cost_defaults" => pile_cost_defaults()?,
         "preview_pile_numbering" => reply(crate::preview_pile_numbering(arg!("request"))),
         "evaluate_pile_cap_proposals" => reply(crate::evaluate_pile_cap_proposals(arg!("request"))),
         "read_project_document" => reply(crate::read_project_document(arg!("request"))),
