@@ -535,6 +535,7 @@ pub fn run() {
             openaec_update::update_now,
             openaec_update::update_check,
             openaec_update::update_prepare,
+            openaec_update::launcher_look,
             run_analysis_payload,
             aggregate_pile_options,
             assess_technical_assignment,

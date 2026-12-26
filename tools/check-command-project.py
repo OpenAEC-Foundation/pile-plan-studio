@@ -170,7 +170,19 @@ def check_imports(cli, folder):
         validated = {"transaction_id": source, "validation_id": preview["validation_id"]}
         good, error = session.call("pile_command_run", commands=[{"command": "source.apply", "params": validated}])
         assert not good and "source.create" in error, error
-        assert call("document.inspect")["path"] == str(blank)
+        before = call("document.inspect")
+        assert before["path"] == str(blank) and before["unsaved"] is False
+        # A newDocument command has already called create() when validation fails.
+        # Rollback must restore the file and its contents, including the original plan ID.
+        invalid = {**validated, "validation_id": "expired"}
+        good, error = session.call("pile_command_run", commands=[{"command": "source.create", "params": invalid}])
+        assert not good and "import_not_validated" in error, error
+        restored = call("document.inspect")
+        for doc in (before, restored):
+            doc.pop("project_instance_id")
+            doc.pop("project_revision")
+        assert restored == before, "Failed source.create changed the open document"
+        assert blank.read_bytes() == original
         call("source.create", **validated)
         project = call("document.inspect")
         assert project["path"] is None and project["unsaved"] is True
@@ -192,7 +204,8 @@ def check_imports(cli, folder):
         path = folder / "imported.ifcx"
         call("file.saveAs", path=str(path))
     assert run(cli, ("project.overview", {}), source=path)[0]["plan_count"] == 2
-    print("Native CSV imports preserved the old file and used the saved personal prices for automatic assignment.")
+    print("Failed CSV import restored the open document. New import was unsaved without a path. blank.ifcx was unchanged.")
+    print("Saved personal price 123 per m³ and automatic 320 mm assignment passed. Imported plan reopened.")
 
 
 if __name__ == "__main__":
