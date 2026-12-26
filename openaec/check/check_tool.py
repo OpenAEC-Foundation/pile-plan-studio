@@ -302,19 +302,18 @@ def the_switch(tool, found, work, app, given, changes):
                 return
             window = subprocess.Popen([app], env=tool.env | screen, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
-                seen, since = "", time.monotonic()
+                state, since = {}, time.monotonic()
                 while time.monotonic() - since < TIMEOUT:
                     # The server without a window is gone once the app has all its documents. That is asked first: the app
                     # gets them one by one, so an answer from before that can be about another one.
                     gone = not any(one.get("headless") for one in tool.listening(found["app"]))
-                    code, out, err = tool.run("send", "document.inspect")
-                    seen = out if code == 0 else err
-                    if gone and code == 0 and json.loads(out).get("path"):
+                    # The assistant asks, not `send`: that goes on in the document it was in before, and an app with tabs opens it.
+                    state = do("document.inspect")
+                    if gone and state.get("path"):
                         break
                     time.sleep(0.5)
-                state = json.loads(seen) if is_json(seen.encode()) else {}
                 moved = [one.get("headless") for one in tool.listening(found["app"])] == [False]
-                if not check(moved and state.get("path") == str(file) and state.get("unsaved") is True, "the app opens: it goes on with that document, unsaved work too", f"after {time.monotonic() - since:.0f} s: path {state.get('path')}, unsaved {state.get('unsaved')}, without a window {[one.get('headless') for one in tool.listening(found['app'])]} {'' if state else seen[:200]} (is the app built with --features tauri/custom-protocol, does it start, and is agent_front in generate_handler?)"):
+                if not check(moved and state.get("path") == str(file) and state.get("unsaved") is True, "the app opens: it goes on with that document, unsaved work too", f"after {time.monotonic() - since:.0f} s: path {state.get('path')}, unsaved {state.get('unsaved')}, without a window {[one.get('headless') for one in tool.listening(found['app'])]} {str(state.get('error', ''))[:200]} (is the app built with --features tauri/custom-protocol, does it start, and is agent_front in generate_handler?)"):
                     return
                 check("error" not in (do("file.save") or {}), "the assistant goes on in the app")
                 # As when the person closes it.

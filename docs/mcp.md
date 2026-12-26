@@ -28,7 +28,7 @@ pile-cli run --in site.ifcx --cmd 'project.update={"name":"Quay","pile_head_leve
 
 `run` works on a separate document. Use `file.open`, `file.save` and
 `file.saveAs` with the shared document. Pass a path in an allowed folder.
-Use Save As with an IFCX destination after opening an older IFCPP project.
+Save keeps an open IFCPP project at its existing path. Use Save As to create an IFCX copy.
 The export commands write CSV, XLSX, PDF, DXF, DWG and IFCX drawings.
 File operations return when complete. Inspect the result before continuing.
 

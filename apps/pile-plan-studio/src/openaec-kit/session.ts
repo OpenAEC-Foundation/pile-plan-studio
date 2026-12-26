@@ -382,7 +382,8 @@ function wrong(schema: Schema, value: unknown): string | null {
     integer: Number.isInteger(value),
     boolean: is === "boolean",
     array: Array.isArray(value),
-    object: is === "object" && !Array.isArray(value),
+    object: value !== null && is === "object" && !Array.isArray(value),
+    null: value === null,
   }[schema.type ?? ""];
   if (right === false) return `is a ${schema.type}`;
   if (is === "number" && (value as number) < (schema.minimum ?? -Infinity)) return `is at least ${schema.minimum}`;
@@ -393,7 +394,9 @@ function wrong(schema: Schema, value: unknown): string | null {
 
 /** Whether an object has the parts it has to have, and no others. */
 function members({ properties = {}, required = [] }: Schema, given: Params, closed: boolean, chosen = false): string | null {
-  const missing = required.find((name) => (given[name] ?? null) === null && !(chosen && properties[name]?.format));
+  // `null` is an answer only where the schema says so; anywhere else it is the same as not given.
+  const none = (name: string) => given[name] === undefined || (given[name] === null && wrong(properties[name] ?? {}, null) !== null);
+  const missing = required.find((name) => none(name) && !(chosen && properties[name]?.format));
   if (missing) return `${missing} is required.`;
   for (const [name, value] of Object.entries(given)) {
     if (value === undefined) continue;

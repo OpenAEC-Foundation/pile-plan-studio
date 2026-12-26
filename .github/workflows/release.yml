@@ -284,6 +284,7 @@ jobs:
       - name: Build Linux packages
         working-directory: apps/pile-plan-studio
         run: npm run tauri -- build --bundles deb,appimage
+      - run: python3 tools/check-command-project.py apps/pile-plan-studio/src-tauri/target/release/pile-cli
       - name: Check CLI, MCP, API, desktop handover and shared IFCX saves
         run: >-
           python3 openaec/check/check_tool.py apps/pile-plan-studio/src-tauri/target/release/pile-cli

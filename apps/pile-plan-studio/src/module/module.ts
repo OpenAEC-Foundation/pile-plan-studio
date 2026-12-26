@@ -18,6 +18,10 @@ import { createSourceImportSession } from "../app/mcp/sourceImportSession.ts";
 import { createPilePlanImportOperations } from "../app/mcp/pilePlanImportOperations.ts";
 import { createPilePlanImportSession } from "../app/mcp/pilePlanImportSession.ts";
 
+// These attributes hold independent fields. Keep concurrent edits to different
+// fields, but keep correlated engineering inputs and solver results atomic.
+export const separate = ["openaec::project::metadata", "openaec::opps::planView"];
+
 let project: ProjectState;
 let marker = { project_instance_id: "", project_revision: 0 };
 let serialized: string;

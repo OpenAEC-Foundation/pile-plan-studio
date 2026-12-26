@@ -112,6 +112,10 @@
   "undo": "Undo",
   "redo": "Redo",
   "projectEdit": {
+    "merged": "Other changes were saved too. Reopen this project to see them.",
+    "clash": "{{message}} Someone else changed the same part. Nothing was saved. Save a copy before reopening the project.",
+    "tab": "Another project is now open. Nothing was changed.",
+    "unsaved": "Save the current project before continuing.",
     "projectChanged": "The project changed in the meantime. Check the details and try again.",
     "failed": "The project change could not be applied. Check the details and try again."
   },

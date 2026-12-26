@@ -2,7 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { startAgent } from "../../openaec-kit/agent.ts";
 import {
   getState, mayClose, onCommand, runCommand, startSession, subscribe,
-  type Command, type State, type Params,
+  type About, type Command, type State, type Params,
 } from "../../openaec-kit/session.ts";
 import commands from "../../module/commands.json" with { type: "json" };
 import * as module from "../../module/module.ts";
@@ -15,7 +15,7 @@ type Screen = Pick<ProjectMcpSessionDependencies, "currentState" | "derivedState
   focus: (ids: number[], fit?: number[]) => void;
   publish: (state: ProjectState, file: State, replaced: boolean) => void;
   mayDrop: () => Promise<boolean>;
-  say: (message: string, wrong: boolean) => void;
+  say: (message: string, wrong: boolean, about?: About) => void;
 };
 
 // While panels are being converted, their immutable edits still enter the

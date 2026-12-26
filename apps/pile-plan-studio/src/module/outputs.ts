@@ -1,3 +1,4 @@
+import { isProjectDestination } from "../domain/project/projectDestination.ts";
 import { host } from "../openaec-kit/host.ts";
 import type { Params } from "../openaec-kit/session.ts";
 import type { ProjectState } from "../domain/project/projectState.ts";
@@ -8,6 +9,12 @@ import { prepareCadDrawing } from "../app/exports/prepareCadDrawing.ts";
 import { buildPilePlanExportInputForPlan, resolvePilePlanForExport } from "../domain/pile-plans/pilePlanExport.ts";
 
 export async function exportPlan(state: ProjectState, format: string, params: Params) {
+  const path = String(params.path);
+  if (!path.toLowerCase().endsWith("." + format)) throw new Error("Choose a filename matching the export format.");
+  // A drawing is an independent IFCX file. Never replace a shared project.
+  if (format === "ifcx" && (!isProjectDestination(path) || params.overwrite === true)) {
+    throw new Error("Choose a new .ifcx file for the drawing.");
+  }
   const id = String(params.plan_id ?? state.activePilePlanId);
   const plan = resolvePilePlanForExport(state, id);
   if (!plan) throw new Error("Unknown pile plan. Use plan.list to find its id.");
@@ -26,7 +33,7 @@ export async function exportPlan(state: ProjectState, format: string, params: Pa
     });
     bytes = await exportCadDrawingCore(drawing, format as CadFormat);
   }
-  return { path: await host.writeBytes(String(params.path), format, bytes, params.overwrite === true), bytes: bytes.length };
+  return { path: await host.writeBytes(path, format, bytes, params.overwrite === true), bytes: bytes.length };
 }
 
 export function preview(state: ProjectState) {

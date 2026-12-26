@@ -852,7 +852,7 @@ export default function AppSession({
   const saveProject = () => guardSave(async () => {
     if (PLATFORM_BUILD) return saveDocsProject();
     if (!isDesktop) return downloadProject();
-    if (!projectPath || !isProjectDestination(projectPath)) return saveProjectAs();
+    if (!projectPath) return saveProjectAs();
     await execute("file.save");
     return !getState().unsaved;
   });
@@ -1829,7 +1829,10 @@ export default function AppSession({
     optimization: () => mcpOptimizationRef.current,
     defaultTimeLimit: () => userSettingsRef.current.preferences.optimizationTimeLimitSeconds,
     mayDrop: confirmProjectReplacement,
-    say: (message, wrong) => showActionNotice(message, wrong ? "error" : "neutral"),
+    say: (message, wrong, about) => showActionNotice(
+      about ? t(`projectEdit.${about}`, { message, defaultValue: message }) : message,
+      wrong ? "error" : "neutral",
+    ),
     publish: (state, file, replaced) => {
       flushSync(() => {
         if (replaced) {
@@ -2170,7 +2173,11 @@ export default function AppSession({
               planName={drivingPlan?.name}
               pileNumbers={drivingPlan?.revitMarksByLoadPoint}
               driving={isDesktop ? { ...pileDriving,
-                setLocationStatusReason: (load_point_ids, reason) => runCommand("driving.status", { load_point_ids, reason }),
+                setLocationStatusReason: (load_point_ids, reason) => {
+                  if (readOnly || drivingSelectionDisabled || projectStateRef.current !== projectState) return false;
+                  runCommand("driving.status", { load_point_ids, reason });
+                  return true;
+                },
               } : pileDriving}
               readOnly={readOnly}
               selectedLoadPointIds={ilp.displayState.selectedLoadPointIds}
