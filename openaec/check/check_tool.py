@@ -205,6 +205,9 @@ def a_screen():
         yield {}
         return
     quiet = {"DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent", "GTK_USE_PORTAL": "0", "NO_AT_BRIDGE": "1", "WEBKIT_DISABLE_DMABUF_RENDERER": "1"}
+    # In an empty home WebKit first looks through every media plugin, which takes minutes on a busy computer.
+    for known in (Path.home() / ".cache/gstreamer-1.0").glob("registry.*.bin"):
+        quiet |= {"GST_REGISTRY": str(known), "GST_REGISTRY_UPDATE": "no"}
     number = str(100 + os.getpid() % 500)
     for program, args, its in (("Xvfb", [f":{number}", "-screen", "0", "1280x800x24", "-nolisten", "tcp"], {"DISPLAY": f":{number}", "GDK_BACKEND": "x11"}), ("broadwayd", ["--address", "127.0.0.1", "--port", str(9000 + int(number)), f":{number}"], {"GDK_BACKEND": "broadway", "BROADWAY_DISPLAY": f":{number}"})):
         if found := shutil.which(program):
