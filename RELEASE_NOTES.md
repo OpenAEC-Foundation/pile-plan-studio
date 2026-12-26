@@ -1,5 +1,12 @@
 # Open Pile Plan Studio Release Notes
 
+## 2026.52.0
+
+### Fixed
+
+- Linux: the AppImage opens again on computers with a recent graphics driver.
+  Its window stayed blank there.
+
 ## 2026.49.0
 
 ### Added

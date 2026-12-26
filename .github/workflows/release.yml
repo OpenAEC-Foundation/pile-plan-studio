@@ -283,6 +283,10 @@ jobs:
         run: bash tools/tests/linux-signing.test.sh
       - name: Build Linux packages
         working-directory: apps/pile-plan-studio
+        env:
+          # The display libraries come from the computer itself. An older copy inside the
+          # AppImage clashes with a newer Mesa and leaves the window blank (EGL_BAD_PARAMETER).
+          LINUXDEPLOY_EXCLUDED_LIBRARIES: 'libwayland-client.so*;libwayland-cursor.so*;libwayland-egl.so*;libwayland-server.so*;libxkbcommon.so*;libxcb-randr.so*;libxcb-render.so*;libxcb-shm.so*;libXau.so*;libXdmcp.so*'
         run: npm run tauri -- build --bundles deb,appimage
       - name: Collect exact package pair
         shell: bash
