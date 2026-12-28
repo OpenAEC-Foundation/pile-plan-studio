@@ -1,6 +1,8 @@
 use std::{collections::HashSet, fmt};
 
 pub(crate) mod ifcx;
+mod package;
+pub use package::{is_project_package, read_project_package, ProjectPackage};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Error as JsonError, Value};
@@ -70,6 +72,10 @@ pub enum ProjectDocumentError {
     InvalidJson {
         message: String,
     },
+    /// A section package that cannot be read. The file is never opened as something else.
+    InvalidPackage {
+        message: String,
+    },
     InvalidSchema {
         schema: String,
     },
@@ -98,6 +104,7 @@ impl fmt::Display for ProjectDocumentError {
         match self {
             Self::InvalidIlpSettings => write!(formatter, "Invalid ILP optimization settings"),
             Self::InvalidJson { message } => write!(formatter, "Invalid IFCPP JSON: {message}"),
+            Self::InvalidPackage { message } => write!(formatter, "Invalid IFCX package: {message}"),
             Self::InvalidSchema { schema } => {
                 write!(formatter, "Expected IFCPP schema, got {schema}")
             }
@@ -167,6 +174,32 @@ pub fn read_project_document(
     input: &str,
 ) -> Result<ValidatedPilePlanProject, ProjectDocumentError> {
     read_validated_ifcpp_str(input).map_err(ProjectDocumentError::from)
+}
+
+/// Read a shared project again with the foundation advices that the user chose from it.
+/// `advice` has the paths that [`ProjectOpenReport::advice`] gives.
+pub fn read_project_document_with_advice(
+    input: &str,
+    advice: &[String],
+) -> Result<ValidatedPilePlanProject, ProjectDocumentError> {
+    let choice: std::collections::BTreeSet<String> = advice.iter().cloned().collect();
+    let read = read_validated(input, true, Some(&choice)).map_err(ProjectDocumentError::from)?;
+    let known = read.open_report.iter().flat_map(|report| &report.advice);
+    let used: Vec<_> = known.filter(|advice| advice.used).collect();
+    let conflict = used
+        .iter()
+        .find_map(|item| Some((item, item.overlaps.iter().find(|path| choice.contains(*path))?)));
+    let message = if used.len() != choice.len() {
+        "The project does not have this foundation advice.".to_owned()
+    } else if let Some((item, other)) = conflict {
+        format!(
+            "Foundation advice {} has values for the same CPT, pile size and tip level as {other}. Choose one of them.",
+            item.path
+        )
+    } else {
+        return Ok(read);
+    };
+    Err(ProjectDocumentError::InvalidJson { message })
 }
 
 pub fn write_project_document(
@@ -321,10 +354,14 @@ pub fn read_ifcpp_str(input: &str) -> Result<PilePlanProject, IfcppError> {
 }
 
 pub fn read_validated_ifcpp_str(input: &str) -> Result<ValidatedPilePlanProject, IfcppError> {
-    read_validated(input, true)
+    read_validated(input, true, None)
 }
 
-fn read_validated(input: &str, retain_source: bool) -> Result<ValidatedPilePlanProject, IfcppError> {
+fn read_validated(
+    input: &str,
+    retain_source: bool,
+    advice: Option<&std::collections::BTreeSet<String>>,
+) -> Result<ValidatedPilePlanProject, IfcppError> {
     #[derive(Default, Deserialize)]
     #[serde(default)]
     struct DocumentKind {
@@ -336,8 +373,11 @@ fn read_validated(input: &str, retain_source: bool) -> Result<ValidatedPilePlanP
     let body = input.trim_start_matches('\u{feff}');
     let kind: DocumentKind = serde_json::from_str(body)?;
     let is_ifcx = kind.schema.is_none() && (kind.header.is_some() || kind.data.is_some());
+    let mut open_report = None;
     let mut project: PilePlanProject = if is_ifcx {
-        ifcx::read(input, retain_source)?
+        let (project, report) = ifcx::read(input, retain_source, advice)?;
+        open_report = report;
+        project
     } else {
         let mut value: Value = serde_json::from_str(body)?;
         migrate_legacy_project_value(&mut value);
@@ -360,6 +400,7 @@ fn read_validated(input: &str, retain_source: bool) -> Result<ValidatedPilePlanP
     Ok(ValidatedPilePlanProject {
         project,
         tip_level_keys,
+        open_report,
     })
 }
 

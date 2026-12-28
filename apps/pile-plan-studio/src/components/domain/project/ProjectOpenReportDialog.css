@@ -1,0 +1,14 @@
+/* App-owned dialog geometry; Blueprint supplies the controls. */
+.project-open-report { display: contents; }
+.project-open-report > .oa-dialog { width: min(560px, calc(100vw - 32px)); }
+.project-open-report-body { display: grid; gap: 12px; max-height: calc(100vh - 220px); overflow: auto; }
+.project-open-report-body :is(p, dl, ul, h3) { margin: 0; }
+.project-open-report-body dl { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; }
+.project-open-report-body dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.project-open-report-body dd { margin: 0; font-variant-numeric: tabular-nums; }
+.project-open-report-body h3 { font-size: inherit; margin-bottom: 4px; }
+.project-open-report-body ul { padding-left: 20px; }
+.project-open-report-body small { display: block; overflow-wrap: anywhere; opacity: 0.75; }
+.project-open-report-body fieldset { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.project-open-report-body fieldset legend { padding: 0 0 6px; font-weight: 600; }
+.project-open-report-body fieldset small { margin-left: 26px; }

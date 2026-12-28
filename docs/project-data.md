@@ -41,9 +41,36 @@ Use a single `.ifcx` extension. Existing CSV, spreadsheet and CAD exports
 remain available. An IFCX drawing export ends in -CAD.ifcx. It contains
 the selected plan as a drawing. Use Save to keep the editable pile project.
 
-A shared IFCX file can contain other applications' data without a pile plan.
-The app shows a notice when opening this kind of file and adds the pile plan
-only after you edit it. Damaged or incomplete pile plans are rejected.
+### Projects of other applications
+
+Open also accepts IFCX projects that another application made, and `.ifcgeo`
+files with CPTs and foundation advice in the same format. The app finds pile
+plans, load points, planned piles, CPTs and foundation advice by what the
+objects say, not by their names or paths. After opening it tells what it found
+and what is missing. The app does not fill in a missing load, position,
+assignment or resistance. Such an object stays in the file and is left out of
+the plan. A computed resistance of zero is a value; a missing one is not.
+
+Piles in the building model that no pile plan assigns are counted separately
+and stay as they are. A file without a pile plan opens too. The app adds the
+plan only after you edit it.
+
+One file can hold several foundation advices, for example for two pile types.
+When they have values for the same CPT, pile size and tip level, the app asks
+which one belongs to the pile plan. The choice is an edit: Undo reverses it and
+the next save records it. The other advices stay in the file.
+
+Duplicate source IDs, references to a missing object and other ambiguous data
+give a message that names the object. The project then does not open.
+
+An `.ifcgeo` file is never overwritten. Save asks for a new `.ifcx` file, which
+contains everything from the original. Older `.ifcgeo` files that are not IFCX
+must be saved again in the application that made them.
+
+An IFCX section package holds several layers in one compressed `.ifcx` file.
+The app opens it as one project and leaves the package itself unchanged. Save
+your work under another name. The new file is IFCX JSON with the objects and
+values of all layers, but without the division into layers.
 
 Saving an unchanged IFCX project retains the original bytes. When editing,
 the app preserves other tools' data. Before updating a file it reads the

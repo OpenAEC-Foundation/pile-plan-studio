@@ -227,6 +227,7 @@ describe("Workspace translations", () => {
 
     for (const code of [
       "invalid-json",
+      "invalid-package",
       "invalid-schema",
       "unsupported-schema-version",
       "duplicate-pile-plan-id",
@@ -239,6 +240,10 @@ describe("Workspace translations", () => {
 
     assert.match(en.projectDocument.errors["invalid-json"], /not opened/i);
     assert.match(nl.projectDocument.errors["invalid-json"], /niet geopend/i);
+    for (const texts of [en, nl]) {
+      assert.match(texts.projectDocument.errors["invalid-json"], /{{message}}/);
+      assert.match(texts.projectDocument.errors["invalid-package"], /{{message}}/);
+    }
     assert.match(en.projectDocument.errors["unsupported-schema-version"], /version/i);
     assert.match(nl.projectDocument.errors["unsupported-schema-version"], /versie/i);
     assert.match(en.projectDocument.errors["invalid-pile-costs"], /pile cost/i);

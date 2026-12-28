@@ -24,8 +24,13 @@ pub(super) const METADATA: &str = "openaec::project::metadata";
 pub(super) const SELECTION: &str = "openaec::foundation::cptSelection";
 pub(super) const ORDER: &str = "openaec::opps::inputOrder";
 
+/// A node is one of these for the pile plan.
+pub(super) const ROLES: [&str; 8] = [
+    DOCUMENT, DESIGN, LOAD_POINT, CPT, PLAN, PILE, ADVICE, SOURCE,
+];
+
 const PROFILE: &str = include_str!("../../../../../schemas/ifcpp/ifcpp-profile-1.0.0.ifcx");
-const IFCX_VERSION: &str = "ifcx_alpha";
+pub(super) const IFCX_VERSION: &str = "ifcx_alpha";
 /// Release of the shared OpenAEC schema that a saved project imports.
 const SCHEMA_VERSION: &str =
     include_str!("../../../../../schemas/ifcpp/openaec-schema-version.txt");
@@ -41,13 +46,17 @@ pub(super) struct Envelope {
     pub data: Vec<Node>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct Header {
     pub id: String,
     pub ifcx_version: String,
+    /// The version of the data belongs to whoever made the file. Only our own is checked.
+    #[serde(default)]
     pub data_version: String,
+    #[serde(default)]
     pub author: String,
+    #[serde(default)]
     pub timestamp: String,
     /// Older place for the schema version. The import takes precedence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -93,6 +102,10 @@ impl Node {
         self.attributes.get(key).unwrap_or(&Value::Null)
     }
 
+    pub fn is(&self, key: &str) -> bool {
+        self.attributes.contains_key(key)
+    }
+
     pub fn opps(&self, key: &str) -> &Value {
         self.get(&format!("openaec::opps::{key}"))
     }
@@ -125,10 +138,7 @@ impl Node {
     }
 
     fn roles(&self) -> impl Iterator<Item = &'static str> + '_ {
-        let roles = [
-            DOCUMENT, DESIGN, LOAD_POINT, CPT, PLAN, PILE, ADVICE, SOURCE,
-        ];
-        roles.into_iter().filter(|key| self.attributes.contains_key(*key))
+        ROLES.into_iter().filter(|key| self.attributes.contains_key(*key))
     }
 
     pub fn role(&self) -> Result<&'static str> {
@@ -262,22 +272,45 @@ fn profile() -> &'static Profile {
         .get_or_init(|| serde_json::from_str(PROFILE).expect("the bundled IFCX profile is valid"))
 }
 
+pub(super) fn known_attribute(name: &str) -> bool {
+    profile().schemas.contains_key(name)
+}
+
+/// Leave only the fields that the profile knows. The others stay in the text of the file.
+pub(super) fn project_attribute(name: &str, value: &mut Value) {
+    if let Some(schema) = profile().schemas.get(name) {
+        schema.value.project(value);
+    }
+}
+
 impl Envelope {
-    // A valid shared file can predate our document. Never treat a damaged
-    // or partially recognizable pile plan as a fresh layer.
-    pub fn foreign_only(&self) -> bool {
-        self.header.ifcx_version == IFCX_VERSION
-            && self.header.data_version == profile().header.data_version
-            && !self.header.id.trim().is_empty()
-            && self.data.iter().any(|node| !node.attributes.is_empty())
-            && self.data.iter().all(|node| {
-                !node.path.trim().is_empty()
-                    && node.roles().next().is_none()
-                    && !node
-                        .attributes
-                        .keys()
-                        .any(|key| key.starts_with("openaec::opps::"))
-            })
+    /// Whether another application put objects for a pile plan next to the tree of this one,
+    /// or a layer of its own over them.
+    pub fn has_loose_objects(&self) -> bool {
+        let nodes: BTreeMap<&str, &Node> =
+            self.data.iter().map(|node| (node.path.as_str(), node)).collect();
+        let mut seen = BTreeSet::new();
+        let mut pending = vec![self.header.id.as_str()];
+        while let Some(path) = pending.pop() {
+            if seen.insert(path) {
+                let children = nodes.get(path).into_iter().flat_map(|node| node.children.values());
+                pending.extend(children.map(String::as_str));
+            }
+        }
+        nodes.len() != self.data.len()
+            || nodes.keys().any(|path| !seen.contains(path) || Uuid::parse_str(path).is_err())
+    }
+
+    pub fn check_version(&self) -> Result<()> {
+        if self.header.ifcx_version != IFCX_VERSION
+            || self.header.data_version != profile().header.data_version
+            || self.imports.len() != 1
+            || !supported_import(&self.imports[0].uri)
+            || !self.schemas.is_empty()
+        {
+            return Err(invalid("unsupported IFCX envelope or IFCPP profile"));
+        }
+        Ok(())
     }
 
     // Validate only the pile-plan tree. Other contributions, including repeated
@@ -368,22 +401,17 @@ pub(super) struct Graph<'a> {
 }
 
 impl<'a> Graph<'a> {
-    pub fn new(envelope: &'a Envelope) -> Result<Self> {
+    /// `shared` is the project node in a file that also belongs to others. Paths there are
+    /// those of the application that made the object.
+    pub fn new(envelope: &'a Envelope, shared: Option<&str>) -> Result<Self> {
         let profile = profile();
-        if envelope.header.ifcx_version != IFCX_VERSION
-            || envelope.header.data_version != profile.header.data_version
-            || envelope.imports.len() != 1
-            || !supported_import(&envelope.imports[0].uri)
-            || !envelope.schemas.is_empty()
-        {
-            return Err(invalid("unsupported IFCX envelope or IFCPP profile"));
-        }
+        envelope.check_version()?;
 
         let mut nodes = BTreeMap::new();
         for node in &envelope.data {
             let valid_uuid =
                 Uuid::parse_str(&node.path).is_ok_and(|uuid| uuid.to_string() == node.path);
-            if !valid_uuid || nodes.insert(node.path.as_str(), node).is_some() {
+            if !(valid_uuid || shared.is_some()) || nodes.insert(node.path.as_str(), node).is_some() {
                 return Err(invalid(format!(
                     "invalid or duplicate node path {}",
                     node.path
@@ -396,10 +424,7 @@ impl<'a> Graph<'a> {
                 .copied()
                 .ok_or_else(|| invalid(format!("missing node {path}")))
         };
-        let root = match nodes.get(envelope.header.id.as_str()) {
-            Some(root) => *root,
-            None => lookup(&shared_root(&envelope.header.id).to_string())?,
-        };
+        let root = lookup(shared.unwrap_or(&envelope.header.id))?;
         if root.role()? != DOCUMENT || root.children.len() != 1 {
             return Err(invalid("expected a project with one foundation"));
         }

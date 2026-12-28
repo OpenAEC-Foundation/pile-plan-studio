@@ -45,9 +45,48 @@ type CoreCanonicalProject = Omit<IfcppProject, "settings" | "user_state" | "impo
   import_log: CoreProjectImportLogEntry[];
 };
 
+/** What the core found in a file that is shared with other applications. */
+export type ProjectOpenReport = {
+  load_points: number;
+  cpts: number;
+  pile_plans: number;
+  planned_piles: number;
+  advice_rows: number;
+  /** Piles of the building model that no pile plan assigns. */
+  model_piles: number;
+  skipped: Array<{ reason: ProjectSkipReason; count: number; paths: string[] }>;
+  advice: SharedAdvice[];
+  advice_choice_required: boolean;
+};
+
+export type SharedAdvice = {
+  path: string;
+  name: string;
+  calculation?: string;
+  pile_type?: string;
+  standard?: string;
+  pile_sizes_mm: number[];
+  rows: number;
+  used: boolean;
+  /** Advices with a value for the same CPT, pile size and tip level: only one of them can be used. */
+  overlaps: string[];
+};
+
+export type ProjectSkipReason =
+  | "load-point-without-load"
+  | "load-point-incomplete"
+  | "cpt-without-position"
+  | "cpt-already-in-plan"
+  | "pile-incomplete"
+  | "pile-without-load-point"
+  | "pile-without-plan"
+  | "several-piles-on-load-point"
+  | "advice-row-without-cpt";
+
 export type CoreProjectDocumentError =
   | { code: "invalid-ilp-settings" }
   | { code: "invalid-json"; message: string }
+  | { code: "invalid-package"; message: string }
   | { code: "invalid-schema"; schema: string }
   | { code: "unsupported-schema-version"; schema_version: number }
   | { code: "duplicate-pile-plan-id"; pile_plan_id: string }
@@ -100,7 +139,7 @@ type CoreInvalidLoadPointGroupOverride = {
 
 export type ProjectDocumentError =
   | { code: "invalid-ilp-settings" }
-  | Extract<CoreProjectDocumentError, { code: "invalid-json" | "invalid-schema" }>
+  | Extract<CoreProjectDocumentError, { code: "invalid-json" | "invalid-package" | "invalid-schema" }>
   | { code: "unsupported-schema-version"; schemaVersion: number }
   | { code: "duplicate-pile-plan-id"; pilePlanId: string }
   | {
@@ -149,6 +188,7 @@ export type CoreProjectDocumentOutcome =
         pile_plans: Array<{ id: string; active: number[] }>;
         legend: number[];
       };
+      open_report?: ProjectOpenReport;
     }
   | { status: "invalid"; error: CoreProjectDocumentError };
 
@@ -158,14 +198,14 @@ export type CoreValidatedProjectDocument = Omit<
 >;
 
 export type ProjectDocumentOutcome =
-  | { status: "valid"; project: IfcppProject; keys: ProjectTipLevelKeys }
+  | { status: "valid"; project: IfcppProject; keys: ProjectTipLevelKeys; openReport?: ProjectOpenReport }
   | { status: "invalid"; error: ProjectDocumentError };
 
 export class ProjectDocumentReadError extends Error {
   readonly details: ProjectDocumentError;
 
   constructor(details: ProjectDocumentError) {
-    super(`Project document could not be read: ${details.code}`);
+    super(`Project document could not be read: ${"message" in details ? `${details.message} (${details.code})` : details.code}`);
     this.name = "ProjectDocumentReadError";
     this.details = details;
   }
@@ -230,6 +270,7 @@ export function projectDocumentOutcomeFromCore(
       })),
       legend: [...outcome.keys.legend],
     },
+    ...(outcome.open_report && { openReport: outcome.open_report }),
   };
 }
 
@@ -239,6 +280,7 @@ export function projectDocumentErrorFromCore(
   switch (error.code) {
     case "invalid-ilp-settings":
     case "invalid-json":
+    case "invalid-package":
     case "invalid-schema":
       return { ...error };
     case "unsupported-schema-version":
@@ -436,6 +478,7 @@ function isCoreProjectDocumentError(value: unknown): value is CoreProjectDocumen
     case "invalid-ilp-settings":
       return true;
     case "invalid-json":
+    case "invalid-package":
       return typeof value.message === "string";
     case "invalid-schema":
       return typeof value.schema === "string";

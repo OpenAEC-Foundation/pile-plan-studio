@@ -6,6 +6,8 @@ New projects use `.ifcx`. The two legacy fixtures with the .ifcpp extension exer
 
 Earlier IFCX projects import `urn:example:ifcpp:1.0.0`. They still open. Saving preserves existing imports, header fields, additional schemas and foreign nodes. Both fixtures and the bundled sample import the pinned release. Older readers that only accept the URN cannot open these files. The reader accepts every release of the shared schema. A file with `header.openaecSchema` keeps that field unchanged. If the two differ on opening, the app warns and the import applies.
 
+Files of other applications do not need this structure. The reader recognizes nodes by their shared attributes and accepts any path. [shared-building.ifcx](fixtures/shared-building.ifcx) has a pile plan inside a building model, [shared-building-package.ifcx](fixtures/shared-building-package.ifcx) has the same project as a section package with three layers, and [shared-advice.ifcx](fixtures/shared-advice.ifcx) is the published foundation-advice example of Open Geotechniek Studio. `tools/make-shared-fixtures.py` writes the first two. The first edit adds the attributes in the table below that the file does not have.
+
 The IFCX reference revision is [buildingSMART IFC5-development 1a63082](https://github.com/buildingSMART/IFC5-development/commit/1a63082ada967c683cfacee2005f8f749c8e1b79). The combined profile declares the used buildingSMART class and name attributes, the OpenAEC foundation and source attributes, and the OPPS-specific attributes. The IFC class attribute has the shape from buildingSMART IFC Core v5a. The name attribute is a string. The Rust core remains responsible for project validation and engineering decisions.
 
 ## Graph and identity

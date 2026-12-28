@@ -76,6 +76,7 @@ src/components/domain/pile-plans/legend-editor/LegendConflictNotice.tsx # gives 
 src/components/domain/pile-plans/legend-editor/LegendEditor.tsx # gives legend.update when the draft is applied
 src/components/domain/pile-plans/legend-editor/LegendEditorItemRow.tsx # gives legend.update when the draft is applied
 src/components/domain/project/ProjectInformationDialog.tsx # keep keyboard events inside this control
+src/components/domain/project/ProjectOpenReportDialog.tsx # keep keyboard events inside this control
 src/components/domain/project/SampleProjectTour.tsx # advance or dismiss the interactive tour
 src/components/domain/project/UnsavedChangesDialog.tsx # keep keyboard events inside this control
 src/components/domain/right-panel/CombinedStatusPill.tsx # keep keyboard events inside this control

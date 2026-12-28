@@ -105,8 +105,8 @@ describe("React app startup", () => {
     assert.match(source, /createInitialProjectState\(sample\.project, \{[\s\S]*?initializeDefaultPiles: true[\s\S]*?\}, sample\.keys\)/);
     assert.match(source, /createInitialProjectState\(project, \{[\s\S]*?initializeDefaultPiles: true[\s\S]*?\}, imported\.keys\)/);
     assert.match(source, /createInitialProjectState\(refreshed\.project, \{[\s\S]*?initializeDefaultPiles: false[\s\S]*?\}, refreshed\.keys\)/);
-    assert.match(source, /openBrowserProjectContents\(decodeProject\(await file\.arrayBuffer\(\)\), file\.name\)/);
-    assert.match(source, /const openBrowserProjectContents[\s\S]*?prepareOpenedProject\(contents, \{ initializeDefaultPiles: false \}/);
+    assert.match(source, /openBrowserProjectContents\(await projectText\(await file\.arrayBuffer\(\)\), file\.name\)/);
+    assert.match(source, /const openBrowserProjectContents[\s\S]*?prepareProjectText\(contents, layers\)/);
     assert.match(source, /readProjectDocument:\s*readProjectDocumentCore/);
     assert.doesNotMatch(source, /validatePositions:\s*validateLoadPointPositionsCore/);
   });

@@ -92,6 +92,13 @@ export function preview_revit_revision(request: any): any;
 
 export function read_project_document(request: any): any;
 
+export function read_project_document_with_advice(request: any): any;
+
+/**
+ * The bytes of an IFCX section package as `{ text, layers }`, for `read_project_document`.
+ */
+export function read_project_package(contents: Uint8Array): any;
+
 export function reconcile_locations(request: any): any;
 
 export function refresh_project_from_files(request: any): any;
@@ -149,6 +156,8 @@ export interface InitOutput {
     readonly preview_project_import_files: (a: any) => [number, number, number];
     readonly preview_revit_revision: (a: any) => [number, number, number];
     readonly read_project_document: (a: any) => [number, number, number];
+    readonly read_project_document_with_advice: (a: any) => [number, number, number];
+    readonly read_project_package: (a: number, b: number) => [number, number, number];
     readonly reconcile_locations: (a: any) => [number, number, number];
     readonly refresh_project_from_files: (a: any) => [number, number, number];
     readonly validate_load_point_lock_batch: (a: any) => [number, number, number];
@@ -156,7 +165,7 @@ export interface InitOutput {
     readonly wasmilpsession_new: () => number;
     readonly wasmilpsession_run: (a: number, b: any, c: any, d: any) => [number, number, number];
     readonly write_project_document: (a: any) => [number, number, number, number];
-    readonly wasm_bindgen_f3de7fede13b2fa9___convert__closures_____invoke___wasm_bindgen_f3de7fede13b2fa9___JsValue______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_8df8028613d5ebc___convert__closures_____invoke___wasm_bindgen_8df8028613d5ebc___JsValue______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;

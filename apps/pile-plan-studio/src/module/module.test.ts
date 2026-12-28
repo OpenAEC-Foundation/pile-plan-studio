@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { initSync } from "../core/wasm/pile-plan-wasm/pile_plan_wasm.js";
 import { projectLegendToDocument } from "../domain/project/projectContent.ts";
-import { create, getProject, open, run, setImportCosts, write } from "./module.ts";
+import { host } from "../openaec-kit/host.ts";
+import { create, getProject, open, ProjectPackageError, run, setImportCosts, write } from "./module.ts";
 
 initSync({ module: readFileSync(new URL("../core/wasm/pile-plan-wasm/pile_plan_wasm_bg.wasm", import.meta.url)) });
 const example = (path: string) => readFileSync(new URL("../../../../" + path, import.meta.url), "utf8");
@@ -350,4 +351,61 @@ test("510 configurations can be selected and retained when changing another sett
   for (const extra of [custom_configurations[0], { pile_size_mm: 999, pile_tip_level_mm: -10000 }]) {
     await assert.rejects(run("optimization.settings", { settings: { custom_configurations: [...custom_configurations, extra] } }));
   }
+});
+
+type Report = { planned_piles: number; model_piles: number; advice_choice_required: boolean; advice: Array<{ path: string; used: boolean }> };
+const report = async () => (await run("document.inspect", {}) as { open_report?: Report }).open_report;
+
+test("a building model of another application opens with a report and keeps the rest", async () => {
+  const text = example("schemas/ifcpp/fixtures/shared-building.ifcx");
+  await open(text, "ifcx");
+  assert.equal((await report())?.planned_piles, 3);
+  assert.equal((await report())?.model_piles, 2);
+  assert.ok(write("ifcx") === text);
+  await run("pile.number", { mode: "renumber", start: "1", prefix: "P" });
+  const saved = write("ifcx");
+  assert.ok(saved !== text);
+  const nodes = (contents: string) => new Map<string, any>(JSON.parse(contents).data.map((node: { path: string }) => [node.path, node]));
+  for (const [path, node] of nodes(text)) {
+    const after = nodes(saved).get(path);
+    assert.ok(after, path);
+    for (const [name, value] of Object.entries(node.attributes ?? {})) {
+      if (name !== "openaec::foundation::pile") assert.deepEqual(after.attributes[name], value, `${path} ${name}`);
+    }
+  }
+});
+
+test("a section package opens as a new document and is never its own destination", async t => {
+  const bytes = readFileSync(new URL("../../../../schemas/ifcpp/fixtures/shared-building-package.ifcx", import.meta.url));
+  await create();
+  const before = write("ifcx");
+  await assert.rejects(open("data:;base64," + bytes.toString("base64"), "ifcx"), ProjectPackageError);
+  await assert.rejects(open("data:;base64,/w==", "ifcx"), /not UTF-8/);
+  assert.ok(write("ifcx") === before);
+  t.mock.method(host, "readBytes", () => new Uint8Array(bytes));
+  await create();
+  const answer = await run("project.openPackage", { path: "/model/building.ifcx" }) as { layers: string[] };
+  assert.equal(answer.layers.length, 4);
+  assert.equal(getProject().fileSchema?.package?.path, "/model/building.ifcx");
+  assert.equal((await report())?.planned_piles, 3);
+  assert.ok(JSON.parse(write("ifcx")).data.length);
+});
+
+test("an .ifcgeo opens read-only and the chosen advice is recorded in the .ifcx", async () => {
+  const text = example("schemas/ifcpp/fixtures/shared-advice.ifcx");
+  await open(text, "ifcgeo");
+  assert.ok(write("ifcgeo") === text);
+  assert.throws(() => write("ifcgeo"), /read-only/);
+  assert.equal(getProject().cpts.length, 2);
+  assert.equal(getProject().bearingCapacities.length, 0);
+  const { advice, advice_choice_required } = (await report())!;
+  assert.ok(advice_choice_required);
+  await assert.rejects(run("advice.choose", { advice: advice.map(item => item.path) }), /Choose one/);
+  await run("advice.choose", { advice: [advice[1].path] });
+  assert.ok(getProject().bearingCapacities.length > 0);
+  const saved = write("ifcx");
+  await open(saved, "ifcx");
+  assert.equal((await report())!.advice_choice_required, false);
+  assert.deepEqual((await report())!.advice.filter(item => item.used).map(item => item.path), [advice[1].path]);
+  assert.ok(write("ifcx") === saved);
 });

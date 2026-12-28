@@ -6,6 +6,8 @@ import initWasm, {
   preview_import_file,
   preview_project_import_files,
   read_project_document,
+  read_project_document_with_advice,
+  read_project_package,
   merge_project_document,
   refresh_project_from_files,
   write_project_document,
@@ -20,6 +22,7 @@ import {
   type ImportSourcePreview,
 } from "./coreImportContract.ts";
 import {
+  ProjectDocumentReadError,
   projectDocumentErrorFromUnknown,
   projectDocumentOutcomeFromCore,
   toBrowserProjectDocumentDraft,
@@ -84,18 +87,47 @@ export async function refreshProjectFromFilesCore(input: {
   } catch (error) { throw sourceImportErrorFromUnknown(error) ?? error; }
 }
 
-export async function readProjectDocumentCore(contents: string): Promise<ProjectDocumentOutcome> {
+export function readProjectDocumentCore(contents: string): Promise<ProjectDocumentOutcome> {
+  return readOutcome(async () => {
+    if (isTauriRuntime()) return invokeDesktop("read_project_document", { request: { contents } });
+    await ensureWasm();
+    return read_project_document({ contents });
+  });
+}
+
+/** Read a shared project with the foundation advices that the user chose from it, by path. */
+export function readProjectWithAdviceCore(contents: string, advice: string[]): Promise<ProjectDocumentOutcome> {
+  const request = { contents, advice };
+  return readOutcome(async () => {
+    if (isTauriRuntime()) return invokeDesktop("read_project_document_with_advice", { request });
+    await ensureWasm();
+    return read_project_document_with_advice(request);
+  });
+}
+
+/** The bytes of an IFCX section package as the text of one project. */
+export async function readProjectPackageCore(bytes: Uint8Array): Promise<{ text: string; layers: string[] }> {
   try {
-    let result: CoreValidatedProjectDocument;
-    if (!isTauriRuntime()) {
-      await ensureWasm();
-      result = read_project_document({ contents }) as CoreValidatedProjectDocument;
-    } else {
-      result = await invokeDesktop<CoreValidatedProjectDocument>("read_project_document", {
-        request: { contents },
-      });
-    }
-    return projectDocumentOutcomeFromCore({ status: "valid", ...result });
+    if (isTauriRuntime()) return await invokeDesktop("read_project_package", { data_base64: toBase64(bytes) });
+    await ensureWasm();
+    return read_project_package(bytes);
+  } catch (error) {
+    const projectError = projectDocumentErrorFromUnknown(error);
+    throw projectError ? new ProjectDocumentReadError(projectError) : error;
+  }
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let text = "";
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  }
+  return btoa(text);
+}
+
+async function readOutcome(read: () => Promise<unknown>): Promise<ProjectDocumentOutcome> {
+  try {
+    return projectDocumentOutcomeFromCore({ status: "valid", ...await read() as CoreValidatedProjectDocument });
   } catch (error) {
     const projectError = projectDocumentErrorFromUnknown(error);
     if (!projectError) throw error;

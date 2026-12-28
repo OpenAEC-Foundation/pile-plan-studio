@@ -11,6 +11,15 @@ Consider these limitations when evaluating results from Open Pile Plan Studio.
 - The CPT-selection rules are configurable approximations. Project-specific
   engineering judgement remains necessary.
 
+## Shared IFCX files
+
+- IFCX section packages can be read, not written. Saving creates a JSON `.ifcx`
+  file without the division into layers. A program that depends on those layers
+  needs the original package.
+- An IFCX import that is not embedded in the file is not fetched. Objects that
+  exist only in such a file are not shown.
+- Coordinates must be in millimetres, forces in kN and levels in metres.
+
 ## Optimization
 
 - The optimizer minimizes cost within configuration limits and can optionally
@@ -116,6 +125,9 @@ Consider these limitations when evaluating results from Open Pile Plan Studio.
   separate worksheets; a standard table may map both resistance columns.
 - The bundled sample stores example tension resistances derived from compression
   data. Real projects require tension resistances from foundation advice.
+- When another application's project holds only one foundation advice, the app
+  cannot save a pile plan that uses no advice at all: the next open would use that
+  advice again. Saving then stops with a message.
 - CPTs without coordinates are ignored when reconciling foundation advice.
 - CPTs with coordinates but no capacities remain available and can cause pile
   options to have status Missing.

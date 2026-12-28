@@ -34,6 +34,7 @@ use pile_plan_core::{
     AggregatePileOptionsRequest, AssessLoadPointGroupAssignmentsRequest, DefaultPileOptionsRequest,
     DeriveLoadPointGroupsRequest, ImportProjectRequest, LoadPointTopologyRequest, PileCostRequest,
     PileCostResponse, PileOptionAnalysisRequest, PreviewImportRequest, ReadProjectDocumentRequest,
+    ReadProjectWithAdviceRequest,
     RefreshProjectRequest, TechnicalAssignmentRequest, TipLevelRegionTopologyRequest,
     WriteProjectDocumentRequest,
 };
@@ -110,6 +111,7 @@ pub fn import_project_from_files(request: JsValue) -> Result<JsValue, JsValue> {
     to_js_value(&ValidatedPilePlanProject {
         project,
         tip_level_keys,
+        open_report: None,
     })
 }
 
@@ -130,6 +132,7 @@ pub fn refresh_project_from_files(request: JsValue) -> Result<JsValue, JsValue> 
     to_js_value(&ValidatedPilePlanProject {
         project,
         tip_level_keys,
+        open_report: None,
     })
 }
 
@@ -275,6 +278,24 @@ pub fn read_project_document(request: JsValue) -> Result<JsValue, JsValue> {
     let request: ReadProjectDocumentRequest = from_js_value(request)?;
     match read_project_document_contents(&request.contents) {
         Ok(document) => to_js_value(&document),
+        Err(error) => Err(to_js_value(&error)?),
+    }
+}
+
+#[wasm_bindgen]
+pub fn read_project_document_with_advice(request: JsValue) -> Result<JsValue, JsValue> {
+    let request: ReadProjectWithAdviceRequest = from_js_value(request)?;
+    match pile_plan_core::read_project_document_with_advice(&request.contents, &request.advice) {
+        Ok(document) => to_js_value(&document),
+        Err(error) => Err(to_js_value(&error)?),
+    }
+}
+
+/// The bytes of an IFCX section package as `{ text, layers }`, for `read_project_document`.
+#[wasm_bindgen]
+pub fn read_project_package(contents: &[u8]) -> Result<JsValue, JsValue> {
+    match pile_plan_core::read_project_package(contents) {
+        Ok(package) => to_js_value(&package),
         Err(error) => Err(to_js_value(&error)?),
     }
 }

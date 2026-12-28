@@ -48,7 +48,7 @@ calculation core.
 
 Open the browser app or install the desktop edition. From the start screen,
 explore the [bundled sample project](sample_project/README.md), open an existing
-`.ifcx` project, import an older `.ifcpp` file, or choose **New project** to import your own data.
+`.ifcx` project, open CPTs and foundation advice from an `.ifcgeo` file, import an older `.ifcpp` file, or choose **New project** to import your own data.
 
 | Guide | What it covers |
 | --- | --- |

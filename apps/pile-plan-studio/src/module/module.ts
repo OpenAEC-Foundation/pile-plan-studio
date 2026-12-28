@@ -9,6 +9,8 @@ import type { Params } from "../openaec-kit/session.ts";
 import { projectOpenFilter, projectSaveFilter } from "../domain/project/projectDestination.ts";
 import { newId } from "../openaec-kit/ids.ts";
 import { blank, inspect, read } from "./document.ts";
+import { prepareProjectText, projectText } from "../app/project/projectBytes.ts";
+import { chooseProjectAdvice } from "../app/project/adviceChoice.ts";
 import { finishImport, snapshot } from "./analysis.ts";
 import { exportPlan, preview } from "./outputs.ts";
 import { mappedPlan, mappedSources } from "./imports.ts";
@@ -68,10 +70,19 @@ async function replace(state: ProjectState) {
 export async function create() { await replace(await blank()); initializing = true; }
 
 function checkKind(kind: string) {
-  if (!projectOpenFilter.extensions.includes(kind)) throw new Error("Choose an IFCX or IFCPP project.");
+  if (!projectOpenFilter.extensions.includes(kind)) throw new Error("Choose an IFCX, IFCGEO or IFCPP project.");
 }
+// The session gives a file that is not text as a data URL. A document with a file of its own
+// is saved into that file, and this application cannot write a section package.
+const BINARY = "data:;base64,";
+/** The file is a section package: open it with `project.openPackage`. */
+export class ProjectPackageError extends Error {}
 export async function open(text: string, kind: string) {
   checkKind(kind);
+  if (text.startsWith(BINARY + "UEsDB")) {
+    throw new ProjectPackageError("This is an IFCX section package. project.openPackage opens it as a new JSON project; the package stays as it is.");
+  }
+  if (text.startsWith(BINARY)) throw new Error("This file is not a project: it is not UTF-8 text and not an IFCX section package.");
   await replace(await read(text));
   openingKind = kind;
 }
@@ -164,6 +175,16 @@ export async function run(id: string, params: Params) {
     const sample = await import("../../../../sample_project/sample_project.ifcx?raw");
     await commit(await read(sample.default));
     return { name: project.name, ...marker };
+  }
+  if (id === "project.openPackage") {
+    const path = String(params.path);
+    const { contents, layers } = await projectText(await host.readBytes(path));
+    await commit(await prepareProjectText(contents, layers, path));
+    return { name: project.name, layers: layers ?? [], ...marker };
+  }
+  if (id === "advice.choose") {
+    await commit(await chooseProjectAdvice(project, params.advice as string[]));
+    return { open_report: project.fileSchema?.report, ...marker };
   }
   if (id === "group.preview") {
     return previewLoadPointGroupEditCore({ loadPoints: project.loadPoints, settings: project.loadPointGroupingSettings,

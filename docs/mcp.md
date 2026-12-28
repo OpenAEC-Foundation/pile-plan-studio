@@ -28,7 +28,13 @@ pile-cli run --in site.ifcx --cmd 'project.update={"name":"Quay","pile_head_leve
 
 `run` works on a separate document. Use `file.open`, `file.save` and
 `file.saveAs` with the shared document. Pass a path in an allowed folder.
-IFCPP imports are read-only. In the app, Save asks for an IFCX copy. In scripts, use `file.saveAs` or `--out` with an IFCX path.
+`file.open` also accepts projects of other applications. `document.inspect` then
+has `open_report`: what was found, what was skipped and why, and the foundation
+advices in the file. With `advice_choice_required`, give the paths of the right
+ones to `advice.choose`; those in each other's `overlaps` cannot be combined.
+`file.open` refuses an IFCX section package. `project.openPackage` opens it as a
+new project without a file, so save it with `file.saveAs` under another name.
+IFCPP and `.ifcgeo` imports are read-only. In the app, Save asks for an IFCX copy. In scripts, use `file.saveAs` or `--out` with an IFCX path.
 The export commands write CSV, XLSX, PDF, DXF, DWG and IFCX drawings.
 File operations return when complete. Inspect the result before continuing.
 

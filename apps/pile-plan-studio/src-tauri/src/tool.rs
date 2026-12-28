@@ -92,6 +92,10 @@ pub fn call(name: &str, input: &str) -> Result<String, String> {
         "preview_pile_numbering" => reply(crate::preview_pile_numbering(arg!("request"))),
         "evaluate_pile_cap_proposals" => reply(crate::evaluate_pile_cap_proposals(arg!("request"))),
         "read_project_document" => reply(crate::read_project_document(arg!("request"))),
+        "read_project_document_with_advice" => {
+            reply(crate::read_project_document_with_advice(arg!("request")))
+        }
+        "read_project_package" => reply(crate::read_project_package(arg!("data_base64"))),
         "write_project_document" => reply(crate::write_project_document(arg!("request"))),
         "calculate_pile_option_analysis" => {
             reply(crate::calculate_pile_option_analysis(arg!("request")))

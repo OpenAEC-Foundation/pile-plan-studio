@@ -3,6 +3,8 @@ mod graph;
 mod storage;
 pub use storage::merge_project_document;
 mod plans;
+mod shared;
+pub use shared::{ProjectOpenReport, SharedAdvice, SkipReason, SkippedObjects};
 mod sources;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -32,6 +34,9 @@ pub(crate) struct State {
     shared_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     author: Option<String>,
+    /// Objects of the plan have paths that another application gave them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    shared: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     timestamp: Option<String>,
     #[serde(default)]
@@ -600,6 +605,13 @@ fn render(project: &PilePlanProject, keys: &ProjectTipLevelKeys, state: &State) 
 
     let mut data = vec![root, foundation];
     data.extend(nodes);
+    // The same project always gives the same text, also when JSON objects keep insertion order.
+    for node in &mut data {
+        node.attributes = match sort_json(Value::Object(std::mem::take(&mut node.attributes))) {
+            Value::Object(attributes) => attributes,
+            _ => unreachable!("sorting keeps an object"),
+        };
+    }
     let envelope = Envelope::new(
         state
             .shared_id
@@ -621,7 +633,8 @@ fn render(project: &PilePlanProject, keys: &ProjectTipLevelKeys, state: &State) 
         state.declares_schema,
         data,
     );
-    Graph::new(&envelope)?;
+    let root = state.root.to_string();
+    Graph::new(&envelope, state.shared.then_some(&root))?;
     Ok(serde_json::to_string_pretty(&envelope)?)
 }
 
@@ -629,40 +642,71 @@ fn class(code: &str) -> Value {
     json!({"code":code,"uri":format!("https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/{code}")})
 }
 
-pub(super) fn read(input: &str, retain_source: bool) -> Result<PilePlanProject> {
-    let mut envelope: Envelope = serde_json::from_str(input.trim_start_matches('\u{feff}'))?;
-    if envelope.foreign_only() {
-        let header = envelope.header;
-        let mut project = crate::import::build_imported_project(
-            header.id.clone(),
-            vec![],
-            vec![],
-            vec![],
-            vec![],
-            None,
-            "EUR",
-        )
-        .map_err(invalid)?;
-        project.metadata.description = None;
-        project.schema_version = CURRENT_SCHEMA_VERSION;
-        project.application.version = env!("CARGO_PKG_VERSION").into();
-        project.ifcx_state = Some(serde_json::to_string(&State {
-            root: shared_root(&header.id),
-            shared_id: Some(header.id),
-            opened: retain_source.then(|| input.to_owned()),
-            author: Some(header.author),
-            timestamp: Some(header.timestamp),
-            declares_schema: header.openaec_schema.is_some(),
-            ..State::default()
-        })?);
-        return Ok(project);
+/// A valid project of someone else that has nothing for a pile plan yet.
+fn without_plan(header: Header, opened: Option<String>) -> Result<PilePlanProject> {
+    let mut project = crate::import::build_imported_project(
+        header.id.clone(),
+        vec![],
+        vec![],
+        vec![],
+        vec![],
+        None,
+        "EUR",
+    )
+    .map_err(invalid)?;
+    project.metadata.description = None;
+    project.schema_version = CURRENT_SCHEMA_VERSION;
+    project.application.version = env!("CARGO_PKG_VERSION").into();
+    project.ifcx_state = Some(serde_json::to_string(&State {
+        root: shared_root(&header.id),
+        shared_id: Some(header.id),
+        shared: true,
+        opened,
+        author: Some(header.author),
+        timestamp: Some(header.timestamp),
+        declares_schema: header.openaec_schema.is_some(),
+        ..State::default()
+    })?);
+    Ok(project)
+}
+
+/// `advice` names the foundation advices to use from a file with several. Only a file that
+/// is shared with other applications gives a report.
+pub(super) fn read(
+    input: &str,
+    retain_source: bool,
+    advice: Option<&BTreeSet<String>>,
+) -> Result<(PilePlanProject, Option<ProjectOpenReport>)> {
+    let source = shared::Source::parse(input)?;
+    let mut own = None;
+    if source.is_own_project() {
+        let mut envelope: Envelope = serde_json::from_str(input.trim_start_matches('\u{feff}'))?;
+        envelope.project()?;
+        envelope.check_version()?;
+        if advice.is_none() && !envelope.has_loose_objects() {
+            own = Some(envelope);
+        }
     }
-    envelope.project()?;
-    let graph = Graph::new(&envelope)?;
+    let opened = retain_source.then(|| input.to_owned());
+    let (envelope, shared_root, report) = match own {
+        Some(envelope) => (envelope, None, None),
+        None => {
+            let header = source.header();
+            match shared::read(source, advice)? {
+                Some(shared) => (shared.envelope, Some(shared.root), Some(shared.report)),
+                None => {
+                    let project = without_plan(header, opened)?;
+                    return Ok((project, Some(ProjectOpenReport::default())));
+                }
+            }
+        }
+    };
+    let graph = Graph::new(&envelope, shared_root.as_deref())?;
     let root = graph.root;
     let foundation = graph.foundation;
     let mut state = State {
-        opened: retain_source.then(|| input.to_owned()),
+        opened,
+        shared: shared_root.is_some(),
         root: Uuid::parse_str(&root.path).unwrap(),
         shared_id: (root.path != envelope.header.id).then(|| envelope.header.id.clone()),
         declares_schema: envelope.header.openaec_schema.is_some(),
@@ -832,5 +876,5 @@ pub(super) fn read(input: &str, retain_source: bool) -> Result<PilePlanProject> 
         "user_state":{"pile_plans":plans,"active_pile_plan_id":active,"manual_cpt_selections":manual},
         "import_log":import_log,"ifcx_state":serde_json::to_string(&state)?,
     });
-    Ok(serde_json::from_value(project)?)
+    Ok((serde_json::from_value(project)?, report))
 }

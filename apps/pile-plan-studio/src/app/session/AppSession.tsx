@@ -6,7 +6,7 @@ import { PileCapDrawingError, prepareCadDrawing } from "../exports/prepareCadDra
 import { cadPileTypes } from "../../domain/exports/cadQuadrants.ts";
 import { useRecentFiles } from "../../hooks/useRecentFiles.ts";
 import { PRODUCT_INFO } from "../../productInfo.ts";
-import { getStartupRecentProject } from "../../domain/project/recentProjects.ts";
+import { getStartupRecentProject, recentFileIdentity } from "../../domain/project/recentProjects.ts";
 import { saveBrowserProjectLocally } from "../project/browserLocalSave.ts";
 import {LoadDirectionProvider} from "../derived-state/LoadDirectionContext.tsx";
 import {LocationMatchingSurfaceContext, useLocationMatchingSurface} from "../exports/locationMatchingSurface.tsx";
@@ -22,7 +22,7 @@ import { useManualCptSelectionEdit } from "../project/useManualCptSelectionEdit.
 import { synchronizeManualCptSelection, toggleManualCpt } from "../../domain/cpt-selection/cptSettingsModel.ts";
 import type { McpSession } from "../mcp/protocol.ts";
 import type { ProjectMcpSessionDependencies } from "../mcp/projectSession.ts";
-import { decodeProject, isProjectDestination, projectOpenFilter, projectSaveFilter } from "../../domain/project/projectDestination.ts";
+import { decodeProject, isProjectDestination, isProjectPackage, projectOpenFilter, projectSaveFilter } from "../../domain/project/projectDestination.ts";
 import { mergeProjectDocumentCore } from "../../core/projectCoreClient.ts";
 import { createDocsSession, type DocsFile, type SiteHost } from "../supercloud/docsSession.ts";
 import { createSiteSettingsStore, getSiteHost, installSiteMcp, PLATFORM_BUILD, sitePreferences } from "../supercloud/siteRuntime.ts";
@@ -76,6 +76,10 @@ import { usePileAssignment } from "../project/usePileAssignment.ts";
 import { useProjectTechnicalAssignment } from "../derived-state/useProjectTechnicalAssignment.ts";
 import { useGroupAssignmentAssessment } from "../derived-state/useGroupAssignmentAssessment.ts";
 import ProjectInformationDialog from "../../components/domain/project/ProjectInformationDialog";
+import ProjectOpenReportDialog, { needsOpenReport } from "../../components/domain/project/ProjectOpenReportDialog";
+import { ProjectPackageError } from "../../module/module.ts";
+import { chooseProjectAdvice } from "../project/adviceChoice.ts";
+import { prepareProjectText, projectText, type ProjectText } from "../project/projectBytes.ts";
 import UnsavedChangesDialog from "../../components/domain/project/UnsavedChangesDialog.tsx";
 import PilePlanExplorer from "../../components/domain/pile-plans/PilePlanExplorer.tsx";
 import ApplicationTooltip from "../../components/template/ApplicationTooltip.tsx";
@@ -100,7 +104,7 @@ import type { ProjectImportProperties } from "../../components/domain/imports/Pr
 import type { ImportFileRole } from "../../core/importFiles.ts";
 import { getImportSummary } from "../../core/projectFile";
 import { createInitialProjectState, type ProjectState } from "../../domain/project/projectState";
-import { prepareOpenedProject, projectFileSchema } from "../../domain/project/openedProject.ts";
+import { projectFileSchema, type ProjectFileSchema } from "../../domain/project/openedProject.ts";
 import {
   ProjectDocumentReadError,
   type ProjectDocumentOutcome,
@@ -491,6 +495,7 @@ export default function AppSession({
   const [backstageOpen, setBackstageOpen] = useState(false);
   const matchingSurface = useLocationMatchingSurface(projectState.pileLegend);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [openReport, setOpenReport] = useState<ProjectFileSchema | null>(null);
   const [projectInformationOpen, setProjectInformationOpen] = useState(false);
   const [numbering, setNumbering] = useState<NumberingScope | null>(null);
   const [rightTaskPanel, setRightTaskPanel] = useState<RightTaskPanel | null>(null);
@@ -818,8 +823,10 @@ export default function AppSession({
       reconcile: async (target: File, generated: Blob) => {
         if (!sameInstance()) throw new Error(t("projectEdit.projectChanged"));
         if (!target.size) return generated;
+        const bytes = new Uint8Array(await target.arrayBuffer());
+        if (isProjectPackage(bytes)) throw new Error(t("projectPackageProtected"));
         if (!opened) throw new Error(t("projectDestinationError"));
-        const current = decodeProject(await target.arrayBuffer());
+        const current = decodeProject(bytes);
         const merged = await mergeProjectDocumentCore(opened, current, contents);
         return new Blob([merged], { type: generated.type });
       },
@@ -893,6 +900,8 @@ export default function AppSession({
       ? projectPath : projectFileName(projectState.name), filters: [projectSaveFilter] });
     if (!path) return false;
     if (!isProjectDestination(path)) throw new Error(t("projectDestinationError"));
+    const original = projectStateRef.current.fileSchema?.package?.path;
+    if (original && recentFileIdentity({ path: original }) === recentFileIdentity({ path })) throw new Error(t("projectPackageProtected"));
     await execute("file.saveAs", { path });
     return !getState().unsaved;
   });
@@ -1742,6 +1751,22 @@ export default function AppSession({
     setBackstageOpen(true);
   };
 
+  const chooseOpenedAdvice = async (advice: string[]): Promise<boolean> => {
+    if (isDesktop) return execute("advice.choose", { advice })
+      .then(() => true, error => { showActionNotice(describeProjectOpenError(error, t), "error"); return false; });
+    const captured = projectStateRef.current;
+    const signature = projectStateSignature(captured);
+    try {
+      const next = await chooseProjectAdvice(captured, advice);
+      if (projectStateSignature(projectStateRef.current) !== signature) throw new Error(t("projectEdit.projectChanged"));
+      flushSync(() => commitProjectState(next));
+      return true;
+    } catch (error) {
+      showActionNotice(describeProjectOpenError(error, t), "error");
+      return false;
+    }
+  };
+
   const installOpenedProject = (project: ProjectState, path: string | null, browserKey: string | null = null, text?: string) => {
     const destination = path && isProjectDestination(path) ? path : null;
     source.current = text && (!path || destination) ? { path: destination, contents: text } : null;
@@ -1754,6 +1779,7 @@ export default function AppSession({
     setBrowserRecentPath(browserKey);
     showOpenedProject();
     if (path) rememberDesktopProject(path, project.fileSchema?.version ?? null);
+    setOpenReport(needsOpenReport(project.fileSchema) ? project.fileSchema! : null);
     if (project.fileSchema?.sharedWithoutPlan) {
       showActionNotice(t("ifcxSharedWithoutPlan"));
     } else if (project.fileSchema?.conflictingVersion) {
@@ -1788,18 +1814,25 @@ export default function AppSession({
   };
 
   const openDesktopProjectPath = async (path: string) => {
-    try { await execute("file.open", { path }); }
+    try {
+      await execute("file.open", { path }).catch(async error => {
+        if (!(error instanceof ProjectPackageError)) throw error;
+        // Opening the file asked already whether unsaved changes may go.
+        await execute("project.openPackage", { path, discard: true });
+        rememberDesktopProject(path, projectStateRef.current.fileSchema?.version ?? null);
+      });
+    }
     catch (error) { if (!(error instanceof NotNow)) showActionNotice(describeProjectOpenError(error, t), "error"); }
   };
   openDesktopProjectPathRef.current = openDesktopProjectPath;
   reportProjectOpenFailureRef.current = error => showActionNotice(describeProjectOpenError(error, t), "error");
 
-  const openBrowserProjectContents = async (contents: string, name: string, existingKey?: string) => {
-    const project = await prepareOpenedProject(contents, { initializeDefaultPiles: false }, { readProjectDocument: readProjectDocumentCore });
+  const openBrowserProjectContents = async ({ contents, layers }: ProjectText, name: string, existingKey?: string) => {
+    const project = await prepareProjectText(contents, layers);
     let key: string | null = existingKey ?? null;
     try { key = await recentProjects.rememberBrowser(key, name, contents, project.fileSchema?.version ?? undefined,
       key ? { opened: contents, merge: mergeProjectDocumentCore } : undefined); } catch { recentStorageError(); }
-    installOpenedProject(project, null, isProjectDestination(name) ? key : null, contents);
+    installOpenedProject(project, null, isProjectDestination(name) && !layers ? key : null, contents);
   };
   const openRecentProject = async (path: string) => {
     const file = getRecentProjects().find(item => item.path === path);
@@ -1812,7 +1845,7 @@ export default function AppSession({
     try {
       const contents = await recentProjects.readBrowser(path);
       if (contents === null) { showActionNotice(t("recentProjects.copyMissing"), "error"); return; }
-      await openBrowserProjectContents(contents, file.name, path);
+      await openBrowserProjectContents({ contents }, file.name, path);
     } catch (error) { showActionNotice(describeProjectOpenError(error, t), "error"); }
   };
   const openRecentProjectRef = useRef(openRecentProject);
@@ -1826,7 +1859,7 @@ export default function AppSession({
 
   const openProjectFile = async (file: File) => {
     if (!await confirmProjectReplacement()) return;
-    try { await openBrowserProjectContents(decodeProject(await file.arrayBuffer()), file.name); }
+    try { await openBrowserProjectContents(await projectText(await file.arrayBuffer()), file.name); }
     catch (error) { showActionNotice(describeProjectOpenError(error, t), "error"); }
   };
 
@@ -1897,9 +1930,7 @@ export default function AppSession({
       if (!await confirmProjectReplacement()) return false;
       const before = mcpProjectMarkerRef.current!.observe(projectStateRef.current);
       const { file, contents } = await docsSession.read(host, id);
-      const project = await prepareOpenedProject(contents, { initializeDefaultPiles: false }, {
-        readProjectDocument: readProjectDocumentCore,
-      });
+      const project = await prepareProjectText(contents, file.layers);
       const current = mcpProjectMarkerRef.current!.observe(projectStateRef.current);
       if (host !== getSiteHost() || before.project_instance_id !== current.project_instance_id
         || before.project_revision !== current.project_revision) {
@@ -2100,7 +2131,7 @@ export default function AppSession({
           ) : undefined}
         />
         {!isDesktop && !PLATFORM_BUILD && <input ref={projectFileInput} hidden type="file"
-          aria-label={t("startScreen.openProject")} accept=".ifcx,.ifcpp,application/json"
+          aria-label={t("startScreen.openProject")} accept=".ifcx,.ifcpp,.ifcgeo,application/json"
           onChange={event => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
@@ -2420,7 +2451,7 @@ export default function AppSession({
             }}
           />}
         </div>
-        {tourActive && <SampleProjectTour workspace={appShellRef.current} paused={backstageOpen || settingsOpen || projectInformationOpen || !!numbering}
+        {tourActive && <SampleProjectTour workspace={appShellRef.current} paused={backstageOpen || settingsOpen || projectInformationOpen || !!openReport || !!numbering}
           selectedLoadPointIds={ilp.displayState.selectedLoadPointIds}
           cptsByLoadPointId={ilp.displayState.selectedCptsByLoadPointId} onFocusLoadPoint={focusTourLoadPoint}
           onClose={() => { restoreTourFocus.current = true; setTourOpen(false); }} />}
@@ -2572,6 +2603,8 @@ export default function AppSession({
             setNumbering(null);
           }}
         />}
+        {openReport && <ProjectOpenReportDialog schema={openReport} readOnly={readOnly}
+          onClose={() => setOpenReport(null)} onChooseAdvice={chooseOpenedAdvice} />}
         <ProjectInformationDialog
           open={projectInformationOpen}
           projectName={projectState.name}

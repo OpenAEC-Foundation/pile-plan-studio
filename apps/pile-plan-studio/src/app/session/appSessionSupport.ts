@@ -21,6 +21,7 @@ export function describeProjectOpenError(error: unknown, t: Translate): string {
   }
   if (error.details.code !== "duplicate-load-point-positions") {
     return t(`projectDocument.errors.${error.details.code}`, {
+      message: "message" in error.details ? error.details.message : "",
       schema: error.details.code === "invalid-schema" ? error.details.schema : "",
       schemaVersion: error.details.code === "unsupported-schema-version"
         ? error.details.schemaVersion

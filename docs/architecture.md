@@ -485,7 +485,7 @@ remains in TypeScript, is maintained in
 Canonical project persistence follows one boundary in both runtimes:
 
 ```text
-Open: IFCX or legacy IFCPP text -> Rust migration and validation -> canonical project
+Open: IFCX or legacy IFCPP text, or the joined layers of a section package -> Rust migration and validation -> canonical project
                  -> TypeScript hydration -> React state
 
 Save: React project content -> TypeScript project draft -> Rust validation and
@@ -512,6 +512,25 @@ numeric spelling, whitespace and UTF-8 BOM. Hydration keeps the stored legend
 separate from display defaults. The core validates the result before returning
 it. Ambiguous changes fail with a location instead of dropping hidden data.
 
+A file without `openaec::opps::document`, or one where another application added
+objects outside the pile-plan structure, goes through `ifcx/shared.rs`. It
+composes repeated paths and types, gives every node a role by its attributes and
+follows references between them. Paths, names and child keys have no meaning.
+The result is the same graph that an own project has, plus a
+`ProjectOpenReport` with counts, skipped objects and the available advice.
+Incomplete objects are skipped and reported. Ambiguous ones, such as duplicate
+source IDs or dangling references, are errors. Structure that exists only in
+this graph is not in the file: the first edit writes it, and the save projection
+leaves out everything the file does not have. The user's advice choice is stored
+as the links from the foundation to those advice nodes.
+
+`ifcpp/package.rs` reads section packages with the read-only `ifcx-storage`
+crate. It joins the layers from low to high into one JSON document, where a later
+node wins as a stronger layer does, and moves used embedded schema definitions to
+`schemas`. There is no package writer, so the joined document never gets the
+package as its save destination. The module refuses a package in `file.open` and
+the app opens it through `project.openPackage`, a new document without a file.
+
 The desktop writer, browser picker, local copies and Docs reread their target.
 The merge ancestor tracks our own last saved projection so subsequent saves
 preserve unseen edits by others. Reopen to view those changes. Desktop uses a
@@ -520,7 +539,7 @@ handles check the selected file again before writing. These checks cannot
 lock out an unrelated writer during the final filesystem operation. Docs
 sends the latest expected version and IndexedDB checks the previous contents
 in its write transaction. Plain browser downloads create copies. Imported
-`.ifcpp` paths never become write destinations.
+`.ifcpp` and `.ifcgeo` paths never become write destinations.
 
 IndexedDB, undo/redo, and dirty-state tracking remain TypeScript application
 infrastructure. IndexedDB stores Rust-serialized IFCX text, restored text uses

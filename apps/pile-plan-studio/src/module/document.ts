@@ -32,5 +32,6 @@ export function inspect(state: ProjectState) {
   const draft = projectDraftFromState(state);
   // Provenance contains the complete text from disk, including other applications' data.
   delete draft.ifcx_state;
-  return { name: state.name, ...draft };
+  const { report, package: from } = state.fileSchema ?? {};
+  return { name: state.name, ...draft, ...(report && { open_report: report }), ...(from && { opened_package: from }) };
 }
