@@ -55,6 +55,7 @@ src/components/domain/exports/PileTableSourceEditor.tsx # gives export.inspect a
 src/components/domain/imports/AdviceImportSources.tsx # gives source.preview the chosen capacity inputs before source.create or source.apply
 src/components/domain/imports/PilePlanImportPanel.tsx # gives planImport.validate before confirming planImport.apply
 src/components/domain/imports/ProjectImportPanel.tsx # gives source.create or source.apply after review
+src/components/domain/imports/SharedAdviceDialog.tsx # keep keyboard events inside this control
 src/components/domain/imports/SourceTableEditor.tsx # gives source.preview the edited column mappings
 src/components/domain/location-matching/LocationMatchingCanvas.tsx # select and zoom to review possible location links
 src/components/domain/location-matching/LocationMatchingWorkspace.tsx # gives location.match or source.match the reviewed links before applying the selection

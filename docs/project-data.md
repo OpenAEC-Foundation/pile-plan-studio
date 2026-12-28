@@ -67,6 +67,16 @@ An `.ifcgeo` file is never overwritten. Save asks for a new `.ifcx` file, which
 contains everything from the original. Older `.ifcgeo` files that are not IFCX
 must be saved again in the application that made them.
 
+### Project files as an import source
+
+New project and Update sources also take the CPTs and the foundation advice from
+an `.ifcx` or `.ifcgeo` project, next to CSV and spreadsheets. With several
+advices in the file you choose which one to read. The app matches each CPT by
+its exact source ID, so another order in the next file changes nothing: manual
+CPT choices and chosen piles stay where they were. A resistance belongs to the
+tip level it was calculated for and is not used for another one. The coordinate
+transform of the CPT import also applies here. The project file is only read.
+
 An IFCX section package holds several layers in one compressed `.ifcx` file.
 The app opens it as one project and leaves the package itself unchanged. Save
 your work under another name. The new file is IFCX JSON with the objects and

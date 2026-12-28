@@ -511,6 +511,11 @@
       "cpts": "Sonderingen",
       "foundationAdvice": "Funderingsadvies"
     },
+    "shared": {
+      "title": "Advies uit projectbestand",
+      "noCpts": "{{file}} bevat geen sonderingen met een positie.",
+      "noAdvice": "{{file}} bevat geen funderingsadvies."
+    },
     "columns": {
       "loadPoints": "ID, X, Y, FED",
       "cpts": "ID, X, Y",

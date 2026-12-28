@@ -511,6 +511,11 @@
       "cpts": "CPTs",
       "foundationAdvice": "Foundation advice"
     },
+    "shared": {
+      "title": "Advice from project file",
+      "noCpts": "{{file}} has no CPTs with a position.",
+      "noAdvice": "{{file}} has no foundation advice."
+    },
     "columns": {
       "loadPoints": "ID, X, Y, FED",
       "cpts": "ID, X, Y",

@@ -23,6 +23,9 @@ function projectPreview(input: ImportSourceInput) {
 const planPreview = { requestedProfile: "automatic", detectedProfile: "standard-table", supportsCptSelections: true,
   canApply: true, summary: { sourceRows: 1, matchedRows: 1, skippedRows: 0, coordinateFallbacks: 0, conflicts: 0 },
   diagnostics: [], patch: { changes: [] } };
+const shared = vi.hoisted(() => ({ read: vi.fn(), advice: vi.fn() }));
+vi.mock("../../../app/import/sharedProjectSources.ts", async original => ({ ...await original<object>(),
+  readSharedProjectSource: shared.read, sharedAdviceFile: shared.advice, sharedCptFile: () => file("werk.ifcgeo.csv") }));
 beforeEach(() => {
   core.joint.mockReset().mockResolvedValue({ canApply: true, uniqueValueCount: 1, importedValueCount: 1, exactDuplicateCount: 0, orphanValueCount: 0, conflicts: [], diagnostics: [] });
   core.project.mockReset().mockImplementation(async input => projectPreview(input));
@@ -214,4 +217,34 @@ test("the general source picker stages and submits every advice in a mixed multi
   expect(sources).toHaveLength(5);
   expect(sources.filter(s=>s.role==="bearing-capacities").map(s=>s.fileName).sort()).toEqual([...names].sort());
   expect(new Set(sources.filter(s=>s.role==="bearing-capacities").map(s=>s.sourceId)).size).toBe(3);
+});
+
+test("a project file gives its CPTs and asks which of several advices to use", async () => {
+  const advice = (path: string, overlaps: string[]) => ({ path, name: path, pile_sizes_mm: [320], rows: 4, used: false, overlaps });
+  const project = { fileName: "werk.ifcgeo", contents: "", cpts: [{ id: 1 }], advice: [advice("Hal", ["Loods"]), advice("Loods", ["Hal"])] };
+  shared.read.mockResolvedValue(project);
+  shared.advice.mockResolvedValue(file("werk.ifcgeo (Hal).csv"));
+  render(<ProjectImportPanel defaultCurrencyCode="EUR" onImportProject={vi.fn()} />);
+  const picker = screen.getByLabelText(t("importProject.chooseFiles")) as HTMLInputElement;
+  expect(picker.accept).toContain(".ifcgeo");
+  fireEvent.change(picker, { target: { files: [file("werk.ifcgeo")] } });
+  const use = await screen.findByRole("button", { name: t("projectOpenReport.useAdvice") }) as HTMLButtonElement;
+  expect(use.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Hal" }));
+  expect((screen.getByRole("checkbox", { name: "Loods" }) as HTMLInputElement).disabled).toBe(true);
+  fireEvent.click(use);
+  await waitFor(() => expect(core.project).toHaveBeenCalledWith(expect.objectContaining({ role: "bearing-capacities", fileName: "werk.ifcgeo (Hal).csv" })));
+  expect(core.project).toHaveBeenCalledWith(expect.objectContaining({ role: "cpts", fileName: "werk.ifcgeo.csv" }));
+  expect(shared.advice).toHaveBeenCalledWith(project, ["Hal"]);
+});
+
+test("a project file that cannot be read or has no advice says so and changes nothing", async () => {
+  shared.read.mockRejectedValueOnce(new Error("kapot")).mockResolvedValue({ fileName: "leeg.ifcx", contents: "", cpts: [{ id: 1 }], advice: [] });
+  render(<ProjectImportPanel defaultCurrencyCode="EUR" onImportProject={vi.fn()} />);
+  const picker = screen.getByLabelText(t("importProject.chooseFiles"));
+  fireEvent.change(picker, { target: { files: [file("kapot.ifcx")] } });
+  await screen.findByText("kapot");
+  expect(core.project).not.toHaveBeenCalled();
+  fireEvent.change(picker, { target: { files: [file("leeg.ifcx")] } });
+  await screen.findByText(i18n.t("importProject.shared.noAdvice", { ns: "common", file: "leeg.ifcx" }));
 });

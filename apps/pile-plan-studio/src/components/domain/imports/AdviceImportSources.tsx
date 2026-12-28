@@ -12,9 +12,11 @@ import AdviceImportDiagnostics from "./AdviceImportDiagnostics.tsx";
 import NumericValueInput from "../../template/NumericValueInput.tsx";
 
 type Props = { draft: AdviceDraft<File>; onChange: (fn: (d: AdviceDraft<File>) => AdviceDraft<File>) => void;
-  refresh: boolean };
+  refresh: boolean;
+  /** Gives the file itself, or the chosen advice of a project file. */
+  onPick: (file: File, use: (file: File) => void) => void };
 
-export default function AdviceImportSources({ draft, onChange, refresh }: Props) {
+export default function AdviceImportSources({ draft, onChange, refresh, onPick }: Props) {
   const { t } = useTranslation("common");
   const [emptyCards, setEmptyCards] = useState<string[]>([]);
   const [emptyProfiles, setEmptyProfiles] = useState<Record<string, ImportProfile>>({});
@@ -60,7 +62,7 @@ export default function AdviceImportSources({ draft, onChange, refresh }: Props)
       </div>
       <div className="project-import-file-row">
         <span className="project-import-file-name" title={fileName}>{fileName}</span>
-        <ImportFileButton label={t(source || existing ? "importProject.replace" : "importProject.choose")} onFiles={files => choose(files[0])} />
+        <ImportFileButton label={t(source || existing ? "importProject.replace" : "importProject.choose")} projects onFiles={files => onPick(files[0], choose)} />
         <Button className="project-import-remove" disabled={!source && (Boolean(existing) || key === "default")}
           onClick={() => source ? onChange(d => removeAdviceSource(d,source.id)) : setEmptyCards(cards => cards.filter(v => v!==key))}>{t("importProject.remove")}</Button>
       </div>
