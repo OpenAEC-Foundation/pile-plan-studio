@@ -40,7 +40,7 @@ describe("load-point group SVG model", () => {
     assert.match(group.nodePath!, /A 8\.25 8\.25/);
     assert.deepEqual(model.filters, [
       { id: "load-point-group-outline-default", color: "#747b82", ringWidthPx: 1 },
-      { id: "load-point-group-outline-selected", color: "#d97706", ringWidthPx: 1 },
+      { id: "load-point-group-outline-selected", color: "#B45309", ringWidthPx: 1 },
       { id: "load-point-group-outline-conflict", color: "#c62828", ringWidthPx: 1 },
     ]);
   });

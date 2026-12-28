@@ -483,7 +483,12 @@ jobs:
         run: |
           args=()
           if [[ '${{ needs.route.outputs.sign }}' != true ]]; then args+=(--no-sign); fi
-          npm run tauri -- build --target universal-apple-darwin --bundles app,dmg "${args[@]}"
+          npm run tauri -- build --target universal-apple-darwin --no-bundle "${args[@]}"
+          # Tauri joins only the app itself for both processors, not the command line that goes in the bundle.
+          built=src-tauri/target
+          lipo -create -output "$built/universal-apple-darwin/release/pile-cli" \
+            "$built/aarch64-apple-darwin/release/pile-cli" "$built/x86_64-apple-darwin/release/pile-cli"
+          npm run tauri -- bundle --target universal-apple-darwin --bundles app,dmg "${args[@]}"
       - name: Collect and notarize DMG
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}

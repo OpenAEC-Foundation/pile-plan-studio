@@ -26,6 +26,7 @@ files. The app still opens `.ifcpp` projects. The first save creates a new
   another order keeps manual CPT choices with the right CPT.
 - Driving records show deviations from the plan in red. A different pile size
   counts as a deviation.
+- The app has the same look as open-aec.com.
 
 ### Known limitations
 
