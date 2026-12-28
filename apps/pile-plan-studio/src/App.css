@@ -456,7 +456,7 @@ input[type="number"]:not(.oa-field):focus-visible {
 }
 
 .workspace-kicker {
-  color: var(--theme-accent);
+  color: var(--theme-accent-tint);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;

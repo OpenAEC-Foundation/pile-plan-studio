@@ -1,6 +1,6 @@
 .pile-plan-workspace {
   --viewer-symbol-scale: 1;
-  --viewer-selection-color: #d97706;
+  --viewer-selection-color: #B45309;
   --cpt-default-fill: color-mix(in srgb, var(--oa-workspace-text) 12%, var(--oa-workspace));
   --cpt-default-stroke: color-mix(in srgb, var(--oa-workspace-text) 60%, var(--oa-workspace));
   --cpt-label-text: var(--oa-workspace-text);
