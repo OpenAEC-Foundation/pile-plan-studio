@@ -112,7 +112,11 @@ def save_as(path, cancel=False):
     choose_path(path, save=True)
 def save_current():
     ui.shortcut("s")
-    time.sleep(1)
+    # Edits and saves run one after another in the project session. The project
+    # name has an asterisk until the last one is in the file.
+    time.sleep(2 if ui.mac else 1)
+    ui.wait(lambda tree: not any(ui.label(n).endswith(" *") for n in tree))
+    time.sleep(0.5)
 def close_backstage():
     buttons=ui.find("File",button=True)
     assert len(buttons)==2, buttons
