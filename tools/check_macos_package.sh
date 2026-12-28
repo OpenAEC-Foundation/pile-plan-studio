@@ -22,6 +22,9 @@ test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")
 test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")" = 15.0
 binary="$app/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")"
 lipo "$binary" -verify_arch arm64 x86_64
+command_line="$app/Contents/MacOS/pile-cli"
+lipo "$command_line" -verify_arch arm64 x86_64
+"$command_line" commands > "$output/commands.json"
 otool -L "$binary" > "$output/dependencies.txt"
 otool -l "$binary" > "$output/macho.txt"
 if [[ "$mode" == signed ]]; then

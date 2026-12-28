@@ -1,5 +1,38 @@
 # Open Pile Plan Studio Release Notes
 
+## 2026.53.0
+
+Projects are now saved as `.ifcx`. Older versions of the app cannot open these
+files. The app still opens `.ifcpp` projects. The first save creates a new
+`.ifcx` file and leaves the old one as it was.
+
+### Added
+
+- Open IFCX projects made by other applications and `.ifcgeo` files from Open
+  Geotechniek Studio. The app reports what it found and what is missing.
+- Take CPTs and foundation advice from an `.ifcx` or `.ifcgeo` project when you
+  start a project or update its sources. If the file has several advices, choose
+  which one belongs to the pile plan.
+- Number piles per plan, with an optional prefix, suffix and leading zeros.
+  Exports and change tables use these numbers.
+- Export the pile plan as an IFCX drawing.
+
+### Improved
+
+- Saving to a shared file keeps the data of other applications and combines
+  separate edits. If two people changed the same value, the app names the
+  conflict and does not overwrite the file.
+- CPTs keep their source ID, including leading zeros. Updating the sources in
+  another order keeps manual CPT choices with the right CPT.
+- Driving records show deviations from the plan in red. A different pile size
+  counts as a deviation.
+- The app has the same look as open-aec.com.
+
+### Known limitations
+
+- An IFCX section package opens as one project. Save your work as a new IFCX
+  file, without the division into layers.
+
 ## 2026.52.0
 
 ### Fixed

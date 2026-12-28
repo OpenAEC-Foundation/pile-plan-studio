@@ -112,7 +112,11 @@ def save_as(path, cancel=False):
     choose_path(path, save=True)
 def save_current():
     ui.shortcut("s")
-    time.sleep(1)
+    # Edits and saves run one after another in the project session. The project
+    # name has an asterisk until the last one is in the file.
+    time.sleep(2 if ui.mac else 1)
+    ui.wait(lambda tree: not any(ui.label(n).endswith(" *") for n in tree))
+    time.sleep(0.5)
 def close_backstage():
     buttons=ui.find("File",button=True)
     assert len(buttons)==2, buttons
@@ -262,7 +266,7 @@ try:
     assert len(solved["user_state"]["pile_plans"])==len(baseline["user_state"]["pile_plans"])+1
     assert any(p.get("ilp_result") for p in solved["user_state"]["pile_plans"]), "No persisted native solver result"
     ui.evidence(output,"optimization-applied")
-    undo=[n for n in ui.snapshot() if ui.button(n) and ui.label(n).startswith("Undo: ") and ui.label(n).endswith("(Ctrl+Z)")]
+    undo=[n for n in ui.snapshot() if ui.button(n) and ui.label(n)=="Undo (Ctrl+Z)" and n.get("enabled",True)]
     assert len(undo)==1, undo
     ui.press(undo[0],physical=True)
     save_current()

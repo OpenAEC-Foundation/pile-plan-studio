@@ -3461,7 +3461,7 @@ dependencies = [
 
 [[package]]
 name = "pile-plan-core"
-version = "2026.52.0"
+version = "2026.53.0"
 dependencies = [
  "calamine",
  "csv",
@@ -3484,7 +3484,7 @@ dependencies = [
 
 [[package]]
 name = "pile-plan-studio"
-version = "2026.52.0"
+version = "2026.53.0"
 dependencies = [
  "base64 0.22.1",
  "dirs",

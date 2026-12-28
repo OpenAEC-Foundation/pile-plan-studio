@@ -44,6 +44,7 @@ import { applyPileNumbers, captureNumberingScope, numberingScopeIsCurrent, type 
 import {useIlpOptimization} from "../optimization/useIlpOptimization.ts";
 import { createProjectMarker } from "../mcp/projectMarker.ts";
 import { connectScreen, commitPanel, submitCptSelection } from "./desktopCommands.ts";
+import { keepSample } from "../project/sampleProject.ts";
 import { execute, getState, NotNow, runCommand, subscribe } from "../../openaec-kit/session.ts";
 import { getMarker, setImportCosts } from "../../module/module.ts";
 import { useSyncExternalStore } from "react";
@@ -1799,6 +1800,7 @@ export default function AppSession({
     }
     if (isDesktop) {
       await execute("project.sample");
+      await keepSample();
       showOpenedProject(true, tour);
       showStatusMessage(t("recovery.sampleOpened"));
       return;
@@ -1870,7 +1872,7 @@ export default function AppSession({
     try {
       await action();
     } catch (error) {
-      showActionNotice(describeProjectOpenError(error, t), "error");
+      if (!(error instanceof NotNow)) showActionNotice(describeProjectOpenError(error, t), "error");
     } finally {
       startActionRef.current = false;
       setStartActionBusy(false);

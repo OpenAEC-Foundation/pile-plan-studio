@@ -39,7 +39,7 @@ class UI:
         if self.mac:
             self.tree = self.rpc(op="snapshot", pid=self.pid)
             return self.tree
-        # GTK/WebKit may retire an accessible object or its Text interface.
+        # GTK/WebKit may retire an accessible object or one of its interfaces.
         # Retry a complete observation; never use a partially collected tree.
         for attempt in range(4):
             try: return self.linux_snapshot()
@@ -48,7 +48,8 @@ class UI:
                 retired = (
                     "does not exist" in message
                     or "atspi_error: the application no longer exists" in message
-                    or ("no such interface" in message and "org.a11y.atspi.text" in message)
+                    or ("no such interface" in message and any(name in message for name in
+                        ("org.a11y.atspi.text", "org.a11y.atspi.component")))
                 )
                 if not retired or attempt==3: raise
                 time.sleep(0.2)
@@ -158,7 +159,8 @@ class UI:
         nodes=self.find(name,button=True)
         assert len(nodes)==1 and "checked" in nodes[0], nodes
         if nodes[0]["checked"] != checked: self.press(nodes[0],physical=not self.mac)
-        assert self.find(name,button=True)[0]["checked"] == checked
+        # The setting goes through the project session before the screen shows it.
+        self.wait(lambda _: [n for n in self.find(name,button=True,refresh=False) if n["checked"] == checked], timeout=15)
 
     def key(self, key, *modifiers):
         if self.mac:
