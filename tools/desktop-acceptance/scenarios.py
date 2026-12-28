@@ -262,7 +262,7 @@ try:
     assert len(solved["user_state"]["pile_plans"])==len(baseline["user_state"]["pile_plans"])+1
     assert any(p.get("ilp_result") for p in solved["user_state"]["pile_plans"]), "No persisted native solver result"
     ui.evidence(output,"optimization-applied")
-    undo=[n for n in ui.snapshot() if ui.button(n) and ui.label(n).startswith("Undo: ") and ui.label(n).endswith("(Ctrl+Z)")]
+    undo=[n for n in ui.snapshot() if ui.button(n) and ui.label(n)=="Undo (Ctrl+Z)" and n.get("enabled",True)]
     assert len(undo)==1, undo
     ui.press(undo[0],physical=True)
     save_current()
