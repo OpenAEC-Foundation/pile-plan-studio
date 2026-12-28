@@ -45,7 +45,7 @@
 }
 
 .project-import-mode button:not(.oa-button).is-active {
-  color: var(--theme-accent);
+  color: var(--theme-accent-tint);
   background: var(--theme-accent-soft);
   box-shadow: inset 0 0 0 1px var(--theme-accent);
 }
@@ -99,7 +99,7 @@
 }
 
 .project-import-required {
-  color: var(--theme-accent);
+  color: var(--theme-accent-tint);
 }
 
 .project-import-label-with-help {
@@ -251,7 +251,7 @@
 .project-import-file-button:hover,
 .project-import-button:hover:not(:disabled) {
   border-color: var(--theme-accent);
-  color: var(--theme-accent);
+  color: var(--theme-accent-tint);
   background: var(--theme-accent-soft);
 }
 

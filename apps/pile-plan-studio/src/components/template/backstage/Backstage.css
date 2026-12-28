@@ -144,7 +144,7 @@ body:has(.bs-export-panel.is-exporting) * {
 
 .bs-export-format {
   padding: 1px 5px;
-  color: var(--theme-accent);
+  color: var(--theme-accent-tint);
   background: var(--theme-accent-soft);
   border: 1px solid color-mix(in srgb, var(--theme-accent) 32%, var(--theme-border));
   border-radius: 3px;
