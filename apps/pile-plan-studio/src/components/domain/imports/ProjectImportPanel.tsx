@@ -1,6 +1,9 @@
 import SourceTableEditor from "./SourceTableEditor.tsx";
 import SourceMeaningSelect from "./SourceMeaningSelect.tsx";
 import AdviceImportSources from "./AdviceImportSources.tsx";
+import SharedAdviceDialog from "./SharedAdviceDialog.tsx";
+import { isProjectSource, readSharedProjectSource, sharedAdviceFile, sharedCptFile, type SharedProjectSource } from "../../../app/import/sharedProjectSources.ts";
+import { describeProjectOpenError } from "../../../app/session/appSessionSupport.ts";
 import AdviceImportDiagnostics from "./AdviceImportDiagnostics.tsx";
 import { SourceImportError, type ProjectImportPreview } from "../../../core/adviceImportContract.ts";
 import { previewProjectImportCore } from "../../../core/coreClient.ts";
@@ -118,6 +121,7 @@ export default function ProjectImportPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
+  const [sharedChoice, setSharedChoice] = useState<{ project: SharedProjectSource; use: (file: File) => void } | null>(null);
   const { preview: previewFile } = useProjectImportPreviews(setDrafts);
   useAdviceImportPreviews(drafts, setDrafts, mode, importPreviewContextKey, onPreviewProjectImport);
   const normalizedPileHeadLevel = normalizePileHeadLevel(pileHeadLevel);
@@ -137,7 +141,40 @@ export default function ProjectImportPanel({
     setDrafts(current => ({ ...current, advice: fn(current.advice!) })); setError(null); setFinalFailure(null);
   };
   const addAdviceFiles = (files: File[]) => updateAdvice(d => files.reduce((current, file) => addAdviceSource(current, crypto.randomUUID(), file), d));
+  /** Take the CPTs, the advice or both from the project file of another application. */
+  const takeFromProject = async (file: File, use: { cpts?: (file: File) => void; advice?: (file: File) => void }) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const project = await readSharedProjectSource(file);
+      const { cpts, advice } = project;
+      if (use.cpts && cpts.length) use.cpts(sharedCptFile(project));
+      if (use.advice && advice.length === 1) use.advice(await sharedAdviceFile(project, [advice[0].path]));
+      if (use.advice && advice.length > 1) setSharedChoice({ project, use: use.advice });
+      if (use.cpts && !cpts.length) setError(t("importProject.shared.noCpts", { file: file.name }));
+      else if (use.advice && !advice.length) setError(t("importProject.shared.noAdvice", { file: file.name }));
+    } catch (reason) {
+      setError(describeProjectOpenError(reason, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const chooseSharedAdvice = async (paths: string[]) => {
+    const { project, use } = sharedChoice!;
+    setSharedChoice(null);
+    try { use(await sharedAdviceFile(project, paths)); }
+    catch (reason) { setError(describeProjectOpenError(reason, t)); }
+  };
+  const pickAdviceFile = (file: File, use: (file: File) => void) => {
+    if (isProjectSource(file.name)) void takeFromProject(file, { advice: use });
+    else use(file);
+  };
   const assignRoleFile = (role: ImportFileRole, file: File | null) => {
+    if (file && isProjectSource(file.name)) {
+      if (role === "bearing-capacities") pickAdviceFile(file, picked => addAdviceFiles([picked]));
+      if (role === "cpts") void takeFromProject(file, { cpts: picked => assignRoleFile("cpts", picked) });
+      return;
+    }
     if (role === "bearing-capacities") { if (file) addAdviceFiles([file]); return; }
 
     setDrafts((current) => setImportFile(current, role, file));
@@ -155,7 +192,13 @@ export default function ProjectImportPanel({
     assignRoleFile(initialSource.role, initialSource.file);
   }, [initialSource, guided]);
 
-  const assignFiles = (files: File[]) => {
+  const assignFiles = (picked: File[]) => {
+    const files = picked.filter(file => !isProjectSource(file.name));
+    // One at a time: each can ask which advice to use.
+    const project = picked.find(file => isProjectSource(file.name));
+    if (project) void takeFromProject(project, {
+      cpts: file => assignRoleFile("cpts", file), advice: file => addAdviceFiles([file]),
+    });
     const currentAssignments = Object.fromEntries(
       ROLES.map(({ role }) => [role, drafts[role].file]),
     ) as Record<ImportFileRole, File | null>;
@@ -266,7 +309,7 @@ export default function ProjectImportPanel({
         </section>
       )}
       <div className="project-import-file-actions" hidden={guided && step !== "loadPoints"}>
-        <ImportFileButton label={t("importProject.chooseFiles")} multiple onFiles={assignFiles} />
+        <ImportFileButton label={t("importProject.chooseFiles")} multiple projects onFiles={assignFiles} />
       </div>
       {!guided && <div className="project-import-refresh-tabs">
         <Tabs label={t("importProject.refreshTitle")} active={refreshRole}
@@ -279,7 +322,7 @@ export default function ProjectImportPanel({
           const hidden = guided ? stepIndex !== index + 1 : refreshRole !== role;
           const tabPanel = guided ? {} : { role: "tabpanel", "aria-label": t(labelKey) };
           if (role === "bearing-capacities") return <div key={role} hidden={hidden} {...tabPanel}>
-            <AdviceImportSources draft={advice} onChange={updateAdvice} refresh={mode === "refresh"} />
+            <AdviceImportSources draft={advice} onChange={updateAdvice} refresh={mode === "refresh"} onPick={pickAdviceFile} />
           </div>;
           const draft = drafts[role];
           const preview = draft.previewState.status === "ready" || draft.previewState.status === "analyzing" ? draft.previewState.preview??draft.lastPreview??null : draft.lastPreview??null;
@@ -298,6 +341,7 @@ export default function ProjectImportPanel({
                   {draft.file?.name ?? t("importProject.noFile")}
                 </span>
                 <ImportFileButton label={draft.file ? t("importProject.replace") : t("importProject.choose")}
+                  projects={role === "cpts"}
                   onFiles={files => assignRoleFile(role, files[0])} />
                 <Button
                   className="project-import-remove"
@@ -396,6 +440,8 @@ export default function ProjectImportPanel({
         oldLocations={refreshReview.preview.old_locations} newLocations={refreshReview.preview.new_locations}
         initial={refreshReview.preview.matching} toleranceMm={refreshReview.tolerance}
         onConfirm={refreshReview.confirm} onCancel={refreshReview.cancel} initialAutomatic={!refreshReview.selection}/>}
+      {sharedChoice && <SharedAdviceDialog advice={sharedChoice.project.advice}
+        onClose={() => setSharedChoice(null)} onChoose={paths => void chooseSharedAdvice(paths)} />}
       {finalFailure && <AdviceImportDiagnostics preview={finalFailure} />}
       <div className="project-import-submit-area">
         {guided && <Button disabled={busy || stepIndex === 0} onClick={() => showStep(stepIndex - 1)}>{t("firstProject.previous")}</Button>}

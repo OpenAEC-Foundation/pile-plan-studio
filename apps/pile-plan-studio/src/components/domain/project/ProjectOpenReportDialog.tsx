@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Banner, Button, Checkbox, Dialog, OpenAECProvider } from "../../../openaec/react/src/index";
-import type { ProjectOpenReport, SharedAdvice } from "../../../core/projectDocumentContract.ts";
+import { Banner, Button, Dialog, OpenAECProvider } from "../../../openaec/react/src/index";
+import type { ProjectOpenReport } from "../../../core/projectDocumentContract.ts";
 import type { ProjectFileSchema } from "../../../domain/project/openedProject.ts";
+import SharedAdviceChoice from "./SharedAdviceChoice.tsx";
 import spriteUrl from "../../../openaec/studioSprite.ts";
 import "../../../openaec/openaec-components.css";
 import "./ProjectOpenReportDialog.css";
@@ -27,8 +28,6 @@ export default function ProjectOpenReportDialog({ schema, readOnly = false, onCl
   const [busy, setBusy] = useState(false);
   const report: ProjectOpenReport | undefined = schema.report;
   const choosing = !!report?.advice_choice_required && !readOnly;
-  const unavailable = (advice: SharedAdvice) => !chosen.includes(advice.path)
-    && advice.overlaps.some(path => chosen.includes(path));
   const choose = async () => {
     setBusy(true);
     try { if (await onChooseAdvice(chosen)) onClose(); }
@@ -58,20 +57,7 @@ export default function ProjectOpenReportDialog({ schema, readOnly = false, onCl
                 <small>{paths.join(", ")}{count > paths.length ? ", …" : ""}</small>
               </li>)}</ul>
             </section>}
-            {choosing && <fieldset disabled={busy}>
-              <legend>{t("projectOpenReport.chooseTitle")}</legend>
-              {report.advice.map(advice => <div key={advice.path}>
-                <Checkbox label={advice.calculation ?? advice.name} checked={chosen.includes(advice.path)}
-                  disabled={unavailable(advice)}
-                  onChange={event => { const { checked } = event.target; setChosen(paths => checked
-                    ? [...paths, advice.path] : paths.filter(path => path !== advice.path)); }} />
-                <small>{[advice.pile_type, advice.standard,
-                  advice.pile_sizes_mm.length ? `${advice.pile_sizes_mm.join(", ")} mm` : null,
-                  t("projectOpenReport.rows", { count: advice.rows }),
-                ].filter(Boolean).join(" · ")}</small>
-              </div>)}
-              {report.advice.some(advice => advice.overlaps.length) && <p>{t("projectOpenReport.overlap")}</p>}
-            </fieldset>}
+            {choosing && <SharedAdviceChoice advice={report.advice} chosen={chosen} disabled={busy} onChange={setChosen} />}
           </>}
         </div>
       </Dialog>

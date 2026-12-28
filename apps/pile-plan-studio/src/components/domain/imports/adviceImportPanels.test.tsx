@@ -23,7 +23,7 @@ import { useState } from "react";
 
 function AdviceHarness({ initial = createEmptyAdviceDraft<File>(), refresh = false }: { initial?: AdviceDraft<File>; refresh?: boolean }) {
   const [draft, setDraft] = useState(initial);
-  return <AdviceImportSources draft={draft} onChange={setDraft} refresh={refresh} />;
+  return <AdviceImportSources draft={draft} onChange={setDraft} refresh={refresh} onPick={(file, use) => use(file)} />;
 }
 
 test("overlapping advice shows one pile-count control per file before the worksheets", () => {
