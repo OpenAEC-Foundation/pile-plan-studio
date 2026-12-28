@@ -966,7 +966,7 @@
 .combined-status-popover button {border:1px solid var(--theme-accent);border-radius:4px;background:var(--theme-bg);color:var(--theme-text);padding:5px 8px;cursor:pointer;font:inherit}
 
 .cpt-table tr.is-selected-advice {background:var(--theme-accent-soft);box-shadow:inset 3px 0 0 var(--theme-accent);font-weight:600}
-.cpt-advice-row-marker {color:var(--theme-accent)}
+.cpt-advice-row-marker {color: var(--theme-accent-tint)}
 .cpt-advice-selection-key {font-size:10px;color:var(--theme-text-muted);margin:6px 0}
 .combined-status-switch {cursor:pointer}
 .combined-status-switch:focus-visible {outline:2px solid var(--theme-accent);outline-offset:2px}

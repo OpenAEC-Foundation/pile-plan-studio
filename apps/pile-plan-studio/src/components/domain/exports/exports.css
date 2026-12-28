@@ -10,7 +10,7 @@
 .export-help { color: var(--theme-text-muted); font-size: 11px; margin: 7px 0; overflow-wrap: anywhere; }
 .export-mode { display: flex; gap: 4px; margin: 10px 0 16px; flex-wrap: wrap; }
 .export-mode button:not(.oa-button),.export-secondary,.matching-actions button:not(.oa-button) { font: inherit; color: var(--theme-text); background: var(--theme-bg); border: 1px solid var(--theme-border); border-radius: 3px; padding: 7px 12px; cursor: pointer; }
-.export-mode button:not(.oa-button)[aria-pressed=true] { color: var(--theme-accent); background: var(--theme-accent-soft); border-color: var(--theme-accent); }
+.export-mode button:not(.oa-button)[aria-pressed=true] { color: var(--theme-accent-tint); background: var(--theme-accent-soft); border-color: var(--theme-accent); }
 .export-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .export-actions button:not(.oa-button) { font: inherit; padding: 7px 12px; border-radius: 3px; cursor: pointer; }
 .export-primary { background: var(--theme-accent); color: var(--theme-accent-text); border: 1px solid var(--theme-accent); }

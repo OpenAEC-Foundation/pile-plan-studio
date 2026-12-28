@@ -1,11 +1,11 @@
 {
   "repository": "OpenAEC-Foundation/OpenAEC-Blueprint",
-  "revision": "2eb8a958bbfe864dea81237e8890cf2405620b7d",
+  "revision": "9a5597afb17d763e911784a92f49130515f1e82d",
   "files": [
     {
       "source": "web/openaec-tokens.css",
       "path": "openaec-tokens.css",
-      "sha256": "10741242a8c435e6697e7a45e0b4aa682d0da6ee7229a7aec181ec2afaa49121"
+      "sha256": "773eb1996c075bb4568f6bc2de9609cd9c21ca7c3627098d6b24e4b7a0e244dd"
     },
     {
       "source": "web/openaec-fonts.css",
@@ -15,7 +15,7 @@
     {
       "source": "web/openaec-components.css",
       "path": "openaec-components.css",
-      "sha256": "990c090ab097059820d3344777ef750b586b78df7ac11ad3412581ab34d9c4b6"
+      "sha256": "6ae0e7fdaf0b044211f2860ac772b28e6a78685a584236807659fd3ce9c0a694"
     },
     {
       "source": "web/react/package.json",
@@ -25,7 +25,7 @@
     {
       "source": "web/react/README.md",
       "path": "react/README.md",
-      "sha256": "df727a5299e9cb3a2593d1d0755d9ceeccd1827a6602696f577a69fb3eb5fb6f"
+      "sha256": "2fa36a1ac61b0cb11f9886448230fb7fde9179d2925ec14297db54a3edaf5aa8"
     },
     {
       "source": "web/react/src/index.ts",
@@ -45,7 +45,7 @@
     {
       "source": "web/react/src/feedback.tsx",
       "path": "react/src/feedback.tsx",
-      "sha256": "854c24e1dbfbe085ede4c2e5382198dbafdf46d8c8f8de08e4ca077bcf7340ab"
+      "sha256": "d599861520958e6914fc9b577dadcd282478be024fd0ebc499c7d0815421a939"
     },
     {
       "source": "web/react/src/feedback-studio.tsx",
@@ -295,7 +295,7 @@
   "generated": [
     {
       "path": "icons/studio.svg",
-      "sha256": "a3b74b93e57a9294f76bc03ee950b059dcd0c04ac3dc48f790d7da16e09e67ce"
+      "sha256": "b1d8f315ada463341f0da6bad0ab3acf017222bd18b73cfdafc87e9c0c25ad27"
     },
     {
       "path": "icons/studioIcons.ts",

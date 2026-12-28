@@ -27,7 +27,7 @@
 .matching-canvas-tools output { margin-left: auto; font-variant-numeric: tabular-nums; }
 .matching-canvas.viewer-canvas { height: 100%; min-height: 0; width: 100%; border: 0; background: #fff; touch-action: none; }
 .matching-canvas .matching-hit-target { position: absolute; padding: 0; border: 0; border-radius: 0; background: transparent; transform: translate(-50%,-50%); }
-.matching-canvas .matching-hit-target:focus-visible { outline: 2px solid #d97706; }
+.matching-canvas .matching-hit-target:focus-visible { outline: 2px solid #F08C0A; }
 .matching-panel-splitter { background: var(--theme-border); cursor: col-resize; touch-action: none; }
 .matching-panel-splitter:hover { background: var(--theme-accent); }
 .matching-side-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; }

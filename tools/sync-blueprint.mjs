@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repository = "OpenAEC-Foundation/OpenAEC-Blueprint";
-const revision = "2eb8a958bbfe864dea81237e8890cf2405620b7d";
+const revision = "9a5597afb17d763e911784a92f49130515f1e82d";
 const destination = fileURLToPath(new URL("../apps/pile-plan-studio/src/openaec/", import.meta.url));
 const manifestPath = join(destination, "manifest.json");
 const fonts = ["Inter-Regular", "Inter-Medium", "Inter-SemiBold", "SpaceGrotesk-Medium", "SpaceGrotesk-Bold",
