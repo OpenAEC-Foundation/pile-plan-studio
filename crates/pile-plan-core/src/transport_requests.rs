@@ -92,6 +92,13 @@ pub struct ReadProjectDocumentRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct ReadProjectWithAdviceRequest {
+    pub contents: String,
+    /// The paths of the foundation advices to use.
+    pub advice: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct WriteProjectDocumentRequest {
     pub draft: ProjectDocumentDraft,
 }

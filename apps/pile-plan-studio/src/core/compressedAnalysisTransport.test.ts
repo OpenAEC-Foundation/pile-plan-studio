@@ -2,6 +2,8 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { invokeDesktop } from "./coreTransport.ts";
+// The desktop entry installs this transport; without it there is nothing to invoke.
+import "./desktopTransport.ts";
 
 const previousWindow = globalThis.window;
 beforeEach(() => { globalThis.window = {} as Window & typeof globalThis; });

@@ -1,8 +1,13 @@
-import { decodeProject, isProjectDestination, type MergeProject } from "../../domain/project/projectDestination.ts";
+import { projectText } from "../project/projectBytes.ts";
+import { isProjectDestination, type MergeProject } from "../../domain/project/projectDestination.ts";
 
 export type HostVersion = string | number;
 export type HostFileRef = { id: string; name: string; version: HostVersion };
-export type DocsFile = HostFileRef & { readOnly: boolean };
+export type DocsFile = HostFileRef & {
+  readOnly: boolean;
+  /** The layers of a section package. The project is saved as another file. */
+  layers?: string[];
+};
 
 export interface SiteHost {
   taal?: string;
@@ -31,7 +36,8 @@ export function createDocsSession() {
 
   async function read(host: SiteHost, id: string) {
     const { bytes, ...file } = await host.open(id);
-    return { file, contents: decodeProject(bytes) };
+    const { contents, layers } = await projectText(bytes);
+    return { file: { ...file, ...(layers && { layers }) }, contents };
   }
 
   return {
@@ -50,16 +56,19 @@ export function createDocsSession() {
       try {
         let output = contents;
         let options: Parameters<SiteHost["save"]>[1];
-        if (current && !saveAs && isProjectDestination(current.name)) {
+        if (current && !saveAs && !current.layers && isProjectDestination(current.name)) {
           const latest = await read(host, current.id);
           if (started !== generation) return null;
-          if (latest.file.id !== current.id || !isProjectDestination(latest.file.name) || latest.file.readOnly || opened === undefined) {
+          if (latest.file.id !== current.id || !isProjectDestination(latest.file.name) || latest.file.readOnly || latest.file.layers || opened === undefined) {
             throw new Error("The original project is unavailable");
           }
           output = await merge(opened, latest.contents, contents);
           options = { id: current.id, expectedVersion: latest.file.version };
         } else {
           if (!isProjectDestination(name)) throw new Error("Expected an .ifcx destination");
+          if (current?.layers && name.toLowerCase() === current.name.toLowerCase()) {
+            throw new Error("Choose another name: the original is a section package and stays as it is");
+          }
           options = { name };
         }
         if (started !== generation) return null;

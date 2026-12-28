@@ -53,7 +53,7 @@ export async function connectScreen(screen: Screen) {
         ? cancelManualCptSelection(state) : state);
       return module.run(id, params);
     } },
-    kinds: ["ifcx"], name: () => module.getProject().name,
+    kinds: ["ifcx"], name: () => module.getProject().name + (module.getProject().fileSchema?.package ? " JSON" : ""),
     mayDrop: screen.mayDrop, say: screen.say,
   });
   let instance = module.getMarker().project_instance_id;

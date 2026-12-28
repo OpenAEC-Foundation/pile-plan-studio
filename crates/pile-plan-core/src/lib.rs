@@ -11,7 +11,9 @@ pub use export_columns::{
 };
 mod export_table;
 mod ifcpp;
-pub use ifcpp::ifcx::merge_project_document;
+pub use ifcpp::ifcx::{
+    merge_project_document, ProjectOpenReport, SharedAdvice, SkipReason, SkippedObjects,
+};
 mod import;
 mod legacy_optimization;
 mod load_point_groups;
@@ -51,8 +53,9 @@ pub use export_rules::*;
 pub use pile_numbering::*;
 pub use export_table::ExportTable;
 pub use ifcpp::{
-    read_ifcpp_str, read_project_document, read_validated_ifcpp_str, validate_ifcpp_project,
-    write_ifcpp_string, write_project_document, IfcppError, ProjectDocumentError,
+    is_project_package, read_ifcpp_str, read_project_document, read_project_document_with_advice,
+    read_project_package, read_validated_ifcpp_str, validate_ifcpp_project, write_ifcpp_string,
+    write_project_document, IfcppError, ProjectDocumentError, ProjectPackage,
 };
 pub use import::{
     import_project_from_sources, preview_import_source, refresh_project_from_profiled_sources,
@@ -162,6 +165,7 @@ pub use transport_requests::{
     AggregatePileOptionsRequest, AssessLoadPointGroupAssignmentsRequest, DefaultPileOptionsRequest,
     DeriveLoadPointGroupsRequest, ImportProjectRequest, LoadPointTopologyRequest, PileCostRequest,
     PileCostResponse, PileOptionAnalysisRequest, PreviewImportRequest, ReadProjectDocumentRequest,
+    ReadProjectWithAdviceRequest,
     RefreshProjectRequest, TechnicalAssignmentRequest, TipLevelRegionTopologyRequest,
     WriteProjectDocumentRequest,
 };

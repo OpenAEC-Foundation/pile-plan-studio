@@ -114,7 +114,7 @@ test("tile activation keys keep their native behavior without reaching viewer sh
   }
 });
 
-test("Blueprint numeric fields associate help, commit on Enter and preserve angle limits", () => {
+test("Blueprint numeric fields associate help, commit on Enter and drop what is outside the limits", () => {
   const base = projectFixture();
   const state = { ...base, selectedLoadPointIds: [], selectedLoadPointId: null,
     globalCptSelectionSettings: { ...base.globalCptSelectionSettings, algorithm: "maximum-angle" as const } };
@@ -128,10 +128,17 @@ test("Blueprint numeric fields associate help, commit on Enter and preserve angl
   fireEvent.change(distance, { target: { value: "-3" } });
   expect(change).not.toHaveBeenCalled();
   fireEvent.keyDown(distance, { key: "Enter" });
-  expect(change.mock.calls[0][0].globalCptSelectionSettings.maxDistanceM).toBe(0);
+  expect(change).not.toHaveBeenCalled();
+  fireEvent.change(distance, { target: { value: "3" } });
+  expect(change).not.toHaveBeenCalled();
+  fireEvent.keyDown(distance, { key: "Enter" });
+  expect(change.mock.calls[0][0].globalCptSelectionSettings.maxDistanceM).toBe(3);
   const angle = screen.getByRole("spinbutton", { name: t("cptSettings.maximumAngle") });
   expect(document.querySelector(`label[for="${angle.id}"]`)?.textContent).toBe(t("cptSettings.maximumAngle"));
   fireEvent.change(angle, { target: { value: "999" } });
+  fireEvent.blur(angle);
+  expect(change).toHaveBeenCalledOnce();
+  fireEvent.change(angle, { target: { value: "360" } });
   fireEvent.blur(angle);
   expect(change.mock.calls[1][0].globalCptSelectionSettings.maxAngleDegrees).toBe(360);
   fireEvent.change(angle, { target: { value: "" } });

@@ -1,4 +1,4 @@
-export const projectOpenFilter = { name: "IFCX / IFCPP", extensions: ["ifcx", "ifcpp"] };
+export const projectOpenFilter = { name: "IFCX / IFCPP", extensions: ["ifcx", "ifcpp", "ifcgeo"] };
 export const projectSaveFilter = { name: "IFCX", extensions: ["ifcx"] };
 
 export function isProjectDestination(path: string): boolean {
@@ -8,11 +8,16 @@ export function isProjectDestination(path: string): boolean {
 }
 
 export function ifcxFileName(input: string): string {
-  const name = input.trim().replace(/(?:\.(?:ifcpp|ifccad|ifcx))+$/i, "").trim();
+  const name = input.trim().replace(/(?:\.(?:ifcpp|ifccad|ifcx|ifcgeo))+$/i, "").trim();
   return name ? name + ".ifcx" : "";
 }
 
 export type MergeProject = (opened: string, current: string, edited: string) => Promise<string>;
+
+/** An IFCX section package is a ZIP file, also when its name ends in .ifcx. */
+export function isProjectPackage(bytes: Uint8Array): boolean {
+  return [0x50, 0x4b, 3, 4].every((byte, index) => bytes[index] === byte);
+}
 
 export function decodeProject(bytes: ArrayBuffer | Uint8Array): string {
   // Retain a leading BOM: it is part of the original byte sequence.

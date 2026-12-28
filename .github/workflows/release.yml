@@ -136,7 +136,11 @@ jobs:
         working-directory: apps/pile-plan-studio
         run: npm test
 
+      # Only a program gets the application manifest, and the tests of a library are none. Without it Windows
+      # has an older comctl32 without the task dialog, and the tests do not start. They never show that dialog.
       - name: Test Tauri shell
+        env:
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -Clink-arg=/DELAYLOAD:comctl32.dll -Clink-arg=delayimp.lib
         run: cargo test --manifest-path apps/pile-plan-studio/src-tauri/Cargo.toml
 
       - name: Build app before packaging

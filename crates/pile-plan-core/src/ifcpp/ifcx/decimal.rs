@@ -81,25 +81,29 @@ pub(super) mod attributes {
         attributes
             .into_iter()
             .map(|(name, raw)| {
-                let value = if matches!(
-                    name.as_str(),
-                    super::super::graph::PILE
-                        | super::super::graph::ADVICE
-                        | "openaec::opps::legacyAssignments"
-                        | "openaec::opps::planSettings"
-                        | "openaec::opps::legend"
-                        | "openaec::opps::pileCapProposals"
-                        | "openaec::opps::optimizerSettings"
-                        | "openaec::opps::optimizerResult"
-                ) {
-                    decode(&raw, LevelField::Nested)
-                } else {
-                    serde_json::from_str(raw.get())
-                }
-                .map_err(serde::de::Error::custom)?;
+                let value = value(&name, &raw).map_err(serde::de::Error::custom)?;
                 Ok((name, value))
             })
             .collect()
+    }
+
+    /// The value of one attribute, with its tip levels as the decimals of the file.
+    pub fn value(name: &str, raw: &RawValue) -> serde_json::Result<Value> {
+        if matches!(
+            name,
+            super::super::graph::PILE
+                | super::super::graph::ADVICE
+                | "openaec::opps::legacyAssignments"
+                | "openaec::opps::planSettings"
+                | "openaec::opps::legend"
+                | "openaec::opps::pileCapProposals"
+                | "openaec::opps::optimizerSettings"
+                | "openaec::opps::optimizerResult"
+        ) {
+            decode(raw, LevelField::Nested)
+        } else {
+            serde_json::from_str(raw.get())
+        }
     }
 
     #[derive(Clone, Copy)]

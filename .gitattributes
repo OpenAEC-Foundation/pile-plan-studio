@@ -10,3 +10,6 @@ apps/pile-plan-studio/src/openaec/icons/*.svg text eol=lf
 apps/pile-plan-studio/src/openaec/icons/*.json text eol=lf
 apps/pile-plan-studio/src/openaec/icons/*.ts text eol=lf
 apps/pile-plan-studio/src/openaec/icons/LICENSE.md text eol=lf
+
+# A section package is a ZIP file.
+schemas/ifcpp/fixtures/*-package.ifcx binary

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { initSync } from "../../core/wasm/pile-plan-wasm/pile_plan_wasm.js";
 import { createDocsSession, type SiteHost } from "./docsSession.ts";
 
 const merge = async (_opened: string, _current: string, edited: string) => edited;
@@ -87,4 +89,20 @@ test("Docs imports a legacy project without ever writing it in place", async () 
   await assert.rejects(session.save(host, "new", "Plan.IFCPP.ifcx", false, merge), /ifcx/);
   await session.save(host, "new", "Plan.ifcx", false, merge);
   assert.deepEqual(requests, [{ name: "Plan.ifcx" }]);
+});
+
+test("a section package from Docs is saved as another file, never over the original", async () => {
+  initSync({ module: readFileSync(new URL("../../core/wasm/pile-plan-wasm/pile_plan_wasm_bg.wasm", import.meta.url)) });
+  const { host, requests, session } = fixture();
+  const bytes = readFileSync(new URL("../../../../../schemas/ifcpp/fixtures/shared-building-package.ifcx", import.meta.url));
+  const packed: SiteHost = { ...host, open: async id => ({ id, name: "Plan.ifcx", version: 1, readOnly: false, bytes }) };
+  const { file, contents } = await session.read(packed, "plan");
+  assert.equal(file.layers?.length, 4);
+  assert.ok(JSON.parse(contents).data.length);
+  session.install(file, contents);
+  await assert.rejects(session.save(packed, "edited", "plan.ifcx", false, merge), /another name/);
+  assert.deepEqual(requests, []);
+  await session.save(packed, "edited", "Edited.ifcx", false, merge);
+  assert.deepEqual(requests, [{ name: "Edited.ifcx" }]);
+  assert.equal(session.file?.layers, undefined);
 });

@@ -45,7 +45,7 @@ test("starts with the opening selection and submits only the latest spatial prev
     selection: null, mode: "renumber", start: "005", prefix: "P-", suffix: "-A", rule: expect.objectContaining({ axis: "x", tolerance_mm: 2.5 }),
   }));
   fireEvent.click(assign);
-  expect(onApply).toHaveBeenCalledWith(last.changes);
+  expect(onApply).toHaveBeenCalledExactlyOnceWith(last.changes, preview.mock.lastCall![0]);
 });
 
 test("invalid inputs, an empty patch and a replaced plan cannot apply changes", async () => {

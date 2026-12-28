@@ -90,7 +90,10 @@ test("inline plan rename commits on Enter and blur, and Escape cancels", () => {
   rename(); fireEvent.change(screen.getByRole("textbox"), { target: { value: "Updated" } });
   fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" }); expect(props.onRename).toHaveBeenLastCalledWith("other", "Updated");
   rename(); fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" }); expect(props.onRename).toHaveBeenCalledTimes(1);
-  rename(); fireEvent.blur(screen.getByRole("textbox")); expect(props.onRename).toHaveBeenCalledTimes(2);
+  rename(); fireEvent.blur(screen.getByRole("textbox")); expect(props.onRename).toHaveBeenCalledTimes(1);
+  rename(); fireEvent.change(screen.getByRole("textbox"), { target: { value: "Left" } });
+  fireEvent.blur(screen.getByRole("textbox")); expect(props.onRename).toHaveBeenLastCalledWith("other", "Left");
+  expect(props.onRename).toHaveBeenCalledTimes(2);
 });
 test("plan creation is disabled until analysis is ready and group expansion is independent", () => {
   const props = explorerProps(); const view = render(<PilePlanExplorer {...props} createDisabled />);

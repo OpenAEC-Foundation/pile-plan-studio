@@ -42,6 +42,7 @@ use pile_plan_core::{
     AggregatePileOptionsRequest, AssessLoadPointGroupAssignmentsRequest, DefaultPileOptionsRequest,
     DeriveLoadPointGroupsRequest, ImportProjectRequest, LoadPointTopologyRequest, PileCostRequest,
     PileCostResponse, PileOptionAnalysisRequest, PreviewImportRequest, ReadProjectDocumentRequest,
+    ReadProjectWithAdviceRequest,
     RefreshProjectRequest, TechnicalAssignmentRequest, TipLevelRegionTopologyRequest,
     WriteProjectDocumentRequest,
 };
@@ -114,7 +115,7 @@ where
 fn is_project_path(path: &Path) -> bool {
     path.extension()
         .and_then(OsStr::to_str)
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("ifcpp") || extension.eq_ignore_ascii_case("ifcx"))
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("ifcpp") || extension.eq_ignore_ascii_case("ifcx") || extension.eq_ignore_ascii_case("ifcgeo"))
 }
 
 #[cfg(any(test, target_os = "macos"))]
@@ -197,6 +198,7 @@ fn import_project_from_files(
     Ok(ValidatedPilePlanProject {
         project,
         tip_level_keys,
+        open_report: None,
     })
 }
 
@@ -223,6 +225,7 @@ fn refresh_project_from_files(
     Ok(ValidatedPilePlanProject {
         project,
         tip_level_keys,
+        open_report: None,
     })
 }
 
@@ -349,7 +352,11 @@ mod project_storage;
 
 #[tauri::command(async, rename_all = "snake_case")]
 fn read_project_file(path: String) -> Result<String, String> {
-    std::fs::read_to_string(path).map_err(|error| error.to_string())
+    let bytes = std::fs::read(path).map_err(|error| error.to_string())?;
+    if pile_plan_core::is_project_package(&bytes) {
+        return Err("This is an IFCX section package. Open it with project.openPackage.".into());
+    }
+    String::from_utf8(bytes).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -377,6 +384,27 @@ fn read_project_document(
     request: ReadProjectDocumentRequest,
 ) -> Result<ValidatedPilePlanProject, ProjectDocumentError> {
     read_project_document_core(&request.contents)
+}
+
+#[tauri::command(async, rename_all = "snake_case")]
+fn read_project_document_with_advice(
+    request: ReadProjectWithAdviceRequest,
+) -> Result<ValidatedPilePlanProject, ProjectDocumentError> {
+    pile_plan_core::read_project_document_with_advice(&request.contents, &request.advice)
+}
+
+/// `data_base64` has the bytes of an IFCX section package.
+#[tauri::command(async, rename_all = "snake_case")]
+fn read_project_package(
+    data_base64: String,
+) -> Result<pile_plan_core::ProjectPackage, ProjectDocumentError> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let bytes = STANDARD.decode(data_base64).map_err(|error| {
+        ProjectDocumentError::InvalidPackage {
+            message: error.to_string(),
+        }
+    })?;
+    pile_plan_core::read_project_package(&bytes)
 }
 
 #[tauri::command(async, rename_all = "snake_case")]
@@ -561,6 +589,8 @@ pub fn run() {
             ilp_optimize,
             cancel_ilp_optimization,
             read_project_document,
+            read_project_document_with_advice,
+            read_project_package,
             write_project_document,
             import_project_from_files,
             refresh_project_from_files,
@@ -625,7 +655,7 @@ mod tests {
     #[test]
     fn launch_arguments_select_ifcx_and_legacy_projects_and_resolve_relative_paths() {
         let paths = project_paths_from_args(
-            ["pile-plan-studio.exe", "project.IFCPP", "plan.IfCx", "notes.txt"],
+            ["pile-plan-studio.exe", "project.IFCPP", "plan.IfCx", "advice.IfcGeo", "notes.txt"],
             std::path::Path::new("C:/projects"),
         );
 
@@ -634,7 +664,8 @@ mod tests {
             vec![std::path::Path::new("C:/projects")
                 .join("project.IFCPP")
                 .to_string_lossy()
-                .into_owned(), std::path::Path::new("C:/projects").join("plan.IfCx").to_string_lossy().into_owned()]
+                .into_owned(), std::path::Path::new("C:/projects").join("plan.IfCx").to_string_lossy().into_owned(),
+                std::path::Path::new("C:/projects").join("advice.IfcGeo").to_string_lossy().into_owned()]
         );
     }
 

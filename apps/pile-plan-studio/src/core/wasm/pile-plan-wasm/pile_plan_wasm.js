@@ -573,6 +573,33 @@ export function read_project_document(request) {
  * @param {any} request
  * @returns {any}
  */
+export function read_project_document_with_advice(request) {
+    const ret = wasm.read_project_document_with_advice(request);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * The bytes of an IFCX section package as `{ text, layers }`, for `read_project_document`.
+ * @param {Uint8Array} contents
+ * @returns {any}
+ */
+export function read_project_package(contents) {
+    const ptr0 = passArray8ToWasm0(contents, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.read_project_package(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * @param {any} request
+ * @returns {any}
+ */
 export function reconcile_locations(request) {
     const ret = wasm.reconcile_locations(request);
     if (ret[2]) {
@@ -899,13 +926,13 @@ function __wbg_get_imports() {
                 const a = state0.a;
                 state0.a = 0;
                 try {
-                    return wasm_bindgen_f3de7fede13b2fa9___convert__closures_____invoke___wasm_bindgen_f3de7fede13b2fa9___JsValue______true_(a, state0.b, arg0);
+                    return wasm_bindgen_8df8028613d5ebc___convert__closures_____invoke___wasm_bindgen_8df8028613d5ebc___JsValue______true_(a, state0.b, arg0);
                 } finally {
                     state0.a = a;
                 }
             };
             cb0._wbg_cb_unref = () => state0.a = 0;
-            // Cast intrinsic for `Closure(Closure { owned: false, function: Function { arguments: [Externref], shim_idx: 289, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: false, function: Function { arguments: [Externref], shim_idx: 314, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
             const ret = cb0;
             return ret;
         },
@@ -945,8 +972,8 @@ function __wbg_get_imports() {
     };
 }
 
-function wasm_bindgen_f3de7fede13b2fa9___convert__closures_____invoke___wasm_bindgen_f3de7fede13b2fa9___JsValue______true_(arg0, arg1, arg2) {
-    wasm.wasm_bindgen_f3de7fede13b2fa9___convert__closures_____invoke___wasm_bindgen_f3de7fede13b2fa9___JsValue______true_(arg0, arg1, arg2);
+function wasm_bindgen_8df8028613d5ebc___convert__closures_____invoke___wasm_bindgen_8df8028613d5ebc___JsValue______true_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_8df8028613d5ebc___convert__closures_____invoke___wasm_bindgen_8df8028613d5ebc___JsValue______true_(arg0, arg1, arg2);
 }
 
 const WasmIlpSessionFinalization = (typeof FinalizationRegistry === 'undefined')
@@ -1060,6 +1087,13 @@ function handleError(f, args) {
 
 function isLikeNone(x) {
     return x === undefined || x === null;
+}
+
+function passArray8ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 1, 1) >>> 0;
+    getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
 }
 
 function passStringToWasm0(arg, malloc, realloc) {

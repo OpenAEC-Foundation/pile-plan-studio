@@ -2,7 +2,7 @@ use pile_plan_core::{
     read_ifcpp_str, AggregatePileOptionsRequest, AssessLoadPointGroupAssignmentsRequest,
     DefaultPileOptionsRequest, DeriveLoadPointGroupsRequest, ImportProjectRequest,
     LoadPointTopologyRequest, PileCostRequest, PileCostResponse, PileOptionAnalysisRequest,
-    PreviewImportRequest, ProjectDocumentDraft, ReadProjectDocumentRequest, RefreshProjectRequest,
+    PreviewImportRequest, ProjectDocumentDraft, ReadProjectDocumentRequest, ReadProjectWithAdviceRequest, RefreshProjectRequest,
     TechnicalAssignmentRequest, TipLevelRegionTopologyRequest, WriteProjectDocumentRequest,
 };
 use serde::de::DeserializeOwned;
@@ -76,6 +76,7 @@ fn wire_import_and_document_requests_keep_optional_head_level_and_field_names() 
     let project = read_ifcpp_str(contents).unwrap();
     accepts::<RefreshProjectRequest>(json!({"current_project":project,"sources":[]}));
     accepts::<ReadProjectDocumentRequest>(json!({"contents":contents}));
+    accepts::<ReadProjectWithAdviceRequest>(json!({"contents":contents,"advice":["a"]}));
     accepts::<WriteProjectDocumentRequest>(
         json!({"draft":ProjectDocumentDraft::from_project(&project)}),
     );

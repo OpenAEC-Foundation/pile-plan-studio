@@ -150,6 +150,9 @@ pub struct ValidatedPilePlanProject {
     pub project: PilePlanProject,
     #[serde(rename = "keys")]
     pub tip_level_keys: ProjectTipLevelKeys,
+    /// Only for a file that is shared with other applications.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_report: Option<crate::ProjectOpenReport>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
